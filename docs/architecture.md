@@ -23,6 +23,9 @@ Each screen has a window of the kind `WindowKind::LayerShell` of gpui, in the `T
 - **Floating:** anchored to one side. Its width comes from `theme::metrics::floating_width`, because a
   layer window has to say its width before it is drawn.
 
+`bars.rs` opens and closes them as the screens are plugged in and out. Without screens the shell stays running
+and waits.
+
 The view does not use the `Root` of gpui-kit, which is for windows with dialogs and draws a frame.
 
 ## The windows
@@ -39,9 +42,6 @@ used:
 Without any of them the bar only starts applications. The bars of all the screens share one `Tasks`, with the
 windows. A window belongs to the application whose id or `StartupWMClass` is its `app_id`. The entry of one
 that is not pinned is looked up once, in the background.
-
-The titles are not kept: a terminal may change its own many times a second, and each change would draw the
-bar.
 
 ## The panels
 
