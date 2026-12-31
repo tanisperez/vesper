@@ -26,6 +26,7 @@ const SESSION: Object = Object {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Request {
     Lock,
+    LogOut,
     Suspend,
     Restart,
     TurnOff,
@@ -41,6 +42,7 @@ pub async fn ask(request: Request) {
         match request {
             // The program that draws the lock listens to this.
             Request::Lock => bus.call(SESSION, "Lock", &()).await,
+            Request::LogOut => bus.call(SESSION, "Terminate", &()).await,
             Request::Suspend => bus.call(MANAGER, "Suspend", interactive).await,
             Request::Restart => bus.call(MANAGER, "Reboot", interactive).await,
             Request::TurnOff => bus.call(MANAGER, "PowerOff", interactive).await,

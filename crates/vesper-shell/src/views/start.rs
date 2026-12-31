@@ -18,6 +18,7 @@ use telaio_ui::components::{
     IconButton, KeyCap, PrimaryButton, SecondaryButton, edit_menu_area, input_halo, no_input_menu,
 };
 use vesper_core::bar::Position;
+use vesper_core::link;
 use vesper_system::applications;
 use vesper_system::recents::{self, Recent};
 use vesper_system::session::{self, Request};
@@ -198,15 +199,9 @@ impl StartPanel {
         let start = self.start.read(cx);
         let searching = !self.search.is_empty();
         self.sections = if searching {
-            let actions = [
-                Request::Lock,
-                Request::Suspend,
-                Request::Restart,
-                Request::TurnOff,
-            ];
-            let mut actions =
-                Vec::from(actions.map(|request| (Entry::Action(request), action_name(request))));
-            actions.insert(0, (Entry::Settings, t!("settings.title").into_owned()));
+            let mut actions = vec![(Entry::Settings, t!("settings.title").into_owned())];
+            let named = |request| (Entry::Action(request), action_name(request));
+            actions.extend(session_actions(cx).map(named));
             start::results(&self.search, &start.applications, &start.files, &actions)
         } else if self.all {
             start::all(&start.applications)
@@ -241,7 +236,7 @@ impl StartPanel {
                     cx.open_with_system(&file.path);
                 }
             }
-            Entry::Action(request @ (Request::Restart | Request::TurnOff)) => {
+            Entry::Action(request @ (Request::LogOut | Request::Restart | Request::TurnOff)) => {
                 self.asking = Some(request);
                 return cx.notify();
             }
@@ -598,12 +593,7 @@ impl StartPanel {
                     .tooltip(t!("settings.title"))
                     .on_click(cx.listener(|this, _, _, cx| this.open(Entry::Settings, cx))),
             )
-            .children([
-                button(Request::Lock),
-                button(Request::Suspend),
-                button(Request::Restart),
-                button(Request::TurnOff),
-            ])
+            .children(session_actions(cx).map(button))
     }
 
     /// The sections, as the rows that scroll.
@@ -668,9 +658,28 @@ impl Render for StartPanel {
     }
 }
 
+/// Another desktop has its own way to end its session.
+fn session_actions(cx: &App) -> impl Iterator<Item = Request> + use<> {
+    let vesper = desktop::is_vesper(cx);
+    let all = [
+        Request::Lock,
+        Request::LogOut,
+        Request::Suspend,
+        Request::Restart,
+        Request::TurnOff,
+    ];
+    all.into_iter()
+        .filter(move |request| vesper || *request != Request::LogOut)
+}
+
 fn ask(request: Request, cx: &App) {
-    if request == Request::Lock && desktop::is_vesper(cx) {
-        return desktop::ask(&vesper_core::link::Request::Lock, cx);
+    let own = match request {
+        Request::Lock => Some(link::Request::Lock),
+        Request::LogOut => Some(link::Request::LogOut),
+        _ => None,
+    };
+    if let Some(own) = own.filter(|_| desktop::is_vesper(cx)) {
+        return desktop::ask(&own, cx);
     }
     cx.background_executor()
         .spawn(session::ask(request))
@@ -680,6 +689,7 @@ fn ask(request: Request, cx: &App) {
 fn action_name(request: Request) -> String {
     match request {
         Request::Lock => t!("start.lock"),
+        Request::LogOut => t!("start.log_out"),
         Request::Suspend => t!("start.suspend"),
         Request::Restart => t!("start.restart"),
         Request::TurnOff => t!("start.turn_off"),
@@ -690,6 +700,7 @@ fn action_name(request: Request) -> String {
 fn action_icon(request: Request) -> IconName {
     match request {
         Request::Lock => IconName::Lock,
+        Request::LogOut => IconName::LogOut,
         Request::Suspend => IconName::Moon,
         Request::Restart => IconName::RotateCcw,
         Request::TurnOff => IconName::Power,

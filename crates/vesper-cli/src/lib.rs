@@ -28,6 +28,9 @@ Opens the bar of the desktop. It needs a Wayland compositor with wlr-layer-shell
 Options:
       --lock     Show the lock of the session. Only the compositor of Vesper can start it
       --login    Show the login screen. Only the compositor of Vesper can start it
+      --restore-looks
+                 Give the other applications the colors, the font and the icons that they had
+                 before Vesper, and exit
   -h, --help     Print this help and exit
   -V, --version  Print the version and exit
 ";
@@ -54,6 +57,8 @@ pub enum Mode {
     Bar,
     Lock,
     Login,
+    /// Nothing: it gives back what the other applications had.
+    RestoreLooks,
 }
 
 /// What the arguments ask for.
@@ -72,6 +77,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Command {
     match arg.to_str() {
         Some("--lock") => Command::Open(Mode::Lock),
         Some("--login") => Command::Open(Mode::Login),
+        Some("--restore-looks") => Command::Open(Mode::RestoreLooks),
         Some("-h" | "--help") => Command::Help,
         Some("-V" | "--version") => Command::Version,
         _ => Command::Usage(arg.to_string_lossy().into_owned()),

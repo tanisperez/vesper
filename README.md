@@ -81,9 +81,10 @@ shape = "full"           # full, floating
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
 ```
 
-`applications_theme` gives the Qt and GTK applications the colors of Vesper. `auto` does it only in the
-session of Vesper, never in KDE or in another desktop. It writes themes of its own, and `off` goes back to the
-ones that were chosen before.
+`applications_theme` gives the Qt and GTK applications the colors, the font and the light or dark icons of Vesper.
+`auto` does it only in the session of Vesper, never in KDE, in another desktop or in a window of `make desktop`.
+What was chosen before comes back when the session ends. If the computer goes off suddenly, it comes back with
+`vesper-shell --restore-looks`.
 
 `pinned` has the names of the desktop entries, without `.desktop`.
 

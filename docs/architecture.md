@@ -136,8 +136,8 @@ bars. The services wait for the changes to be told and never ask from time to ti
   asks the agent of the session. In KDE it is the one of Plasma, and Vesper does not have its own yet.
 - **Bluetooth**: the paired devices, from BlueZ. It does not pair new ones.
 
-- **Session**: lock, suspend, restart and turn off, through logind. The start menu asks before the last two,
-  because they close everything.
+- **Session**: lock and log out, through the compositor, and suspend, restart and turn off, through logind. The start
+  menu asks before the ones that close everything.
 
 - **Wi-Fi passwords**: Vesper is also an agent of NetworkManager (`wifi/agent.rs`). It is asked first for the
   networks chosen in its own panel, and refuses the others, so in KDE the ones chosen in Plasma are still asked
@@ -168,13 +168,28 @@ others that are not real. **Never test a request on the real ones**: they change
 
 `vesper-core/src/looks.rs` writes the tokens of telaio in the words of KDE (a `.colors` file) and GTK 3 (a
 `gtk.css` over the theme that comes inside of GTK). `vesper-system/src/looks.rs` puts them in the folders of the
-user, under names of their own, and chooses them. GTK 4 and the browsers only get the light or dark mode and
-the nearest accent of GNOME: libadwaita does not support more. In KDE only its color scheme is set, and Plasma
-gives those colors to GTK.
+user, under names of their own, with the font files of telaio, and chooses them. GTK 4 and the browsers only get the
+light or dark mode, the font and the nearest accent of GNOME: libadwaita does not support more. The icons are the ones
+that the user chose, and only their variant changes, as from `breeze-dark` to `breeze`.
 
-`applications_theme` says when: by default only in the session of Vesper. What was chosen before is in
-`~/.local/state/vesper/looks-before`, and comes back when it is turned off, except what the user changed
-meanwhile.
+The Qt programs only read `kdeglobals` with the platform theme of KDE. The compositor asks for it with
+`QT_QPA_PLATFORMTHEME=kde`, unless the user has another one, and `plasma-integration` has to be installed.
+
+**Every desktop reads the same settings**, so they are only borrowed:
+
+1. The session starts. The shell keeps `kdeglobals` and the values of `gsettings` in
+   `~/.local/state/vesper/looks-before`, and writes its own.
+2. The session ends, from the menu or because the computer goes off (`SIGTERM`). The compositor runs
+   `vesper-shell --restore-looks`, which gives back only the lines of the looks. Another change that was made meanwhile
+   in the same files stays, and so do the colors when the user chose other ones.
+3. KDE starts and finds what it had.
+
+After a sudden end nothing is given back until the next session of Vesper ends, the bar starts in KDE, or
+`--restore-looks` runs by hand.
+
+`applications_theme` says when: by default only in the session of Vesper. In KDE only its color scheme is set, with its
+own tool, and Plasma gives those colors to GTK. A compositor inside of a window says so with `VESPER_INSIDE`, and then
+nothing changes.
 
 ## The settings
 

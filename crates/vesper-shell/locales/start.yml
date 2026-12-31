@@ -61,6 +61,11 @@ start.lock:
   es: "Bloquear la sesión"
   gl: "Bloquear a sesión"
   it: "Blocca la sessione"
+start.log_out:
+  en: "Log out"
+  es: "Cerrar sesión"
+  gl: "Pechar a sesión"
+  it: "Termina la sessione"
 start.suspend:
   en: "Suspend"
   es: "Suspender"

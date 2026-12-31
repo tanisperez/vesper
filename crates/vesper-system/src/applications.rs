@@ -136,6 +136,12 @@ fn of_window_in(folders: &[PathBuf], app_id: &str, language: &str) -> Option<App
 
 /// Where the entries are, the ones of the user first.
 fn folders() -> Vec<PathBuf> {
+    let all = data_folders().into_iter();
+    all.map(|folder| folder.join("applications")).collect()
+}
+
+/// Where the programs leave what they share, the folder of the user first.
+pub(crate) fn data_folders() -> Vec<PathBuf> {
     let system = env::var("XDG_DATA_DIRS").unwrap_or_default();
     let system = match system.is_empty() {
         true => "/usr/local/share:/usr/share",
@@ -144,7 +150,6 @@ fn folders() -> Vec<PathBuf> {
     dirs::data_dir()
         .into_iter()
         .chain(env::split_paths(system))
-        .map(|folder| folder.join("applications"))
         .collect()
 }
 

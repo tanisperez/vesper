@@ -48,6 +48,10 @@ fn main() -> ExitCode {
     match mode {
         Mode::Bar => {}
         Mode::Lock => return gate::run(Kind::Lock, settings),
+        Mode::RestoreLooks => {
+            vesper_system::looks::give_back();
+            return ExitCode::SUCCESS;
+        }
         Mode::Login => return gate::run(Kind::Login, settings),
     }
 

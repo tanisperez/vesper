@@ -44,6 +44,8 @@ pub enum Press {
     Previous,
 }
 
+/// Tells the shell that the compositor is a window of another desktop, whose settings it must not touch.
+pub const INSIDE: &str = "VESPER_INSIDE";
 /// How the program of the lock ends when the user may enter. With any other end the session stays locked.
 pub const UNLOCKED: u8 = 77;
 
@@ -68,6 +70,8 @@ pub enum Request {
     Cancel,
     /// Locks the session.
     Lock,
+    /// Ends the session, with everything that is open.
+    LogOut,
     /// Somebody who may do it opened it from another place, as `loginctl unlock-session` does.
     Unlock,
     /// The notices that wait, for the lock.

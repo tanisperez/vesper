@@ -7,8 +7,10 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use smithay::reexports::calloop::channel::{self, Event};
+use vesper_core::link::INSIDE;
 
 use crate::backend::Backend;
+use crate::lock::shell;
 use crate::state::Vesper;
 
 /// One that closes sooner than this has a problem.
@@ -18,6 +20,8 @@ const TRIES: u32 = 5;
 
 /// The services of the session, in `packaging/session`.
 const SERVICES: &str = "vesper-session.target";
+/// Where the Qt programs take the colors, the font and the icons. Out of KDE they do not look for it.
+const QT: (&str, &str) = ("QT_QPA_PLATFORMTHEME", "kde");
 
 #[derive(Default)]
 pub struct Session {
@@ -45,17 +49,31 @@ impl Vesper {
         if let Some(display) = self.x11_display {
             command.env("DISPLAY", format!(":{display}"));
         }
+        if !qt_is_chosen() {
+            command.env(QT.0, QT.1);
+        }
+        if !self.owns_screens() {
+            command.env(INSIDE, "1");
+        }
+    }
+
+    /// Not in a window of another desktop.
+    fn owns_screens(&self) -> bool {
+        matches!(self.backend, Some(Backend::Screens(_)))
     }
 
     /// Tells the services of the user where the session is, and starts the ones that go with it: the portals, the
     /// programs that open by themselves. Not from a window of another desktop, whose services they are.
     fn start_services(&self) {
-        if !matches!(self.backend, Some(Backend::Screens(_))) {
+        if !self.owns_screens() {
             return;
         }
         let mut names = vec!["WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"];
         if self.x11_display.is_some() {
             names.push("DISPLAY");
+        }
+        if !qt_is_chosen() {
+            names.push(QT.0);
         }
         let mut tell = Command::new("dbus-update-activation-environment");
         tell.arg("--systemd").args(names);
@@ -133,15 +151,26 @@ impl Vesper {
     /// The programs close when their connection does.
     pub fn end_session(&mut self) {
         self.session.ending = true;
-        if matches!(self.backend, Some(Backend::Screens(_))) && !self.session.program.is_empty() {
+        if self.owns_screens() && !self.session.program.is_empty() {
+            // Another desktop reads the same settings.
+            let mut looks = Command::new(shell());
+            looks.arg("--restore-looks");
+            run(looks);
             let mut stop = Command::new("systemctl");
             stop.args(["--user", "stop", SERVICES]);
             run(stop);
             let mut forget = Command::new("systemctl");
             forget.args(["--user", "unset-environment", "WAYLAND_DISPLAY", "DISPLAY"]);
+            if !qt_is_chosen() {
+                forget.arg(QT.0);
+            }
             run(forget);
         }
     }
+}
+
+fn qt_is_chosen() -> bool {
+    std::env::var_os(QT.0).is_some()
 }
 
 /// Waits for a small program. A computer without systemd does not have it, and the desktop works all the same.

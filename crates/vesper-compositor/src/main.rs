@@ -24,6 +24,7 @@ mod xwayland;
 use std::ffi::OsString;
 use std::process::ExitCode;
 
+use calloop::signals::{Event, Signal, Signals};
 use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
 
@@ -72,10 +73,23 @@ fn main() -> ExitCode {
     }
 }
 
+/// Turning the computer off, or ending the session from another place, sends one of these.
+fn end_when_told(events: &EventLoop<'static, Vesper>) -> Result<(), Failure> {
+    let signals = Signals::new(&[Signal::SIGTERM, Signal::SIGINT, Signal::SIGHUP])?;
+    let told = |event: Event, _: &mut (), state: &mut Vesper| {
+        ::log::info!("the session ends with {:?}", event.signal());
+        state.signal.stop();
+    };
+    let inserted = events.handle().insert_source(signals, told);
+    inserted.map(drop).map_err(|error| error.error.into())
+}
+
 /// Without a program it is the login.
 fn run(program: Option<Vec<OsString>>) -> Result<(), Failure> {
     let mut events: EventLoop<'static, Vesper> = EventLoop::try_new()?;
     let display: Display<Vesper> = Display::new()?;
+    // Before anything starts a thread, which would get them too.
+    end_when_told(&events)?;
     let mut state = Vesper::new(&events, display)?;
     let inside = ["WAYLAND_DISPLAY", "DISPLAY"];
     if inside.iter().any(|name| std::env::var_os(name).is_some()) {

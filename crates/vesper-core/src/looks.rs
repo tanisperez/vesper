@@ -193,6 +193,24 @@ impl Look {
     }
 }
 
+/// The names that the icons like these may have for a dark or a light desktop, the better one first. The icons are
+/// the ones that the user chose, and only their variant changes.
+pub fn icons_for(current: &str, dark: bool) -> Vec<String> {
+    let ends = ["-dark", "-Dark", "-light", "-Light"];
+    let stem = ends.iter().find_map(|end| current.strip_suffix(end));
+    let stem = stem.unwrap_or(current);
+    let ends = if dark { &ends[..2] } else { &ends[2..] };
+    let variants = ends.iter().map(|end| format!("{stem}{end}"));
+    variants.chain([stem.to_string()]).collect()
+}
+
+/// A font as GTK names it, with the size of the one that was chosen.
+pub fn gtk_font(current: &str, family: &str) -> String {
+    let size = current.rsplit(' ').next().unwrap_or_default();
+    let size = size.parse::<f32>().ok().filter(|size| *size > 0.0);
+    format!("{family} {}", size.unwrap_or(10.0))
+}
+
 fn group(text: &mut String, name: &str, colors: &[(&str, Color)]) {
     let _ = writeln!(text, "\n[{name}]");
     for (name, color) in colors {
@@ -245,6 +263,20 @@ mod tests {
         assert_eq!(look(Color(0x5b, 0x63, 0xe6)).accent_name(), "blue");
         assert_eq!(look(Color(0x70, 0x80, 0x90)).accent_name(), "slate");
         assert_eq!(look(Color(0xe0, 0x30, 0x30)).accent_name(), "red");
+    }
+
+    #[test]
+    fn the_icons_only_change_of_variant() {
+        assert_eq!(
+            icons_for("breeze-dark", false),
+            ["breeze-light", "breeze-Light", "breeze"]
+        );
+        assert_eq!(
+            icons_for("Papirus", true),
+            ["Papirus-dark", "Papirus-Dark", "Papirus"]
+        );
+        assert_eq!(gtk_font("Noto Sans,  11.5", "Geist"), "Geist 11.5");
+        assert_eq!(gtk_font("Cantarell", "Geist"), "Geist 10");
     }
 
     #[test]

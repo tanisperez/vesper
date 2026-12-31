@@ -627,7 +627,9 @@ impl GateView {
         let (id, icon, name) = match request {
             Request::Suspend => ("suspend", IconName::Moon, t!("gate.suspend")),
             Request::Restart => ("restart", IconName::RotateCcw, t!("gate.restart")),
-            Request::TurnOff | Request::Lock => ("turn-off", IconName::Power, t!("gate.turn_off")),
+            Request::TurnOff | Request::Lock | Request::LogOut => {
+                ("turn-off", IconName::Power, t!("gate.turn_off"))
+            }
         };
         let icon = Icon::new(icon).with_size(px(metrics::STATUS_ICON));
         button(id, item(icon.into_any_element(), name.into_owned()), cx).on_click(

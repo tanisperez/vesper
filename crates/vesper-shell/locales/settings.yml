@@ -42,10 +42,10 @@ settings.applications:
   gl: "Cores en Qt e GTK"
   it: "Colori in Qt e GTK"
 settings.applications_about:
-  en: "Those of the theme, in the applications that are not of Vesper"
-  es: "Los del tema, en las aplicaciones que no son de Vesper"
-  gl: "As do tema, nas aplicacións que non son de Vesper"
-  it: "Quelli del tema, nelle applicazioni che non sono di Vesper"
+  en: "Those of the theme, and its font, in the applications that are not of Vesper"
+  es: "Los del tema, y su fuente, en las aplicaciones que no son de Vesper"
+  gl: "As do tema, e a súa fonte, nas aplicacións que non son de Vesper"
+  it: "Quelli del tema, e il suo carattere, nelle applicazioni che non sono di Vesper"
 settings.applications_auto:
   en: "Only in Vesper"
   es: "Solo en Vesper"

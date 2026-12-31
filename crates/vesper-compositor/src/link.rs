@@ -116,6 +116,7 @@ impl Vesper {
             }
             Request::Cancel => self.choose(Choose::Cancel),
             Request::Lock => self.lock(),
+            Request::LogOut => self.signal.stop(),
             Request::Unlock => self.unlock(),
             Request::Waiting(waiting) => self.waiting(waiting),
         }

@@ -189,7 +189,7 @@ impl Vesper {
 }
 
 /// The one that was installed with the compositor, and not any other of the same name.
-fn shell() -> PathBuf {
+pub fn shell() -> PathBuf {
     let own = std::env::current_exe().unwrap_or_default();
     own.with_file_name("vesper-shell")
 }
