@@ -1,11 +1,17 @@
 //! The Wi-Fi, from NetworkManager.
 
+mod agent;
+
 use std::collections::HashMap;
 
 use async_channel::{Receiver, Sender};
 use futures_util::FutureExt as _;
+use futures_util::future::{Either, select};
 use vesper_core::wifi::{Band, Link, Network, Signal, Wifi, sorted};
 use zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
+
+use agent::Agent;
+pub use agent::Password;
 
 use crate::bus::{self, Bus, Object, Objects, get};
 
@@ -31,9 +37,12 @@ pub enum Request {
     Enable(bool),
     /// Looks again for the networks around.
     Scan,
-    /// The network with that name. If its password is not saved, NetworkManager asks for it to the agent of
-    /// the session.
+    /// The network with that name. If its password is not saved, the state asks for it.
     Connect(Vec<u8>),
+    /// What the state asks for.
+    Give(Password),
+    /// Gives up the network whose password is asked for.
+    Cancel,
 }
 
 /// Tells the state each time it changes and does what is asked, until one of both ends.
@@ -42,22 +51,35 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Wifi>) {
         Ok(bus) => bus,
         Err(error) => return log::warn!("no system bus for the Wi-Fi: {error}"),
     };
-    let own = bus.clone();
+    let (changed, changes) = async_channel::unbounded();
+    let agent = Agent::new(changed);
+    let (own, asking) = (bus.clone(), agent.clone());
     let follow = async move {
         let rules = [bus::changes(ROOT), bus::objects(OBJECTS)];
-        let read = |bus: Bus| async move { state(&bus.objects(SERVICE, OBJECTS).await) }.boxed();
-        if let Err(error) = own.follow(&rules, None, &states, read).await {
+        let read = |bus: Bus| {
+            let agent = asking.clone();
+            let read = async move {
+                let mut wifi = state(&bus.objects(SERVICE, OBJECTS).await);
+                wifi.asks = agent.asks().filter(|_| wifi.enabled);
+                wifi
+            };
+            read.boxed()
+        };
+        if let Err(error) = own.follow(&rules, Some(changes), &states, read).await {
             log::warn!("the Wi-Fi is not followed: {error}");
         }
         states.is_closed()
     };
+    let (served, serving) = (bus.clone(), agent.clone());
     let answer = async move {
+        // The connection made for the last network, which goes away if its password is never given.
+        let mut made = None;
         let replaces = |new: &Request, old: &Request| {
             std::mem::discriminant(new) == std::mem::discriminant(old)
         };
         while let Some(next) = bus::next_requests(&requests, replaces).await {
             for request in next {
-                match answer(&bus, &request).await {
+                match answer(&bus, &agent, &mut made, request.clone()).await {
                     Ok(()) => {}
                     // It refuses to look twice in a few seconds.
                     Err(error) if request == Request::Scan => log::debug!("no scan: {error}"),
@@ -66,21 +88,56 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Wifi>) {
             }
         }
     };
+    let serve = async move {
+        if let Err(error) = serving.serve(&served).await {
+            log::warn!("no passwords for the Wi-Fi: {error}");
+        }
+    };
+    let answer = async move {
+        let (answer, serve) = (std::pin::pin!(answer), std::pin::pin!(serve));
+        if let Either::Right(((), answer)) = select(answer, serve).await {
+            answer.await;
+        }
+    };
     bus::until_one_ends(follow, answer).await;
 }
 
-async fn answer(bus: &Bus, request: &Request) -> zbus::Result<()> {
-    if let Request::Enable(enable) = request {
-        return bus
-            .set(MANAGER, "WirelessEnabled", Variant::from(*enable))
-            .await;
-    }
+async fn answer(
+    bus: &Bus,
+    agent: &Agent,
+    made: &mut Option<OwnedObjectPath>,
+    request: Request,
+) -> zbus::Result<()> {
+    let ssid = match request {
+        Request::Enable(enable) => {
+            let enable = Variant::from(enable);
+            return bus.set(MANAGER, "WirelessEnabled", enable).await;
+        }
+        Request::Give(password) => {
+            agent.answer(Some(password));
+            return Ok(());
+        }
+        Request::Cancel => {
+            let made = made.take().filter(|_| agent.answer(None));
+            let Some(made) = made else {
+                return Ok(());
+            };
+            let made = Object {
+                service: SERVICE,
+                path: made.as_str(),
+                interface: SAVED,
+            };
+            return bus.call(made, "Delete", &()).await.map(drop);
+        }
+        Request::Scan => None,
+        Request::Connect(ssid) => Some(ssid),
+    };
     let objects = bus.objects(SERVICE, OBJECTS).await;
     let Some(card) = card(&objects) else {
         return Ok(());
     };
     let nothing = HashMap::<String, OwnedVariant>::new();
-    let Request::Connect(ssid) = request else {
+    let Some(ssid) = ssid else {
         let card = Object {
             service: SERVICE,
             path: card.as_str(),
@@ -88,23 +145,28 @@ async fn answer(bus: &Bus, request: &Request) -> zbus::Result<()> {
         };
         return bus.call(card, "RequestScan", &(nothing)).await.map(drop);
     };
+    *made = None;
+    agent.want(&ssid);
     let any = ObjectPath::try_from("/")?;
-    if let Some(saved) = saved(bus, &objects, card, ssid).await {
+    if let Some(saved) = saved(bus, &objects, card, &ssid).await {
         let body = (saved, card, any);
         return bus
             .call(MANAGER, "ActivateConnection", &body)
             .await
             .map(drop);
     }
-    let Some(point) = best(&objects, card, ssid) else {
+    let Some(point) = best(&objects, card, &ssid) else {
         return Ok(());
     };
     // The rest of the settings are the ones that the access point needs.
     let settings = HashMap::<String, HashMap<String, OwnedVariant>>::new();
     let body = (settings, card, point);
-    bus.call(MANAGER, "AddAndActivateConnection", &body)
-        .await
-        .map(drop)
+    let answer = bus.call(MANAGER, "AddAndActivateConnection", &body).await?;
+    let (connection, _) = answer
+        .body()
+        .deserialize::<(OwnedObjectPath, OwnedObjectPath)>()?;
+    *made = Some(connection);
+    Ok(())
 }
 
 fn card(objects: &Objects) -> Option<&OwnedObjectPath> {
@@ -217,6 +279,7 @@ fn state(objects: &Objects) -> Wifi {
             true => sorted(networks.collect()),
             false => Vec::new(),
         },
+        asks: None,
     }
 }
 

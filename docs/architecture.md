@@ -78,6 +78,9 @@ bars. The services wait for the changes to be told and never ask from time to ti
 - **Session**: lock, suspend, restart and turn off, through logind. The start menu asks before the last two,
   because they close everything.
 
+- **Wi-Fi passwords**: Vesper is also an agent of NetworkManager (`wifi/agent.rs`). It is asked first for the
+  networks chosen in its own panel, and refuses the others, so in KDE the ones chosen in Plasma are still asked
+  by Plasma. NetworkManager keeps the password. The connection of a network that is given up is deleted.
 - **Notices**: Vesper is the `org.freedesktop.Notifications` of its session. When another desktop already has
   them, as Plasma in KDE, it leaves them there and shows no bell. It keeps the last 100, only in memory.
 

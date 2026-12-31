@@ -62,6 +62,14 @@ impl Network {
     }
 }
 
+/// The password of a network is needed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ask {
+    pub ssid: Vec<u8>,
+    /// The one that was given is not right.
+    pub again: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Wifi {
     /// Whether the computer has it.
@@ -71,6 +79,7 @@ pub struct Wifi {
     pub blocked: bool,
     /// See [`sorted`].
     pub networks: Vec<Network>,
+    pub asks: Option<Ask>,
 }
 
 impl Wifi {
