@@ -19,8 +19,9 @@ the live page before changing it or writing UI, never a local copy.
 ## Decisions taken (2026-12-31)
 
 - **Rust**, not Blood.
-- The shell first, over the KDE session through wlr-layer-shell. The compositor (Smithay) comes later,
-  and the login screen after it: a greeter over greetd that shares its screen with the lock.
+- The shell works over the KDE session through wlr-layer-shell, and over Vesper's own compositor (Smithay).
+- 0.1.0 is a complete desktop: the bar, the compositor, the lock, and the login screen, a greeter over greetd
+  that shares its screen with the lock.
 - **One bar only**, 44 px high, at the top and from side to side by default. The settings can put it at
   the bottom, or make it float. Never two bars, and never a dock.
 - The applications are icons only. There is no global menu.
@@ -33,7 +34,7 @@ the live page before changing it or writing UI, never a local copy.
 ## Architecture
 
 See `docs/architecture.md`. In short: `vesper-core` (no IO), `vesper-system` (what is read from the
-computer, no gpui), `vesper-windows` (the open windows, no gpui), `vesper-cli`, and `vesper-shell` with `state/`, `theme/` and `views/`.
+computer, no gpui), `vesper-windows` (the open windows, no gpui), `vesper-compositor` (Smithay, no gpui), `vesper-cli`, and `vesper-shell` with `state/`, `theme/` and `views/`.
 
 ## Rules
 
@@ -53,4 +54,7 @@ computer, no gpui), `vesper-windows` (the open windows, no gpui), `vesper-cli`, 
   `DBUS_SESSION_BUS_ADDRESS` of the user. `grim` does not work there: the D-Bus interface
   `org.kde.KWin.ScreenShot2` does, with `KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1`.
 - `cargo run -p vesper-windows --example windows` prints the windows as they change.
+- The compositor is tried as a window of a headless sway, with folders and buses of its own: `cargo run --bin
+  vesper -- -- PROGRAM` starts that program and not the bar. `wtype` does not serve for its keys: it sends codes
+  of its own, and Vesper reads the real ones.
 - `VESPER_LOG=<level>` sets the level of the log.

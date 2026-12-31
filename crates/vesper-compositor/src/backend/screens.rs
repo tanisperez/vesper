@@ -1,0 +1,453 @@
+//! The screens of the computer, through DRM, and its keyboards and mice, through libinput. The session gives
+//! both, and takes them away while another session is on the screen.
+//!
+//! One graphics card draws and shows. The screens of a second card stay off.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use smithay::backend::allocator::Fourcc;
+use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
+use smithay::backend::drm::compositor::FrameFlags;
+use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
+use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
+use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEvent, DrmEventMetadata, DrmEventTime, DrmNode, NodeType};
+use smithay::backend::egl::{EGLContext, EGLDisplay};
+use smithay::backend::input::InputEvent;
+use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
+use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::backend::session::libseat::LibSeatSession;
+use smithay::backend::session::{Event as SessionEvent, Session as _};
+use smithay::backend::udev::{UdevBackend, UdevEvent, all_gpus, primary_gpu};
+use smithay::desktop::utils::OutputPresentationFeedback;
+use smithay::input::keyboard::LedState;
+use smithay::output::{Mode, Output, PhysicalProperties, Scale};
+use smithay::reexports::drm::control::{ModeTypeFlags, connector, crtc};
+use smithay::reexports::input::{Device, DeviceCapability, Libinput};
+use smithay::reexports::rustix::fs::OFlags;
+use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind;
+use smithay::reexports::wayland_server::backend::GlobalId;
+use smithay::utils::{DeviceFd, Monotonic, Time};
+use smithay::wayland::presentation::Refresh;
+use smithay_drm_extras::drm_scanner::{DrmScanEvent, DrmScanner};
+
+use super::{Backend, Drawn};
+use crate::Failure;
+use crate::render::{BACKGROUND, Element};
+use crate::state::{Vesper, frame};
+
+type Allocator = GbmAllocator<DrmDeviceFd>;
+type Exporter = GbmFramebufferExporter<DrmDeviceFd>;
+type Seen = Option<OutputPresentationFeedback>;
+
+/// Ten bits for each color where it can be, as the good screens want.
+const FORMATS: [Fourcc; 4] = [
+    Fourcc::Abgr2101010,
+    Fourcc::Argb2101010,
+    Fourcc::Abgr8888,
+    Fourcc::Argb8888,
+];
+/// From this many pixels in each inch, everything is twice as big.
+const DENSE: f64 = 170.0;
+
+struct Shown {
+    output: Output,
+    global: GlobalId,
+    drm: DrmOutput<Allocator, Exporter, Seen, DrmDeviceFd>,
+}
+
+pub struct Screens {
+    session: LibSeatSession,
+    renderer: GlesRenderer,
+    manager: DrmOutputManager<Allocator, Exporter, Seen, DrmDeviceFd>,
+    scanner: DrmScanner,
+    shown: HashMap<crtc::Handle, Shown>,
+    keyboards: Vec<Device>,
+    /// Another session is on the screen.
+    away: bool,
+}
+
+pub fn start(state: &mut Vesper) -> Result<(), Failure> {
+    let (mut session, notices) =
+        LibSeatSession::new().map_err(|error| format!("no session for the screens: {error}"))?;
+    let seat = session.seat();
+    let path = match std::env::var_os("VESPER_CARD") {
+        Some(path) => Some(path.into()),
+        None => primary_gpu(&seat)?.or_else(|| all_gpus(&seat).ok()?.into_iter().next()),
+    };
+    let path = path.ok_or("there is no graphics card")?;
+    let node = DrmNode::from_path(&path)?;
+    log::info!("the graphics card is {}", path.display());
+
+    let flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK;
+    let card = DrmDeviceFd::new(DeviceFd::from(session.open(&path, flags)?));
+    let (drm, events) = DrmDevice::new(card.clone(), true)?;
+    let gbm = GbmDevice::new(card)?;
+    // SAFETY: the card stays open for as long as the display, which holds it.
+    #[allow(unsafe_code)]
+    let display = unsafe { EGLDisplay::new(gbm.clone()) }?;
+    let context = EGLContext::new(&display)?;
+    let formats = context.dmabuf_render_formats().clone();
+    // SAFETY: the context was made just now, and is of this thread only.
+    #[allow(unsafe_code)]
+    let mut renderer = unsafe { GlesRenderer::new(context) }?;
+    let render = node.node_with_type(NodeType::Render).and_then(Result::ok);
+    state.prepare(&mut renderer, Some(render.unwrap_or(node).dev_id()))?;
+    let flags = GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT;
+    let manager = DrmOutputManager::new(
+        drm,
+        GbmAllocator::new(gbm.clone(), flags),
+        GbmFramebufferExporter::new(gbm.clone(), Some(render.unwrap_or(node))),
+        Some(gbm),
+        FORMATS,
+        formats,
+    );
+    state.backend = Some(Backend::Screens(Box::new(Screens {
+        session: session.clone(),
+        renderer,
+        manager,
+        scanner: DrmScanner::new(),
+        shown: HashMap::new(),
+        keyboards: Vec::new(),
+        away: false,
+    })));
+    state.look_at_screens();
+    if state.screens.is_empty() {
+        log::warn!("there is no screen yet");
+    }
+
+    state
+        .handle
+        .insert_source(events, |event, metadata, state| match event {
+            DrmEvent::VBlank(crtc) => state.screen_shown(crtc, metadata.as_ref()),
+            DrmEvent::Error(error) => log::error!("the graphics card failed: {error}"),
+        })?;
+    let mut input = Libinput::new_with_udev(LibinputSessionInterface::from(session));
+    input
+        .udev_assign_seat(&seat)
+        .map_err(|()| "no keyboards nor mice")?;
+    state.handle.insert_source(
+        LibinputInputBackend::new(input.clone()),
+        |mut event, (), state| {
+            state.device_event(&mut event);
+            state.input(event);
+        },
+    )?;
+    state
+        .handle
+        .insert_source(notices, move |event, (), state| match event {
+            SessionEvent::PauseSession => {
+                input.suspend();
+                state.leave();
+            }
+            SessionEvent::ActivateSession => {
+                if input.resume().is_err() {
+                    log::error!("the keyboards and the mice did not come back");
+                }
+                state.come_back();
+            }
+        })?;
+    let watcher = UdevBackend::new(&seat)?;
+    let mine = node.dev_id();
+    state
+        .handle
+        .insert_source(watcher, move |event, (), state| match event {
+            UdevEvent::Changed { device_id } if device_id == mine => state.look_at_screens(),
+            UdevEvent::Added { path, .. } => {
+                log::info!("the graphics card {} is not used", path.display())
+            }
+            _ => {}
+        })?;
+    // In the middle of the first screen.
+    if let Some(output) = state.space.outputs().next().cloned() {
+        let area = state.screen_area(&output);
+        let middle = (area.x + area.width / 2, area.y + area.height / 2);
+        state
+            .pointer
+            .set_location(smithay::utils::Point::from(middle).to_f64());
+    }
+    Ok(())
+}
+
+impl Vesper {
+    fn screens(&mut self) -> Option<&mut Screens> {
+        match &mut self.backend {
+            Some(Backend::Screens(screens)) => Some(screens),
+            _ => None,
+        }
+    }
+
+    /// Screens that were plugged in or out.
+    fn look_at_screens(&mut self) {
+        let Some(screens) = self.screens() else {
+            return;
+        };
+        let events = match screens.scanner.scan_connectors(screens.manager.device()) {
+            Ok(events) => events,
+            Err(error) => return log::warn!("the screens are not known: {error}"),
+        };
+        for event in events {
+            match event {
+                DrmScanEvent::Connected {
+                    connector,
+                    crtc: Some(crtc),
+                } => {
+                    if let Err(error) = self.open_screen(&connector, crtc) {
+                        log::error!("a screen stays off: {error}");
+                    }
+                }
+                DrmScanEvent::Disconnected {
+                    crtc: Some(crtc), ..
+                } => self.close_screen(crtc),
+                _ => {}
+            }
+        }
+    }
+
+    fn open_screen(
+        &mut self,
+        connector: &connector::Info,
+        crtc: crtc::Handle,
+    ) -> Result<(), Failure> {
+        let name = format!(
+            "{}-{}",
+            connector.interface().as_str(),
+            connector.interface_id()
+        );
+        let display = self.display.clone();
+        let screens = self.screens().ok_or("no graphics card")?;
+        let preferred = |mode: &&_| -> bool {
+            let mode: &smithay::reexports::drm::control::Mode = mode;
+            mode.mode_type().contains(ModeTypeFlags::PREFERRED)
+        };
+        let modes = connector.modes();
+        let mode = modes
+            .iter()
+            .find(preferred)
+            .or(modes.first())
+            .ok_or("it has no size")?;
+        let (width, height) = connector.size().unwrap_or_default();
+        let output = Output::new(
+            name.clone(),
+            PhysicalProperties {
+                size: (width as i32, height as i32).into(),
+                subpixel: connector.subpixel().into(),
+                make: "Unknown".to_string(),
+                model: name.clone(),
+            },
+        );
+        let shown = Mode::from(*mode);
+        let scale = Scale::Integer(scale(shown.size.w, width));
+        output.set_preferred(shown);
+        output.change_current_state(Some(shown), None, Some(scale), None);
+        let drm = screens.manager.initialize_output::<_, Element>(
+            crtc,
+            *mode,
+            &[connector.handle()],
+            &output,
+            None,
+            &mut screens.renderer,
+            &DrmOutputRenderElements::default(),
+        );
+        let drm = drm.map_err(|error| error.to_string())?;
+        let global = output.create_global::<Vesper>(&display);
+        log::info!(
+            "{name}: {}x{} at {} mHz",
+            shown.size.w,
+            shown.size.h,
+            shown.refresh
+        );
+        screens.shown.insert(
+            crtc,
+            Shown {
+                output: output.clone(),
+                global,
+                drm,
+            },
+        );
+        self.add_screen(output);
+        Ok(())
+    }
+
+    fn close_screen(&mut self, crtc: crtc::Handle) {
+        let shown = self
+            .screens()
+            .and_then(|screens| screens.shown.remove(&crtc));
+        if let Some(shown) = shown {
+            log::info!("{} is gone", shown.output.name());
+            self.display.remove_global::<Vesper>(shown.global);
+            self.remove_screen(&shown.output);
+        }
+    }
+
+    fn screen_shown(&mut self, crtc: crtc::Handle, about: Option<&DrmEventMetadata>) {
+        let now = self.clock.now();
+        let Some(shown) = self
+            .screens()
+            .and_then(|screens| screens.shown.get_mut(&crtc))
+        else {
+            return;
+        };
+        let output = shown.output.clone();
+        match shown.drm.frame_submitted() {
+            Ok(Some(Some(mut feedback))) => {
+                let (time, kind): (Time<Monotonic>, _) = match about.map(|about| about.time) {
+                    Some(DrmEventTime::Monotonic(time)) if time != Duration::ZERO => (
+                        time.into(),
+                        Kind::Vsync | Kind::HwClock | Kind::HwCompletion,
+                    ),
+                    _ => (now, Kind::Vsync),
+                };
+                let number = about.map_or(0, |about| u64::from(about.sequence));
+                feedback.presented(time, Refresh::fixed(frame(&output)), number, kind);
+            }
+            Ok(_) => {}
+            Err(error) => log::warn!("a picture was not seen: {error}"),
+        }
+        self.shown(&output);
+    }
+
+    fn device_event(&mut self, event: &mut InputEvent<LibinputInputBackend>) {
+        let leds = self
+            .seat
+            .get_keyboard()
+            .map(|keyboard| keyboard.led_state());
+        let Some(screens) = self.screens() else {
+            return;
+        };
+        match event {
+            InputEvent::DeviceAdded { device } => {
+                if device.has_capability(DeviceCapability::Keyboard) {
+                    if let Some(leds) = leds {
+                        device.led_update(leds.into());
+                    }
+                    screens.keyboards.push(device.clone());
+                }
+                // A touchpad does what the ones of the other desktops do.
+                if device.config_tap_finger_count() > 0 {
+                    let _ = device.config_tap_set_enabled(true);
+                    let _ = device.config_scroll_set_natural_scroll_enabled(true);
+                    let _ = device.config_dwt_set_enabled(true);
+                }
+            }
+            InputEvent::DeviceRemoved { device } => {
+                screens.keyboards.retain(|other| other != device)
+            }
+            _ => {}
+        }
+    }
+
+    fn leave(&mut self) {
+        log::info!("another session is on the screen");
+        if let Some(screens) = self.screens() {
+            screens.away = true;
+            screens.manager.pause();
+        }
+        // The keys that were down there are not down here anymore.
+        self.keys.kept.clear();
+    }
+
+    fn come_back(&mut self) {
+        log::info!("the session is on the screen again");
+        if let Some(screens) = self.screens() {
+            screens.away = false;
+            if let Err(error) = screens.manager.activate(false) {
+                log::error!("the graphics card did not come back: {error}");
+            }
+            for shown in screens.shown.values() {
+                shown.drm.reset_buffers();
+            }
+        }
+        for screen in &mut self.screens {
+            screen.waiting = false;
+        }
+        self.look_at_screens();
+        self.changed();
+    }
+}
+
+impl Screens {
+    pub fn renderer(&mut self) -> &mut GlesRenderer {
+        &mut self.renderer
+    }
+
+    pub fn draw(&mut self, state: &mut Vesper, output: &Output) -> Drawn {
+        if self.away {
+            return Drawn::Off;
+        }
+        let Some(shown) = self
+            .shown
+            .values_mut()
+            .find(|shown| shown.output == *output)
+        else {
+            return Drawn::Off;
+        };
+        let elements = state.elements(&mut self.renderer, output);
+        let drawn = shown.drm.render_frame(
+            &mut self.renderer,
+            &elements,
+            BACKGROUND,
+            FrameFlags::DEFAULT,
+        );
+        let (empty, states) = match drawn {
+            Ok(drawn) => (drawn.is_empty, drawn.states),
+            Err(error) => {
+                log::warn!("a picture was not drawn on {}: {error}", output.name());
+                state.changed();
+                return Drawn::Untold;
+            }
+        };
+        if empty {
+            state.tell_drawn(output);
+            return Drawn::Untold;
+        }
+        let feedback = state.feedback(output, &states);
+        let queued = shown.drm.queue_frame(Some(feedback));
+        state.tell_drawn(output);
+        match queued {
+            Ok(()) => Drawn::Told,
+            Err(error) => {
+                log::warn!("a picture did not go to {}: {error}", output.name());
+                state.changed();
+                Drawn::Untold
+            }
+        }
+    }
+
+    pub fn change_terminal(&mut self, number: i32) {
+        if let Err(error) = self.session.change_vt(number) {
+            log::warn!("could not go to the terminal {number}: {error}");
+        }
+    }
+
+    pub fn lights(&mut self, leds: LedState) {
+        for keyboard in &mut self.keyboards {
+            keyboard.led_update(leds.into());
+        }
+    }
+}
+
+/// How big everything is on a screen of that many pixels and millimeters. The projectors and some televisions
+/// say any size.
+fn scale(pixels: i32, millimeters: u32) -> i32 {
+    if !(100..3000).contains(&millimeters) {
+        return 1;
+    }
+    let density = f64::from(pixels) * 25.4 / f64::from(millimeters);
+    if density >= DENSE { 2 } else { 1 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_dense_screen_is_bigger() {
+        assert_eq!(scale(1920, 344), 1);
+        assert_eq!(scale(2880, 302), 2);
+        assert_eq!(scale(3840, 700), 1);
+        assert_eq!(scale(3840, 160), 2);
+        assert_eq!(scale(1920, 0), 1);
+        assert_eq!(scale(1920, 16), 1, "a television that says its shape");
+    }
+}

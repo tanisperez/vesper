@@ -5,6 +5,7 @@ pub mod battery;
 pub mod bluetooth;
 pub mod calendar;
 pub mod clock;
+pub mod layout;
 pub mod looks;
 pub mod notices;
 pub mod search;

@@ -1,11 +1,12 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help run build release install uninstall check lint lint-fix format format-check test clean
+.PHONY: help run desktop build release install uninstall check lint lint-fix format format-check test clean
 
 help:
 	@echo "Usage: make [target]"
 	@echo ""
 	@echo "  run           Build and run the bar (debug) on the current desktop"
+	@echo "  desktop       Build and run the whole desktop (debug) in a window"
 	@echo "  build         Build in debug mode"
 	@echo "  release       Build an optimized release binary"
 	@echo "  install       Build and install for this user under ~/.local (PREFIX=...)"
@@ -20,6 +21,10 @@ help:
 
 run:
 	cargo run --bin vesper-shell -- $(ARGS)
+
+desktop:
+	cargo build
+	PATH="$(CURDIR)/target/debug:$$PATH" cargo run --bin vesper -- $(ARGS)
 
 build:
 	cargo build

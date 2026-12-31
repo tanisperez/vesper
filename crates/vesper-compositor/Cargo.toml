@@ -1,0 +1,30 @@
+[package]
+name = "vesper-compositor"
+description = "The compositor of Vesper: the screens, the windows and the keyboard. No gpui."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "vesper"
+path = "src/main.rs"
+
+[dependencies]
+vesper-core = { path = "../vesper-core" }
+log = { workspace = true }
+smithay = { workspace = true }
+smithay-drm-extras = { workspace = true }
+cosmic-text = { workspace = true }
+tracing = { workspace = true }
+xcursor = { workspace = true }
+
+# As the rest, except that the display and the graphics context need two lines that Rust cannot check.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"

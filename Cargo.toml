@@ -45,6 +45,17 @@ image = { version = "0.25", default-features = false }
 pulseaudio = "0.3"
 # The services of the computer, over D-Bus. The version gpui-kit already builds.
 zbus = "6.11"
+# The compositor. Only what a session needs: DRM, libinput, libseat, and a window to try it.
+smithay = { version = "0.7.1", default-features = false, features = [
+    "backend_drm", "backend_egl", "backend_gbm", "backend_libinput", "backend_session_libseat", "backend_udev",
+    "backend_winit", "desktop", "renderer_gl", "use_system_lib", "wayland_frontend", "xwayland",
+] }
+smithay-drm-extras = { version = "0.1.0", default-features = false }
+# The pointer and the titles that the compositor draws. Already built by gpui.
+xcursor = "0.3"
+cosmic-text = "0.19"
+# Smithay says its problems with it, and this makes them reach the log.
+tracing = { version = "0.1", default-features = false, features = ["log"] }
 pretty_assertions = "1.4"
 tempfile = "3"
 
@@ -65,3 +76,5 @@ strip = true
 # gpui and the other dependencies are far too slow unoptimized (Postino #34).
 [profile.dev.package."*"]
 opt-level = 2
+# Their symbols take most of the build folder.
+debug = false

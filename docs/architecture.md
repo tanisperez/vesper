@@ -4,6 +4,8 @@
 vesper-shell (gpui)  ──> vesper-system  ──> vesper-core
       │              ──> vesper-windows ──> vesper-core
       └──> vesper-cli
+
+vesper (Smithay)     ──> vesper-core          starts vesper-shell
 ```
 
 | Crate | What it has | IO |
@@ -12,6 +14,7 @@ vesper-shell (gpui)  ──> vesper-system  ──> vesper-core
 | `vesper-system` | The desktop entries, starting an application, the battery of `/sys` | Yes |
 | `vesper-windows` | The open windows, and bringing one to the front or minimizing it | Wayland |
 | `vesper-cli` | `--help`, `--version` and who Vesper is (`IDENTITY`) | Output only |
+| `vesper-compositor` | The compositor, whose program is `vesper`: screens, keys, windows, X11 | Everything |
 | `vesper-shell` | The windows. `state/` has the settings and the texts, `views/` the bar | Settings |
 
 ## The bar
@@ -36,12 +39,35 @@ used:
 
 - `org_kde_plasma_window_management`, from its version 13: KWin 6.8 says nothing of the windows to the
   older ones.
-- `zwlr_foreign_toplevel_manager_v1`, of Sway and the compositors of wlroots. Vesper's own compositor will
-  have it.
+- `zwlr_foreign_toplevel_manager_v1`, of Sway and the compositors of wlroots. Vesper's own compositor
+  has it too.
 
 Without any of them the bar only starts applications. The bars of all the screens share one `Tasks`, with the
 windows. A window belongs to the application whose id or `StartupWMClass` is its `app_id`. The entry of one
 that is not pinned is looked up once, in the background.
+
+## The compositor
+
+`vesper` is a session by itself. Inside another desktop it is a window of it, which is how it is tried.
+
+- **One state.** `Vesper` (`state.rs`) has everything, and each module adds what is of its own: `windows`,
+  `input`, `keys`, `grabs`, `render`, `lists`, `xwayland`, `session`. `handlers.rs` is what Smithay asks for.
+- **Drawing.** A change marks the screens as dirty, and each one is drawn once at most for each of its frames.
+  Without changes nothing is drawn and the process sleeps. Smithay draws only the part that is another.
+- **`backend/`.** `window.rs` draws on a window. `screens.rs` uses DRM, libinput and libseat. Both draw with the
+  same `GlesRenderer`, so there is one graphics card.
+- **Windows.** A window is free, in a zone or in full screen (`Place`). The geometry of the zones and of the edges
+  is in `vesper_core::layout`, without IO and with tests.
+- **Title bars.** A program that leaves its title bar to the desktop gets the one of Vesper, 40 px high as the one
+  of telaio. The programs of telaio draw their own.
+- **Lists.** `lists.rs` keeps what it told the bar of the windows and the desktops. After each turn of the loop it
+  tells only what is another, so no other module has to remember it.
+- **Programs of a sandbox** do not see the lists nor the bars (`trusted`).
+- **A grab of the pointer runs with the pointer locked.** What ends one and needs the pointer waits for the next
+  turn (`insert_idle`), or the desktop stops for ever.
+
+It starts the bar, and starts it again if it fails. The bar waits for Xwayland, so what it starts knows its
+display.
 
 ## The panels
 
@@ -137,7 +163,8 @@ window of the same process, with an `app_id` of its own, so the bar shows it as 
 
 ## Known limits
 
-- The screens are read when the shell starts. One that is plugged in later has no bar.
+- The screens of a second graphics card stay off.
+- A screen is one or two times its size, by its pixels in each inch. There is no setting for it yet.
 - After the computer sleeps, the clock may take up to a minute to be right.
 - A layer window cannot draw out of itself, so a floating bar has no shadow, and the names of the
   applications need a window of their own.
