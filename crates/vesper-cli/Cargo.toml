@@ -1,0 +1,17 @@
+[package]
+name = "vesper-cli"
+description = "The command line of the Vesper shell: what prints and exits."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+telaio-app = { workspace = true }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+
+[lints]
+workspace = true

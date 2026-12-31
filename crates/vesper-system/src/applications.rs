@@ -1,0 +1,263 @@
+//! The installed applications: their desktop entries, and starting them.
+//!
+//! `telaio_app::program_icons` reads the same files, only to find the icon of a program.
+
+use std::collections::HashMap;
+use std::io;
+use std::os::unix::process::CommandExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::{env, fs};
+
+/// An application of the menus.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Application {
+    /// The name of its entry without `.desktop`: `codes.tanis.horreo`.
+    pub id: String,
+    /// In the language that was asked for.
+    pub name: String,
+    /// The program and its arguments.
+    pub command: Vec<String>,
+}
+
+impl Application {
+    /// The name of the file of its program.
+    pub fn program(&self) -> &str {
+        let program = self.command.first().map_or("", String::as_str);
+        program.rsplit('/').next().unwrap_or(program)
+    }
+
+    /// Starts it on its own: it stays open when the shell closes.
+    pub fn launch(&self) -> io::Result<()> {
+        let Some((program, arguments)) = self.command.split_first() else {
+            return Err(io::ErrorKind::InvalidInput.into());
+        };
+        let mut command = Command::new(program);
+        command
+            .args(arguments)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0);
+        if let Some(home) = dirs::home_dir() {
+            command.current_dir(home);
+        }
+        let mut child = command.spawn()?;
+        // Somebody has to wait for it, or it stays as a zombie once it closes.
+        std::thread::spawn(move || child.wait());
+        Ok(())
+    }
+}
+
+/// The applications with these ids, in the same order. The ones that are not installed are left
+/// out. `language` is a code such as `es`.
+pub fn find(ids: &[String], language: &str) -> Vec<Application> {
+    let folders = folders();
+    ids.iter()
+        .filter_map(|id| {
+            let found = find_in(&folders, id, language);
+            if found.is_none() {
+                log::info!("no application {id}");
+            }
+            found
+        })
+        .collect()
+}
+
+/// Where the entries are, the ones of the user first.
+fn folders() -> Vec<PathBuf> {
+    let system = env::var("XDG_DATA_DIRS").unwrap_or_default();
+    let system = match system.is_empty() {
+        true => "/usr/local/share:/usr/share",
+        false => &system,
+    };
+    dirs::data_dir()
+        .into_iter()
+        .chain(env::split_paths(system))
+        .map(|folder| folder.join("applications"))
+        .collect()
+}
+
+fn find_in(folders: &[PathBuf], id: &str, language: &str) -> Option<Application> {
+    // An id is a name, never a path out of the folders.
+    if id.contains('/') {
+        return None;
+    }
+    let file = format!("{id}.desktop");
+    // The entry of the user hides the one of the system, even to remove it.
+    let path = folders
+        .iter()
+        .map(|folder| folder.join(&file))
+        .find(|path| path.is_file())?;
+    parse(id, &fs::read_to_string(&path).ok()?, language, &path)
+}
+
+fn parse(id: &str, text: &str, language: &str, path: &Path) -> Option<Application> {
+    let values = main_group(text);
+    let value = |key: &str| values.get(key).copied();
+    if value("Hidden") == Some("true") || value("Terminal") == Some("true") {
+        return None;
+    }
+    let name = value(&format!("Name[{language}]")).or_else(|| value("Name"))?;
+    let command = command(&unescape(value("Exec")?), name, path);
+    (!command.is_empty()).then(|| Application {
+        id: id.to_string(),
+        name: name.to_string(),
+        command,
+    })
+}
+
+/// The keys of `[Desktop Entry]`, without the ones of its actions.
+fn main_group(text: &str) -> HashMap<&str, &str> {
+    text.lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "[Desktop Entry]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .filter(|line| !line.starts_with('#'))
+        .filter_map(|line| line.split_once('='))
+        .map(|(key, value)| (key.trim(), value.trim()))
+        .collect()
+}
+
+/// The escapes of any value of an entry, which come before the quotes of `Exec`.
+fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut letters = text.chars();
+    while let Some(letter) = letters.next() {
+        if letter != '\\' {
+            out.push(letter);
+            continue;
+        }
+        match letters.next() {
+            Some('s') => out.push(' '),
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('r') => out.push('\r'),
+            Some('\\') => out.push('\\'),
+            Some(other) => out.extend(['\\', other]),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+/// The words of an `Exec`, without a shell. The codes for files go away, as nothing is opened.
+fn command(exec: &str, name: &str, path: &Path) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word: Option<String> = None;
+    let mut quoted = false;
+    let mut letters = exec.chars();
+    while let Some(letter) = letters.next() {
+        match letter {
+            '"' => {
+                quoted = !quoted;
+                word.get_or_insert_default();
+            }
+            '\\' if quoted => word.get_or_insert_default().extend(letters.next()),
+            '%' => match letters.next() {
+                Some('%') => word.get_or_insert_default().push('%'),
+                Some('c') => word.get_or_insert_default().push_str(name),
+                Some('k') => word
+                    .get_or_insert_default()
+                    .push_str(&path.to_string_lossy()),
+                _ => {}
+            },
+            ' ' | '\t' if !quoted => words.extend(word.take()),
+            _ => word.get_or_insert_default().push(letter),
+        }
+    }
+    words.extend(word);
+    words
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    const HORREO: &str = "# A comment
+[Desktop Entry]
+Type=Application
+Name=Hórreo
+Name[es]=Hórreo, archivos
+Exec=/opt/horreo/horreo %U
+[Desktop Action new]
+Name=New window
+Exec=horreo --new
+";
+
+    fn words(exec: &str) -> Vec<String> {
+        command(&unescape(exec), "The name", Path::new("/a/b.desktop"))
+    }
+
+    #[test]
+    fn an_entry_has_its_name_in_the_language() {
+        let entry = |language| parse("h", HORREO, language, Path::new("")).expect("an entry");
+        assert_eq!(entry("es").name, "Hórreo, archivos");
+        assert_eq!(entry("it").name, "Hórreo");
+        assert_eq!(entry("it").command, vec!["/opt/horreo/horreo"]);
+        assert_eq!(entry("it").program(), "horreo");
+    }
+
+    #[test]
+    fn what_cannot_start_from_the_bar_is_left_out() {
+        for line in ["Hidden=true", "Terminal=true", "Exec="] {
+            let text = format!("[Desktop Entry]\nName=A\nExec=a\n{line}\n");
+            assert_eq!(parse("a", &text, "en", Path::new("")), None, "{line}");
+        }
+        assert_eq!(parse("a", "", "en", Path::new("")), None);
+    }
+
+    #[test]
+    fn the_command_is_split_without_a_shell() {
+        assert_eq!(words("a  -b %F"), vec!["a", "-b"]);
+        assert_eq!(
+            words(r#""/my apps/a" "" 100%%"#),
+            ["/my apps/a", "", "100%"]
+        );
+        assert_eq!(words(r#"a "\\$HOME;\\"b""#), ["a", "$HOME;\"b"]);
+        assert_eq!(
+            words("a --name=%c %k %"),
+            ["a", "--name=The name", "/a/b.desktop"]
+        );
+    }
+
+    #[test]
+    fn the_entry_of_the_user_goes_first() {
+        let user = tempfile::tempdir().expect("a folder");
+        let system = tempfile::tempdir().expect("a folder");
+        let folders = [user.path().to_path_buf(), system.path().to_path_buf()];
+        let write = |folder: &Path, text: &str| {
+            fs::write(folder.join("h.desktop"), text).expect("a file");
+        };
+        write(system.path(), HORREO);
+        assert!(find_in(&folders, "h", "en").is_some());
+        assert_eq!(find_in(&folders, "../h", "en"), None);
+        write(user.path(), "[Desktop Entry]\nHidden=true\n");
+        assert_eq!(find_in(&folders, "h", "en"), None);
+    }
+
+    #[test]
+    fn an_application_starts() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let made = folder.path().join("made");
+        let mut application = Application {
+            id: String::new(),
+            name: String::new(),
+            command: vec!["touch".to_string(), made.to_string_lossy().into_owned()],
+        };
+        application.launch().expect("touch starts");
+        for _ in 0..200 {
+            if made.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(made.exists());
+        application.command = vec!["/missing/program".to_string()];
+        assert!(application.launch().is_err());
+    }
+}

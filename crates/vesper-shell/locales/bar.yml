@@ -1,0 +1,113 @@
+_version: 2
+
+# The date of the clock. The days start on Monday.
+clock.date:
+  en: "%{weekday}, %{month} %{day}"
+  es: "%{weekday}, %{day} %{month}"
+  gl: "%{weekday}, %{day} %{month}"
+  it: "%{weekday}, %{day} %{month}"
+clock.weekday.1:
+  en: "Mon"
+  es: "lun"
+  gl: "lun"
+  it: "lun"
+clock.weekday.2:
+  en: "Tue"
+  es: "mar"
+  gl: "mar"
+  it: "mar"
+clock.weekday.3:
+  en: "Wed"
+  es: "mié"
+  gl: "mér"
+  it: "mer"
+clock.weekday.4:
+  en: "Thu"
+  es: "jue"
+  gl: "xov"
+  it: "gio"
+clock.weekday.5:
+  en: "Fri"
+  es: "vie"
+  gl: "ven"
+  it: "ven"
+clock.weekday.6:
+  en: "Sat"
+  es: "sáb"
+  gl: "sáb"
+  it: "sab"
+clock.weekday.7:
+  en: "Sun"
+  es: "dom"
+  gl: "dom"
+  it: "dom"
+clock.month.1:
+  en: "Jan"
+  es: "ene"
+  gl: "xan"
+  it: "gen"
+clock.month.2:
+  en: "Feb"
+  es: "feb"
+  gl: "feb"
+  it: "feb"
+clock.month.3:
+  en: "Mar"
+  es: "mar"
+  gl: "mar"
+  it: "mar"
+clock.month.4:
+  en: "Apr"
+  es: "abr"
+  gl: "abr"
+  it: "apr"
+clock.month.5:
+  en: "May"
+  es: "may"
+  gl: "mai"
+  it: "mag"
+clock.month.6:
+  en: "Jun"
+  es: "jun"
+  gl: "xuñ"
+  it: "giu"
+clock.month.7:
+  en: "Jul"
+  es: "jul"
+  gl: "xul"
+  it: "lug"
+clock.month.8:
+  en: "Aug"
+  es: "ago"
+  gl: "ago"
+  it: "ago"
+clock.month.9:
+  en: "Sep"
+  es: "sep"
+  gl: "set"
+  it: "set"
+clock.month.10:
+  en: "Oct"
+  es: "oct"
+  gl: "out"
+  it: "ott"
+clock.month.11:
+  en: "Nov"
+  es: "nov"
+  gl: "nov"
+  it: "nov"
+clock.month.12:
+  en: "Dec"
+  es: "dic"
+  gl: "dec"
+  it: "dic"
+bar.battery:
+  en: "Battery: %{percent}%"
+  es: "Batería: %{percent} %"
+  gl: "Batería: %{percent} %"
+  it: "Batteria: %{percent}%"
+bar.percent:
+  en: "%{percent}%"
+  es: "%{percent} %"
+  gl: "%{percent} %"
+  it: "%{percent}%"
