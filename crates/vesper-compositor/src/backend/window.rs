@@ -15,7 +15,7 @@ use smithay::wayland::presentation::Refresh;
 
 use super::{Backend, Drawn};
 use crate::Failure;
-use crate::render::BACKGROUND;
+use crate::render::{BACKGROUND, BLACK};
 use crate::state::{Vesper, frame};
 
 const REFRESH: i32 = 60_000;
@@ -92,10 +92,13 @@ impl Inside {
                     return Drawn::Untold;
                 }
             };
-            let elements = state.elements(renderer, output, true);
+            let (elements, background) = match state.rest.is_off() {
+                true => (Vec::new(), BLACK),
+                false => (state.elements(renderer, output, true), BACKGROUND),
+            };
             let result =
                 self.damage
-                    .render_output(renderer, &mut target, age, &elements, BACKGROUND);
+                    .render_output(renderer, &mut target, age, &elements, background);
             result.map(|result| (result.damage.cloned(), result.states))
         };
         match drawn {

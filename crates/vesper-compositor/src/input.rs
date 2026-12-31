@@ -47,9 +47,10 @@ impl Vesper {
     pub fn input<B: InputBackend>(&mut self, event: InputEvent<B>) {
         let seat = self.seat.clone();
         self.idle.notify_activity(&seat);
+        let woke = self.used();
         self.changed();
         match event {
-            InputEvent::Keyboard { event } => self.key::<B>(&event),
+            InputEvent::Keyboard { event } => self.key::<B>(&event, woke),
             InputEvent::PointerMotion { event } => self.pointer_moved::<B>(&event),
             InputEvent::PointerMotionAbsolute { event } => self.pointer_put::<B>(&event),
             InputEvent::PointerButton { event } => self.button::<B>(&event),
@@ -58,7 +59,9 @@ impl Vesper {
         }
     }
 
-    fn key<B: InputBackend>(&mut self, event: &B::KeyboardKeyEvent) {
+    /// The key that turns the screens on is not for a window that nobody saw. The lock does take it, as the first
+    /// letter of the password.
+    fn key<B: InputBackend>(&mut self, event: &B::KeyboardKeyEvent, woke: bool) {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
@@ -113,6 +116,10 @@ impl Vesper {
                         }
                         None => FilterResult::Forward,
                     };
+                }
+                if woke {
+                    state.keys.kept.push(code.raw());
+                    return FilterResult::Intercept(None);
                 }
                 let raw = key
                     .raw_latin_sym_or_raw_current_sym()

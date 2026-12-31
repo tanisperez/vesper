@@ -116,3 +116,48 @@ settings.bottom:
   es: "Abajo"
   gl: "Abaixo"
   it: "In basso"
+settings.power:
+  en: "Power"
+  es: "Energía"
+  gl: "Enerxía"
+  it: "Energia"
+settings.power_about:
+  en: "The screen stays on while a video is seen. When the session is locked, it goes off after a minute."
+  es: "La pantalla no se apaga mientras se ve un vídeo. Con la sesión bloqueada se apaga al minuto."
+  gl: "A pantalla non se apaga mentres se ve un vídeo. Coa sesión bloqueada apágase ao minuto."
+  it: "Lo schermo resta acceso mentre si guarda un video. Con la sessione bloccata si spegne dopo un minuto."
+settings.screen_off:
+  en: "Turn off the screen"
+  es: "Apagar la pantalla"
+  gl: "Apagar a pantalla"
+  it: "Spegni lo schermo"
+settings.screen_off_about:
+  en: "When nobody uses the keyboard or the mouse"
+  es: "Cuando nadie toca el teclado ni el ratón"
+  gl: "Cando ninguén toca o teclado nin o rato"
+  it: "Quando nessuno usa la tastiera o il mouse"
+settings.lock:
+  en: "Lock the session"
+  es: "Bloquear la sesión"
+  gl: "Bloquear a sesión"
+  it: "Blocca la sessione"
+settings.lock_about:
+  en: "When the screen goes off. The password is needed to come back"
+  es: "Al apagar la pantalla. Para volver hace falta la contraseña"
+  gl: "Ao apagar a pantalla. Para volver fai falta o contrasinal"
+  it: "Quando si spegne lo schermo. Per tornare serve la password"
+settings.minutes:
+  en: "%{minutes} min"
+  es: "%{minutes} min"
+  gl: "%{minutes} min"
+  it: "%{minutes} min"
+settings.hour:
+  en: "1 hour"
+  es: "1 hora"
+  gl: "1 hora"
+  it: "1 ora"
+settings.never:
+  en: "Never"
+  es: "Nunca"
+  gl: "Nunca"
+  it: "Mai"

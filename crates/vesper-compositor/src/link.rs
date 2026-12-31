@@ -4,6 +4,7 @@ use std::net::Shutdown;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, Sender};
+use std::time::Duration;
 
 use smithay::reexports::calloop::channel::{self, Event as Received};
 use vesper_core::link::{self, Event, Request};
@@ -118,6 +119,10 @@ impl Vesper {
             Request::Lock => self.lock(),
             Request::LogOut => self.signal.stop(),
             Request::Unlock => self.unlock(),
+            Request::Rest { minutes, lock } => {
+                let after = (minutes > 0).then(|| Duration::from_secs(60 * u64::from(minutes)));
+                self.set_rest(after, lock);
+            }
             Request::Waiting(waiting) => self.waiting(waiting),
         }
         self.changed();

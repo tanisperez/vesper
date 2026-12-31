@@ -38,6 +38,8 @@ render_elements! {
     Shape=PixelShaderElement,
 }
 
+/// A screen that is off, in a window.
+pub const BLACK: Color32F = Color32F::BLACK;
 /// Behind everything, until there is a wallpaper.
 pub const BACKGROUND: Color32F = Color32F::new(0.067, 0.071, 0.086, 1.0);
 

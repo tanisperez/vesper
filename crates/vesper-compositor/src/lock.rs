@@ -43,6 +43,10 @@ impl Lock {
     pub fn is_on(&self) -> bool {
         self.on
     }
+
+    pub fn is_login(&self) -> bool {
+        self.kind == Kind::Login
+    }
 }
 
 impl Vesper {
@@ -74,6 +78,7 @@ impl Vesper {
         if let Some(keyboard) = self.seat.get_keyboard() {
             keyboard.unset_grab(self);
         }
+        self.in_use();
         self.start_locker();
         self.link.tell(Event::Locked(true));
         self.focus_active();
@@ -88,6 +93,7 @@ impl Vesper {
         self.lock.on = false;
         self.lock.program = None;
         self.lock.link.close();
+        self.in_use();
         self.link.tell(Event::Locked(false));
         self.focus_active();
         self.look_under_pointer();

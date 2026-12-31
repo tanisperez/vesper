@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Icon, Root, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{Disableable as _, Icon, Root, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -11,17 +12,18 @@ use telaio_app::window::{self, WindowCorners as _, WindowSizes};
 use telaio_ui::components::searchable_select::{
     SearchableSelect, SelectHandle, SelectOption, on_pick, pick, select_state, set_options,
 };
+use telaio_ui::components::switch_halo::switch_halo;
 use telaio_ui::components::{
     LabeledRow, SectionHeading, SegmentedControl, SegmentedItem, ThemeCard, ThemePicker,
 };
 use telaio_ui::{PaletteExt as _, ThemeChoice};
 use vesper_core::bar::{Position, Shape};
 
-use crate::live;
 use crate::state::locale::LanguageChoice;
 use crate::state::looks::LooksChoice;
 use crate::state::settings::{Settings, language_key};
 use crate::theme::metrics;
+use crate::{desktop, live};
 
 /// What the window calls itself, so the bar tells it from the others.
 pub const APP_ID: &str = "codes.tanis.vesper.settings";
@@ -37,15 +39,17 @@ impl Global for Opened {}
 enum Page {
     Appearance,
     Bar,
+    Power,
 }
 
 impl Page {
-    const ALL: [Page; 2] = [Page::Appearance, Page::Bar];
+    const ALL: [Page; 3] = [Page::Appearance, Page::Bar, Page::Power];
 
     fn name(self) -> String {
         match self {
             Page::Appearance => t!("settings.appearance"),
             Page::Bar => t!("settings.bar"),
+            Page::Power => t!("settings.power"),
         }
         .into_owned()
     }
@@ -54,6 +58,7 @@ impl Page {
         match self {
             Page::Appearance => IconName::Sun,
             Page::Bar => IconName::Minus,
+            Page::Power => IconName::BatteryFull,
         }
     }
 }
@@ -135,7 +140,12 @@ impl SettingsView {
 
     fn pages(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
         let palette = cx.palette();
-        let pages = Page::ALL.map(|page| {
+        // Another desktop turns the screens off by itself.
+        let vesper = desktop::is_vesper(cx);
+        let pages = Page::ALL
+            .into_iter()
+            .filter(|page| vesper || *page != Page::Power);
+        let pages = pages.map(|page| {
             let selected = page == self.page;
             h_flex()
                 .id(("page", page as usize))
@@ -251,6 +261,49 @@ impl SettingsView {
             ),
         ]
     }
+
+    fn power(&self, settings: &Settings, cx: &App) -> Vec<AnyElement> {
+        let palette = cx.palette();
+        let minutes = |minutes: u32| t!("settings.minutes", minutes = minutes);
+        let off = segments(
+            "screen-off",
+            [
+                (5, minutes(5)),
+                (10, minutes(10)),
+                (30, minutes(30)),
+                (60, t!("settings.hour")),
+                (0, t!("settings.never")),
+            ],
+            settings.screen_off,
+            |settings, minutes| settings.screen_off = minutes,
+        );
+        let lock = Switch::new("lock-when-off")
+            .checked(settings.lock_when_off)
+            .disabled(settings.screen_off == 0)
+            .on_click(|checked, window, cx| {
+                let checked = *checked;
+                live::change(window, cx, |settings| settings.lock_when_off = checked);
+            });
+        vec![
+            rows(
+                [
+                    LabeledRow::new(t!("settings.screen_off"), off)
+                        .description(t!("settings.screen_off_about")),
+                    LabeledRow::new(
+                        t!("settings.lock"),
+                        switch_halo("lock-when-off-halo", lock, &palette),
+                    )
+                    .description(t!("settings.lock_about")),
+                ],
+                cx,
+            ),
+            div()
+                .text_size(px(metrics::PANEL_SECTION_TEXT))
+                .text_color(palette.fg_muted)
+                .child(t!("settings.power_about").into_owned())
+                .into_any_element(),
+        ]
+    }
 }
 
 impl Render for SettingsView {
@@ -260,6 +313,7 @@ impl Render for SettingsView {
         let parts = match self.page {
             Page::Appearance => self.appearance(&settings, cx),
             Page::Bar => self.bar(&settings, cx),
+            Page::Power => self.power(&settings, cx),
         };
         let icon = self.icon.clone();
         let title = window::title_bar(window, cx)

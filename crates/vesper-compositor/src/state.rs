@@ -57,6 +57,7 @@ use crate::link::Link;
 use crate::lists::Lists;
 use crate::lock::Lock;
 use crate::render::Painter;
+use crate::rest::Rest;
 use crate::session::Session;
 use crate::windows::Managed;
 
@@ -148,6 +149,7 @@ pub struct Vesper {
     pub dragged: Option<Dragged>,
     /// The surfaces that keep the screen on.
     pub awake: Vec<WlSurface>,
+    pub rest: Rest,
 
     pub compositor: CompositorState,
     pub shell: XdgShellState,
@@ -265,6 +267,7 @@ impl Vesper {
             cursors: Cursors::load(),
             dragged: None,
             awake: Vec::new(),
+            rest: Rest::default(),
             compositor: CompositorState::new::<Self>(&dh),
             shell: XdgShellState::new::<Self>(&dh),
             layers: WlrLayerShellState::new_with_filter::<Self, _>(&dh, trusted),
@@ -300,7 +303,8 @@ impl Vesper {
         self.space.refresh();
         self.popups.cleanup();
         self.awake.retain(smithay::utils::IsAlive::alive);
-        self.idle.set_is_inhibited(!self.awake.is_empty());
+        let kept_on = self.is_kept_on();
+        self.idle.set_is_inhibited(kept_on);
         self.draw();
         self.give_captures(None);
         self.tell_lists();

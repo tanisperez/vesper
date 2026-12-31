@@ -52,6 +52,13 @@ impl Backend {
         }
     }
 
+    /// Until the next picture. A window has nothing to turn off, and draws nothing.
+    pub fn turn_off(&mut self) {
+        if let Backend::Screens(screens) = self {
+            screens.turn_off();
+        }
+    }
+
     pub fn change_terminal(&mut self, number: i32) {
         if let Backend::Screens(screens) = self {
             screens.change_terminal(number);

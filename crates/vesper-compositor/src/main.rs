@@ -16,6 +16,7 @@ mod lists;
 mod lock;
 mod log;
 mod render;
+mod rest;
 mod session;
 mod state;
 mod windows;

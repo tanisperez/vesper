@@ -266,6 +266,7 @@ impl Vesper {
             },
         );
         self.add_screen(output);
+        self.in_use();
         Ok(())
     }
 
@@ -362,6 +363,7 @@ impl Vesper {
             screen.waiting = false;
         }
         self.look_at_screens();
+        self.in_use();
         self.changed();
     }
 }
@@ -372,7 +374,7 @@ impl Screens {
     }
 
     pub fn draw(&mut self, state: &mut Vesper, output: &Output) -> Drawn {
-        if self.away {
+        if self.away || state.rest.is_off() {
             return Drawn::Off;
         }
         let Some(shown) = self
@@ -410,6 +412,18 @@ impl Screens {
                 log::warn!("a picture did not go to {}: {error}", output.name());
                 state.changed();
                 Drawn::Untold
+            }
+        }
+    }
+
+    pub fn turn_off(&mut self) {
+        if self.away {
+            return;
+        }
+        for shown in self.shown.values() {
+            let done = shown.drm.with_compositor(|compositor| compositor.clear());
+            if let Err(error) = done {
+                log::warn!("{} stays on: {error}", shown.output.name());
             }
         }
     }

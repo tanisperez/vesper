@@ -79,7 +79,14 @@ applications_theme = "auto"  # auto, on, off
 position = "top"         # top, bottom
 shape = "full"           # full, floating
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
+
+[power]
+screen_off = 10
+lock = true
 ```
+
+`power` says when the screen goes off, only in the session of Vesper: `screen_off` has the minutes, and 0 is never.
+With `lock` the session is locked then.
 
 `applications_theme` gives the Qt and GTK applications the colors, the font and the light or dark icons of Vesper.
 `auto` does it only in the session of Vesper, never in KDE, in another desktop or in a window of `make desktop`.

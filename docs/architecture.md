@@ -164,6 +164,21 @@ applications share) each time it opens. The search looks into both, and never wa
 `DBUS_SYSTEM_BUS_ADDRESS` and `PULSE_SERVER` say where the services are, so everything can be tried against
 others that are not real. **Never test a request on the real ones**: they change the computer of whoever runs the test.
 
+## Without use
+
+`vesper-compositor/src/rest.rs` turns the screens off, and locks the session, when nobody uses the computer. The shell
+tells it the time of the settings.
+
+1. Nobody touches the keyboard or the mouse for 10 minutes. The timer looks at the time only when it ends, so using the
+   computer costs nothing.
+2. If a program in sight asks to keep the screen on (`idle-inhibit`), as a video does, the time starts again.
+3. The session is locked, and the screens go off through DRM. Nothing is drawn until they are on again.
+4. A key or a movement turns them on. That key is not for a window, but the lock does take it, as the first letter of
+   the password.
+
+A locked screen goes off after a minute, and the login after five. In a window of another desktop the screen is only
+black.
+
 ## The other applications
 
 `vesper-core/src/looks.rs` writes the tokens of telaio in the words of KDE (a `.colors` file) and GTK 3 (a
@@ -216,7 +231,7 @@ window of the same process, with an `app_id` of its own, so the bar shows it as 
 
 - The screens of a second graphics card stay off.
 - A screen is one or two times its size, by its pixels in each inch. There is no setting for it yet.
-- The screens do not turn off by themselves, and nothing locks the session after a while without use.
+- An X11 program cannot keep the screen on.
 - The lock does not change to another user.
 - To share the screen, the portal `xdg-desktop-portal-wlr` has to be installed. The dialogs come from the one of
   GTK.

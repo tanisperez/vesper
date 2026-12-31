@@ -76,6 +76,12 @@ pub enum Request {
     Unlock,
     /// The notices that wait, for the lock.
     Waiting(Vec<Waiting>),
+    /// When nobody uses the computer for these minutes, the screens go off, and the session may be locked. With 0
+    /// they stay on.
+    Rest {
+        minutes: u32,
+        lock: bool,
+    },
 }
 
 /// Some windows to choose one from.

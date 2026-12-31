@@ -14,6 +14,7 @@ use vesper_system::desktop::{self, Desktop};
 use vesper_system::session::{self, Told};
 use vesper_system::{brightness, players, power};
 
+use crate::state::settings::Settings;
 use crate::views::{Choices, Notices, Power, Shared, Sound, Wallpaper};
 use crate::{bars, screens, views};
 
@@ -44,6 +45,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     log::info!("over the compositor of Vesper");
     cx.set_global(Link(desktop));
     tell_colors(cx);
+    tell_rest(cx);
     let choices = cx.new(|_| Choices::new(shared.faces.clone()));
     tell_notices(&shared.notices, cx);
     let sound = shared.sound.clone();
@@ -158,6 +160,27 @@ fn tell_notices(notices: &Entity<Notices>, cx: &mut App) {
         if last != now {
             last.clone_from(&now);
             ask(&Request::Waiting(now), cx);
+        }
+    })
+    .detach();
+}
+
+/// When the screens go off, now and each time that the settings say another thing.
+fn tell_rest(cx: &mut App) {
+    let rest = |cx: &App| {
+        let settings = cx.global::<Settings>();
+        Request::Rest {
+            minutes: settings.screen_off,
+            lock: settings.lock_when_off,
+        }
+    };
+    let mut last = rest(cx);
+    ask(&last, cx);
+    cx.observe_global::<Settings>(move |cx| {
+        let now = rest(cx);
+        if last != now {
+            ask(&now, cx);
+            last = now;
         }
     })
     .detach();

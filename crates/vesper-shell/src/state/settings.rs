@@ -38,6 +38,10 @@ pub struct Settings {
     pub color_theme: ColorTheme,
     /// Whether the other applications get the same colors.
     pub applications_theme: LooksChoice,
+    /// The minutes without use before the screens go off, 0 for never.
+    pub screen_off: u32,
+    /// Whether the session is locked then.
+    pub lock_when_off: bool,
     pub log_level: LogLevel,
     pub position: Position,
     pub shape: Shape,
@@ -54,6 +58,8 @@ impl Default for Settings {
             theme: ThemeChoice::System,
             color_theme: ColorTheme::Indigo,
             applications_theme: LooksChoice::default(),
+            screen_off: 10,
+            lock_when_off: true,
             log_level: LogLevel::default(),
             position: Position::default(),
             shape: Shape::default(),
@@ -125,26 +131,42 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             settings.applications_theme.key(),
         );
     }
-    if (old.position, old.shape) != (settings.position, settings.shape) {
-        let bar = root.entry("bar").or_insert_with(toml_edit::table);
-        if !bar.is_table_like() {
-            *bar = toml_edit::table();
+    if (old.position, old.shape) != (settings.position, settings.shape)
+        && let Some(bar) = table(root, "bar")
+    {
+        if old.position != settings.position {
+            set(bar, "position", settings.position.key());
         }
-        if let Some(bar) = bar.as_table_like_mut() {
-            if old.position != settings.position {
-                set(bar, "position", settings.position.key());
-            }
-            if old.shape != settings.shape {
-                set(bar, "shape", settings.shape.key());
-            }
+        if old.shape != settings.shape {
+            set(bar, "shape", settings.shape.key());
+        }
+    }
+    let power = |settings: &Settings| (settings.screen_off, settings.lock_when_off);
+    if power(&old) != power(settings)
+        && let Some(power) = table(root, "power")
+    {
+        if old.screen_off != settings.screen_off {
+            set(power, "screen_off", i64::from(settings.screen_off));
+        }
+        if old.lock_when_off != settings.lock_when_off {
+            set(power, "lock", settings.lock_when_off);
         }
     }
     Ok(document.to_string())
 }
 
+/// The table with that name, a new one when there is none.
+fn table<'a>(root: &'a mut toml_edit::Table, name: &str) -> Option<&'a mut dyn TableLike> {
+    let table = root.entry(name).or_insert_with(toml_edit::table);
+    if !table.is_table_like() {
+        *table = toml_edit::table();
+    }
+    table.as_table_like_mut()
+}
+
 /// Changes a value and keeps the comment after it.
-fn set(table: &mut dyn TableLike, key: &str, text: &str) {
-    let mut new = Value::from(text);
+fn set(table: &mut dyn TableLike, key: &str, value: impl Into<Value>) {
+    let mut new = value.into();
     match table.get_mut(key) {
         Some(item) => {
             if let Some(old) = item.as_value() {
@@ -180,6 +202,9 @@ fn parse(text: &str) -> Settings {
     let bar = table.get("bar").and_then(toml::Value::as_table);
     let of_bar = |key: &str| bar.and_then(|bar| bar.get(key));
     let bar_text = |key: &str| of_bar(key).and_then(toml::Value::as_str);
+    let power = table.get("power").and_then(toml::Value::as_table);
+    let of_power = |key: &str| power.and_then(|power| power.get(key));
+    let minutes = of_power("screen_off").and_then(toml::Value::as_integer);
     let ids = |value: Option<&toml::Value>| {
         let ids = value?.as_array()?.iter().filter_map(toml::Value::as_str);
         Some(ids.map(str::to_string).collect::<Vec<_>>())
@@ -197,6 +222,12 @@ fn parse(text: &str) -> Settings {
         applications_theme: value("applications_theme")
             .and_then(LooksChoice::parse)
             .unwrap_or(defaults.applications_theme),
+        screen_off: minutes
+            .and_then(|minutes| u32::try_from(minutes).ok())
+            .unwrap_or(defaults.screen_off),
+        lock_when_off: of_power("lock")
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(defaults.lock_when_off),
         log_level: value("log_level")
             .and_then(LogLevel::parse)
             .unwrap_or(defaults.log_level),
@@ -244,6 +275,9 @@ shape = "round"
 pinned = ["a", 1, "b"]
 [start]
 pinned = ["c"]
+[power]
+screen_off = -3
+lock = false
 "#;
         let expected = Settings {
             language: LanguageChoice::parse("gl").unwrap_or_default(),
@@ -251,6 +285,7 @@ pinned = ["c"]
             position: Position::Bottom,
             pinned: vec!["a".to_string(), "b".to_string()],
             start: vec!["c".to_string()],
+            lock_when_off: false,
             ..Settings::default()
         };
         assert_eq!(parse(text), expected);
@@ -276,6 +311,8 @@ pinned = ["c"]
             theme: ThemeChoice::Light,
             color_theme: ColorTheme::BlueMoon,
             applications_theme: LooksChoice::Off,
+            screen_off: 0,
+            lock_when_off: false,
             position: Position::Bottom,
             shape: Shape::Floating,
             ..Settings::default()
