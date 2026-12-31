@@ -203,6 +203,9 @@ window of the same process, with an `app_id` of its own, so the bar shows it as 
 - A screen is one or two times its size, by its pixels in each inch. There is no setting for it yet.
 - The screens do not turn off by themselves, and nothing locks the session after a while without use.
 - The lock does not change to another user.
+- To share the screen, the portal `xdg-desktop-portal-wlr` has to be installed. The dialogs come from the one of
+  GTK.
+- A GTK 4 dialog that uses X11 has black corners. In Wayland, which is what they use by default, it does not.
 - After the computer sleeps, the clock may take up to a minute to be right.
 - A layer window cannot draw out of itself, so a floating bar has no shadow, and the names of the
   applications need a window of their own.

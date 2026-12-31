@@ -11,7 +11,12 @@ use crate::state::settings::Settings;
 /// `None` is the screen that the compositor chooses.
 pub type Screen = Option<DisplayId>;
 
-pub fn wanted(displays: Vec<Rc<dyn PlatformDisplay>>, first: bool) -> Vec<Screen> {
+/// From left to right, because gpui gives them in any order.
+pub fn wanted(mut displays: Vec<Rc<dyn PlatformDisplay>>, first: bool) -> Vec<Screen> {
+    displays.sort_by_key(|screen| {
+        let corner = screen.bounds().origin;
+        (corner.x, corner.y)
+    });
     let screens: Vec<Screen> = displays.iter().map(|screen| Some(screen.id())).collect();
     // The compositor may not have named the screens yet when the shell starts.
     if screens.is_empty() && first {
