@@ -1,0 +1,7 @@
+# The login of Vesper, over greetd. It is only used when greetd starts with this file.
+[terminal]
+vt = 1
+
+[default_session]
+command = "PREFIX/bin/vesper --login"
+user = "greeter"

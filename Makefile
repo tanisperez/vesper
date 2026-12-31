@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help run desktop build release install uninstall check lint lint-fix format format-check test clean
+.PHONY: help run desktop build release install uninstall install-session uninstall-session check lint lint-fix format format-check test clean
 
 help:
 	@echo "Usage: make [target]"
@@ -11,6 +11,8 @@ help:
 	@echo "  release       Build an optimized release binary"
 	@echo "  install       Build and install for this user under ~/.local (PREFIX=...)"
 	@echo "  uninstall     Remove what make install put under PREFIX"
+	@echo "  install-session    Install the desktop for the whole computer (SYSTEM_PREFIX=...), with sudo"
+	@echo "  uninstall-session  Remove it"
 	@echo "  check         Fast type-check without producing a binary"
 	@echo "  lint          Run Clippy (warnings are errors)"
 	@echo "  lint-fix      Run Clippy and apply automatic fixes"
@@ -39,6 +41,14 @@ install: release
 
 uninstall:
 	packaging/linux/install.sh --uninstall $(PREFIX)
+
+SYSTEM_PREFIX ?= /usr/local
+
+install-session: release
+	sudo packaging/session/install.sh target/release $(SYSTEM_PREFIX)
+
+uninstall-session:
+	sudo packaging/session/install.sh --uninstall $(SYSTEM_PREFIX)
 
 check:
 	cargo check --all-targets

@@ -26,6 +26,8 @@ const HELP: &str = "Usage: vesper-shell [OPTIONS]
 Opens the bar of the desktop. It needs a Wayland compositor with wlr-layer-shell, such as KWin.
 
 Options:
+      --lock     Show the lock of the session. Only the compositor of Vesper can start it
+      --login    Show the login screen. Only the compositor of Vesper can start it
   -h, --help     Print this help and exit
   -V, --version  Print the version and exit
 ";
@@ -46,31 +48,45 @@ pub fn version_label() -> &'static str {
     &LABEL
 }
 
-/// What the arguments ask to print, `None` to open the bar.
+/// What the shell shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Bar,
+    Lock,
+    Login,
+}
+
+/// What the arguments ask for.
 #[derive(Debug, PartialEq, Eq)]
 enum Command {
+    Open(Mode),
     Help,
     Version,
     Usage(String),
 }
 
-fn parse(args: impl IntoIterator<Item = OsString>) -> Option<Command> {
-    let arg = args.into_iter().next()?;
-    Some(match arg.to_str() {
+fn parse(args: impl IntoIterator<Item = OsString>) -> Command {
+    let Some(arg) = args.into_iter().next() else {
+        return Command::Open(Mode::Bar);
+    };
+    match arg.to_str() {
+        Some("--lock") => Command::Open(Mode::Lock),
+        Some("--login") => Command::Open(Mode::Login),
         Some("-h" | "--help") => Command::Help,
         Some("-V" | "--version") => Command::Version,
         _ => Command::Usage(arg.to_string_lossy().into_owned()),
-    })
+    }
 }
 
-/// Runs what only prints, before anything else is set up. `None` when the bar has to open.
-pub fn run_if_cli(args: impl IntoIterator<Item = OsString>) -> Option<ExitCode> {
+/// Runs what only prints, before anything else is set up, and ends with its code.
+pub fn mode(args: impl IntoIterator<Item = OsString>) -> Result<Mode, ExitCode> {
     // A closed output (`vesper-shell --help | head -1`) is not worth a panic.
     let print = |text: String| {
         let _ = std::io::stdout().write_all(text.as_bytes());
         cli::EXIT_SUCCESS
     };
-    let code = match parse(args)? {
+    let code = match parse(args) {
+        Command::Open(mode) => return Ok(mode),
         Command::Help => print(format!("Vesper {}\n\n{HELP}", version_label())),
         Command::Version => print(format!("Vesper {}\n", version_label())),
         Command::Usage(argument) => {
@@ -81,7 +97,7 @@ pub fn run_if_cli(args: impl IntoIterator<Item = OsString>) -> Option<ExitCode> 
             cli::EXIT_USAGE
         }
     };
-    Some(ExitCode::from(code))
+    Err(ExitCode::from(code))
 }
 
 #[cfg(test)]
@@ -101,9 +117,10 @@ mod tests {
     #[test]
     fn without_arguments_the_bar_opens() {
         let read = |list: &[&str]| parse(list.iter().map(OsString::from));
-        assert_eq!(read(&[]), None);
-        assert_eq!(read(&["-h"]), Some(Command::Help));
-        assert_eq!(read(&["--version"]), Some(Command::Version));
-        assert_eq!(read(&["x"]), Some(Command::Usage("x".to_string())));
+        assert_eq!(read(&[]), Command::Open(Mode::Bar));
+        assert_eq!(read(&["--lock"]), Command::Open(Mode::Lock));
+        assert_eq!(read(&["-h"]), Command::Help);
+        assert_eq!(read(&["--version"]), Command::Version);
+        assert_eq!(read(&["x"]), Command::Usage("x".to_string()));
     }
 }

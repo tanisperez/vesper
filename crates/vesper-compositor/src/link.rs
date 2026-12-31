@@ -34,7 +34,7 @@ impl Link {
         }
     }
 
-    fn close(&mut self) {
+    pub fn close(&mut self) {
         self.to = None;
         if let Some(socket) = self.socket.take() {
             // The threads end with it.
@@ -44,9 +44,9 @@ impl Link {
 }
 
 impl Vesper {
-    /// Opens it, and gives the end of the shell.
-    pub fn open_link(&mut self) -> Option<OwnedFd> {
-        self.link.close();
+    /// Opens the one of the shell or the one of the lock, and gives the end of the other side.
+    pub fn open_link(&mut self, which: fn(&mut Self) -> &mut Link) -> Option<OwnedFd> {
+        which(self).close();
         let opened = UnixStream::pair().and_then(|(own, end)| {
             let (reader, writer) = (own.try_clone()?, own.try_clone()?);
             Ok((own, reader, writer, end))
@@ -75,16 +75,25 @@ impl Vesper {
                 }
             }
         });
-        let listening = self.handle.insert_source(requests, |event, (), state| {
-            if let Received::Msg(request) = event {
-                state.requested(request);
-            }
-        });
+        let of_lock = std::ptr::eq(which(self), &self.lock.link);
+        let listening = self
+            .handle
+            .insert_source(requests, move |event, (), state| {
+                if let Received::Msg(request) = event {
+                    if of_lock {
+                        state.requested_by_lock(request);
+                    } else {
+                        state.requested(request);
+                    }
+                }
+            });
         if let Err(error) = listening {
             log::error!("the shell cannot talk with the desktop: {error}");
         }
-        self.link.to = Some(to);
-        self.link.socket = Some(own);
+        *which(self) = Link {
+            to: Some(to),
+            socket: Some(own),
+        };
         Some(end.into())
     }
 
@@ -106,6 +115,9 @@ impl Vesper {
                 }
             }
             Request::Cancel => self.choose(Choose::Cancel),
+            Request::Lock => self.lock(),
+            Request::Unlock => self.unlock(),
+            Request::Waiting(waiting) => self.waiting(waiting),
         }
         self.changed();
     }

@@ -55,6 +55,30 @@ pub const KEY: f32 = 18.0;
 pub const KEY_TEXT: f32 = 11.0;
 pub const KEYS_TEXT: f32 = 12.0;
 
+/// The lock and the login. The heights are parts of the screen.
+pub const GATE_TIME_TOP: f32 = 0.1185;
+pub const GATE_MIDDLE: f32 = 0.41;
+pub const GATE_DATE: f32 = 24.0;
+pub const GATE_TIME: f32 = 152.0;
+pub const GATE_TIME_LINE: f32 = 160.0;
+pub const GATE_FACE: f32 = 104.0;
+pub const GATE_OTHER_FACE: f32 = 72.0;
+/// The letter of a user, from the size of its circle.
+pub const GATE_INITIAL: f32 = 0.4;
+pub const GATE_NAME: f32 = 20.0;
+pub const GATE_FIELD: f32 = 320.0;
+pub const GATE_FIELD_HEIGHT: f32 = 42.0;
+pub const GATE_BUTTON: f32 = 32.0;
+pub const GATE_CHECKING: f32 = 0.6;
+pub const GATE_SAID: f32 = 480.0;
+pub const GATE_NOTICES: f32 = 380.0;
+pub const GATE_NOTICE: f32 = 52.0;
+pub const GATE_CLUSTER: f32 = 44.0;
+pub const GATE_SESSIONS: f32 = 260.0;
+pub const GATE_SESSION: f32 = 46.0;
+pub const GATE_EDGE: f32 = 24.0;
+pub const GATE_BOTTOM: f32 = 32.0;
+
 /// The level of the volume or the light, over the other windows.
 pub const LEVEL: (f32, f32) = (280.0, 48.0);
 pub const LEVEL_GAP: f32 = 12.0;

@@ -8,6 +8,7 @@ use vesper_core::layout::Arrow;
 /// What a combination of keys asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
+    Lock,
     /// Another session of the computer.
     Terminal(i32),
     Close,
@@ -96,6 +97,7 @@ pub fn action(modifiers: ModifiersState, code: u32, key: Keysym, raw: Keysym) ->
         (true, false, false, false) => arrow
             .map(Action::Snap)
             .or_else(|| number(keysyms::KEY_1, 9).map(Action::Desktop))
+            .or_else(|| (raw == Keysym::l).then_some(Action::Lock))
             .or_else(|| (raw == Keysym::F11).then_some(Action::FullScreen)),
         (true, false, false, true) => number(keysyms::KEY_1, 9).map(Action::MoveToDesktop),
         (false, true, true, false) => match arrow {
@@ -190,6 +192,7 @@ mod tests {
         assert_eq!(plain("A", Keysym::F4), Some(Action::Close));
         assert_eq!(plain("W", Keysym::_1), Some(Action::Desktop(0)));
         assert_eq!(plain("W", Keysym::_0), None);
+        assert_eq!(plain("W", Keysym::l), Some(Action::Lock));
         // In a Spanish keyboard Shift+2 is a quotation mark.
         let moved = action(with("WS"), 0, Keysym::quotedbl, Keysym::_2);
         assert_eq!(moved, Some(Action::MoveToDesktop(1)));

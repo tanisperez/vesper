@@ -19,7 +19,9 @@ image = { workspace = true }
 pulseaudio = { workspace = true }
 rustix = { workspace = true }
 roxmltree = { workspace = true }
-serde = { workspace = true }
+pam-client2 = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
 url = { workspace = true }
 zbus = { workspace = true }
 

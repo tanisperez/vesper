@@ -359,7 +359,7 @@ impl Vesper {
         // While the user changes of window, the one in use does not see the keys.
         let switching = self.choosing.as_ref().is_some_and(Choosing::switching);
         let focus = active
-            .filter(|_| !switching)
+            .filter(|_| !switching && !self.lock.is_on())
             .and_then(|id| self.managed(id));
         let focus = focus.map(|managed| KeyboardFocus::Window(managed.window.clone()));
         self.focus_keyboard(self.exclusive_layer().or(focus));

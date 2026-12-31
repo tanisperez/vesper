@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, Local};
 
+use crate::link::Waiting;
+
 /// The oldest ones go away when there are more.
 const MAX: usize = 100;
 /// The letters that are kept of a text. An application may send any amount.
@@ -139,6 +141,25 @@ impl Notices {
 
     pub fn unseen(&self) -> usize {
         self.list.iter().filter(|notice| !notice.seen).count()
+    }
+
+    /// How many each application has that were not seen, the last one first. For the lock.
+    pub fn waiting(&self) -> Vec<Waiting> {
+        let mut all: Vec<Waiting> = Vec::new();
+        for notice in self.list.iter().filter(|notice| !notice.seen) {
+            let known = all
+                .iter_mut()
+                .find(|waiting| waiting.application == notice.application);
+            match known {
+                Some(waiting) => waiting.count += 1,
+                None => all.push(Waiting {
+                    application: notice.application.clone(),
+                    count: 1,
+                    at: notice.at.timestamp(),
+                }),
+            }
+        }
+        all
     }
 
     pub fn on_screen(&self) -> impl Iterator<Item = &Notice> {

@@ -1,0 +1,11 @@
+# Vesper starts it once the programs can open windows, and stops it when it ends.
+[Unit]
+Description=The session of Vesper
+Requires=graphical-session-pre.target
+After=graphical-session-pre.target
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=xdg-desktop-autostart.target
+Before=xdg-desktop-autostart.target
+# The one that asks for the password of the administrator, when it is installed.
+Wants=plasma-polkit-agent.service

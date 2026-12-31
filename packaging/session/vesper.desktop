@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Vesper
+Comment=The Vesper desktop
+Comment[es]=El escritorio Vesper
+Comment[gl]=O escritorio Vesper
+Comment[it]=Il desktop Vesper
+Exec=vesper
+TryExec=vesper
+DesktopNames=Vesper

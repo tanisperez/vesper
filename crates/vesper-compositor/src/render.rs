@@ -452,10 +452,15 @@ impl Vesper {
             scale: Scale::from(output.current_scale().fractional_scale()),
         };
         let mut elements = self.pointer_elements(renderer, view);
-        layer(renderer, output, Layer::Overlay, view, &mut elements);
+        if self.lock.is_on() {
+            // Until its program draws there is only the color of the background.
+            self.layer(renderer, output, Layer::Overlay, view, &mut elements);
+            return elements;
+        }
+        self.layer(renderer, output, Layer::Overlay, view, &mut elements);
         let covered = self.covered(output).map(|managed| managed.id);
         if covered.is_none() {
-            layer(renderer, output, Layer::Top, view, &mut elements);
+            self.layer(renderer, output, Layer::Top, view, &mut elements);
         }
         let shown: Vec<_> = self.space.elements().rev().cloned().collect();
         for (place, window) in shown.iter().enumerate() {
@@ -477,9 +482,34 @@ impl Vesper {
                 return elements;
             }
         }
-        layer(renderer, output, Layer::Bottom, view, &mut elements);
-        layer(renderer, output, Layer::Background, view, &mut elements);
+        self.layer(renderer, output, Layer::Bottom, view, &mut elements);
+        self.layer(renderer, output, Layer::Background, view, &mut elements);
         elements
+    }
+
+    fn layer(
+        &self,
+        renderer: &mut GlesRenderer,
+        output: &Output,
+        kind: Layer,
+        view: View,
+        elements: &mut Vec<Element>,
+    ) {
+        let map = layer_map_for_output(output);
+        let layers: Vec<(LayerSurface, Point<i32, Logical>)> = map
+            .layers_on(kind)
+            .rev()
+            .filter(|layer| self.is_seen(layer))
+            .filter_map(|layer| Some((layer.clone(), map.layer_geometry(layer)?.loc)))
+            .collect();
+        drop(map);
+        for (layer, location) in layers {
+            let at = location.to_physical_precise_round(view.scale);
+            let own = layer.render_elements::<WaylandSurfaceRenderElement<GlesRenderer>>(
+                renderer, at, view.scale, 1.0,
+            );
+            elements.extend(own.into_iter().map(Element::from));
+        }
     }
 
     fn pointer_elements(&mut self, renderer: &mut GlesRenderer, view: View) -> Vec<Element> {
@@ -703,29 +733,6 @@ fn shadow(
         shadow.update_uniforms(uniforms());
     }
     shadow.clone()
-}
-
-fn layer(
-    renderer: &mut GlesRenderer,
-    output: &Output,
-    kind: Layer,
-    view: View,
-    elements: &mut Vec<Element>,
-) {
-    let map = layer_map_for_output(output);
-    let layers: Vec<(LayerSurface, Point<i32, Logical>)> = map
-        .layers_on(kind)
-        .rev()
-        .filter_map(|layer| Some((layer.clone(), map.layer_geometry(layer)?.loc)))
-        .collect();
-    drop(map);
-    for (layer, location) in layers {
-        let at = location.to_physical_precise_round(view.scale);
-        let own = layer.render_elements::<WaylandSurfaceRenderElement<GlesRenderer>>(
-            renderer, at, view.scale, 1.0,
-        );
-        elements.extend(own.into_iter().map(Element::from));
-    }
 }
 
 #[cfg(test)]

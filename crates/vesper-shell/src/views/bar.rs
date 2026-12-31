@@ -561,24 +561,12 @@ impl Bar {
         window: &Window,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let palette = cx.palette();
-        let (icon, color) = match battery.level() {
-            Level::Plugged => (IconName::BatteryCharging, palette.fg),
-            Level::Full => (IconName::BatteryFull, palette.fg),
-            Level::Medium => (IconName::BatteryMedium, palette.fg),
-            Level::Low => (IconName::BatteryLow, palette.warning),
-            Level::Critical => (IconName::BatteryWarning, palette.danger),
-        };
         let label = t!("bar.battery", percent = battery.percent).into_owned();
         self.button(Kind::Battery, label, hovered, window, cx)
             .w(px(metrics::BATTERY_WIDTH))
             .gap(px(6.0))
             .text_size(px(metrics::STATUS_TEXT))
-            .child(
-                Icon::new(icon)
-                    .with_size(px(metrics::STATUS_ICON))
-                    .text_color(color),
-            )
+            .child(battery_icon(battery, cx))
             .child(t!("bar.percent", percent = battery.percent).into_owned())
     }
 
@@ -695,6 +683,21 @@ fn dots(item: &Item, cx: &App) -> impl IntoElement + use<> {
                 .rounded(px(metrics::DOT / 2.0))
                 .bg(color)
         }))
+}
+
+/// How much charge there is.
+pub fn battery_icon(battery: Battery, cx: &App) -> Icon {
+    let palette = cx.palette();
+    let (icon, color) = match battery.level() {
+        Level::Plugged => (IconName::BatteryCharging, palette.fg),
+        Level::Full => (IconName::BatteryFull, palette.fg),
+        Level::Medium => (IconName::BatteryMedium, palette.fg),
+        Level::Low => (IconName::BatteryLow, palette.warning),
+        Level::Critical => (IconName::BatteryWarning, palette.danger),
+    };
+    Icon::new(icon)
+        .with_size(px(metrics::STATUS_ICON))
+        .text_color(color)
 }
 
 /// Updates the time once a minute. In between the bar does nothing.

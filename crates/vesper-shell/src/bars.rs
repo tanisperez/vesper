@@ -8,11 +8,9 @@ use telaio_app::window;
 use telaio_ui::ThemeChoice;
 use vesper_core::bar::{Position, Shape};
 
+use crate::screens::{Screen, wanted};
 use crate::state::settings::Settings;
 use crate::views::{self, Bar, Shared};
-
-/// `None` is the screen that the compositor chooses.
-type Screen = Option<DisplayId>;
 
 /// Opens and closes the bars as the screens come and go. It only ends when the first ones cannot open.
 pub async fn keep(shared: &Shared, cx: &mut AsyncApp) -> Result<()> {
@@ -72,15 +70,6 @@ pub async fn keep(shared: &Shared, cx: &mut AsyncApp) -> Result<()> {
 fn place(cx: &App) -> (Position, Shape) {
     let settings = cx.global::<Settings>();
     (settings.position, settings.shape)
-}
-
-fn wanted(displays: Vec<std::rc::Rc<dyn PlatformDisplay>>, first: bool) -> Vec<Screen> {
-    let screens: Vec<Screen> = displays.iter().map(|screen| Some(screen.id())).collect();
-    // The compositor may not have named the screens yet when the shell starts.
-    if screens.is_empty() && first {
-        return vec![None];
-    }
-    screens
 }
 
 async fn open(screen: Screen, shared: Shared, cx: &mut AsyncApp) -> Result<WindowHandle<Bar>> {

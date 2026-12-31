@@ -92,13 +92,15 @@ impl Vesper {
         let time = self.start.elapsed();
         let zero = Some(std::time::Duration::ZERO);
         let own = |_: &_, _: &_| Some(output.clone());
-        for window in self.space.elements() {
+        let windows = self.space.elements().filter(|_| !self.lock.is_on());
+        for window in windows {
             // One on two screens follows only the first.
             if self.space.outputs_for_element(window).first() == Some(output) {
                 window.send_frame(output, time, zero, own);
             }
         }
-        for layer in layer_map_for_output(output).layers() {
+        let map = layer_map_for_output(output);
+        for layer in map.layers().filter(|layer| self.is_seen(layer)) {
             layer.send_frame(output, time, zero, own);
         }
         if let CursorImageStatus::Surface(surface) = &self.cursor {
@@ -119,12 +121,14 @@ impl Vesper {
         let own = |_: &_, _: &_| Some(output.clone());
         let flags =
             |surface: &_, _: &_| surface_presentation_feedback_flags_from_states(surface, states);
-        for window in self.space.elements() {
+        let windows = self.space.elements().filter(|_| !self.lock.is_on());
+        for window in windows {
             if self.space.outputs_for_element(window).first() == Some(output) {
                 window.take_presentation_feedback(&mut feedback, own, flags);
             }
         }
-        for layer in layer_map_for_output(output).layers() {
+        let map = layer_map_for_output(output);
+        for layer in map.layers().filter(|layer| self.is_seen(layer)) {
             layer.take_presentation_feedback(&mut feedback, own, flags);
         }
         feedback

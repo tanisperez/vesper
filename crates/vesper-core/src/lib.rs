@@ -6,6 +6,7 @@ pub mod bluetooth;
 pub mod calendar;
 pub mod choosing;
 pub mod clock;
+pub mod entry;
 pub mod layout;
 pub mod link;
 pub mod looks;

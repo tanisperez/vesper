@@ -12,6 +12,7 @@ mod input;
 mod keys;
 mod link;
 mod lists;
+mod lock;
 mod log;
 mod render;
 mod session;
@@ -28,11 +29,13 @@ use smithay::reexports::wayland_server::Display;
 use state::Vesper;
 
 const HELP: &str = "Usage: vesper [OPTIONS] [-- PROGRAM [ARGUMENTS]]
+       vesper --login
 
 The Vesper desktop. It uses the screens of the computer, or a window when it starts inside of another desktop.
 PROGRAM starts in place of the bar.
 
 Options:
+      --login    Show the login screen, for greetd, and end when a session is chosen
   -h, --help     Print this help and exit
   -V, --version  Print the version and exit
 ";
@@ -41,9 +44,10 @@ pub type Failure = Box<dyn std::error::Error>;
 
 fn main() -> ExitCode {
     let mut arguments = std::env::args_os().skip(1);
-    let program: Vec<OsString> = match arguments.next() {
-        None => vec!["vesper-shell".into()],
-        Some(first) if first == "--" => arguments.collect(),
+    let program: Option<Vec<OsString>> = match arguments.next() {
+        None => Some(vec!["vesper-shell".into()]),
+        Some(first) if first == "--" => Some(arguments.collect()),
+        Some(first) if first == "--login" => None,
         Some(first) if first == "-h" || first == "--help" => {
             print!("{HELP}");
             return ExitCode::SUCCESS;
@@ -67,7 +71,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(program: Vec<OsString>) -> Result<(), Failure> {
+/// Without a program it is the login.
+fn run(program: Option<Vec<OsString>>) -> Result<(), Failure> {
     let mut events: EventLoop<'static, Vesper> = EventLoop::try_new()?;
     let display: Display<Vesper> = Display::new()?;
     let mut state = Vesper::new(&events, display)?;
@@ -77,8 +82,13 @@ fn run(program: Vec<OsString>) -> Result<(), Failure> {
     } else {
         backend::screens::start(&mut state)?;
     }
-    state.start_x11();
-    state.start_session(program);
+    match program {
+        Some(program) => {
+            state.start_x11();
+            state.start_session(program);
+        }
+        None => state.log_in(),
+    }
     events.run(None, &mut state, Vesper::after_events)?;
     state.end_session();
     Ok(())

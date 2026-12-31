@@ -23,6 +23,7 @@ use vesper_system::recents::{self, Recent};
 use vesper_system::session::{self, Request};
 
 use super::{panel, settings, tasks};
+use crate::desktop;
 use crate::state::settings::Settings;
 use crate::state::start::{self, Entry, Line, Section, Step, Title};
 use crate::state::taskbar::Shortcut;
@@ -668,6 +669,9 @@ impl Render for StartPanel {
 }
 
 fn ask(request: Request, cx: &App) {
+    if request == Request::Lock && desktop::is_vesper(cx) {
+        return desktop::ask(&vesper_core::link::Request::Lock, cx);
+    }
     cx.background_executor()
         .spawn(session::ask(request))
         .detach();

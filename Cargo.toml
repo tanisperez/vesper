@@ -35,6 +35,8 @@ async-channel = "2.5"
 rustix = { version = "1.1", features = ["fs"] }
 async-io = "2.6"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# Checks the password of the lock, over the PAM of the computer.
+pam-client2 = { version = "0.5.6", default-features = false }
 serde = "1"
 serde_json = "1"
 # The list of recent files: its XML and its addresses. Already built by gpui-kit.

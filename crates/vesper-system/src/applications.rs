@@ -207,7 +207,7 @@ fn shown_in(only: Option<&str>, not: Option<&str>, desktops: &str) -> bool {
 }
 
 /// The keys of `[Desktop Entry]`, without the ones of its actions.
-fn main_group(text: &str) -> HashMap<&str, &str> {
+pub(crate) fn main_group(text: &str) -> HashMap<&str, &str> {
     text.lines()
         .map(str::trim)
         .skip_while(|line| *line != "[Desktop Entry]")
@@ -220,7 +220,7 @@ fn main_group(text: &str) -> HashMap<&str, &str> {
 }
 
 /// The escapes of any value of an entry, which come before the quotes of `Exec`.
-fn unescape(text: &str) -> String {
+pub(crate) fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut letters = text.chars();
     while let Some(letter) = letters.next() {
@@ -242,7 +242,7 @@ fn unescape(text: &str) -> String {
 }
 
 /// The words of an `Exec`, without a shell. The codes for files go away, as nothing is opened.
-fn command(exec: &str, name: &str, path: &Path) -> Vec<String> {
+pub(crate) fn command(exec: &str, name: &str, path: &Path) -> Vec<String> {
     let mut words = Vec::new();
     let mut word: Option<String> = None;
     let mut quoted = false;

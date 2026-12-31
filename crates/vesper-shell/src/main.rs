@@ -3,8 +3,10 @@
 
 mod bars;
 mod desktop;
+mod gate;
 mod live;
 mod looks;
+mod screens;
 mod state;
 mod theme;
 mod views;
@@ -19,9 +21,10 @@ use std::sync::Arc;
 use gpui_kit::*;
 use telaio_app::program_icons::ProgramIcons;
 use telaio_app::{logging, window};
-use vesper_cli::IDENTITY;
+use vesper_cli::{IDENTITY, Mode};
 use vesper_system::{applications, bluetooth, notices, power, sound, wifi};
 
+use state::gate::Kind;
 use state::locale as language;
 use state::looks::is;
 use state::settings::{self, Settings};
@@ -32,15 +35,21 @@ use views::{Faces, Levels, Service, Shared, Start, Tasks, Toasts};
 const ICON_PIXELS: u32 = 2 * theme::metrics::APP_ICON as u32;
 
 fn main() -> ExitCode {
-    if let Some(code) = vesper_cli::run_if_cli(std::env::args_os().skip(1)) {
-        return code;
-    }
+    let mode = match vesper_cli::mode(std::env::args_os().skip(1)) {
+        Ok(mode) => mode,
+        Err(code) => return code,
+    };
     let settings = settings::load();
     let level = std::env::var(logging::env_var(&IDENTITY)).ok();
     let level = logging::startup_level(settings.log_level, level.as_deref());
     logging::init(&IDENTITY, level.to_filter());
     log::info!("Vesper {}", vesper_cli::version_label());
     language::apply(language::resolve(settings.language));
+    match mode {
+        Mode::Bar => {}
+        Mode::Lock => return gate::run(Kind::Lock, settings),
+        Mode::Login => return gate::run(Kind::Login, settings),
+    }
 
     let failed = Rc::new(Cell::new(false));
     let failure = failed.clone();
@@ -83,7 +92,7 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     log::info!("{} applications", pinned.len());
     let start = settings.start.clone();
     let shared = Shared {
-        faces: cx.new(|_| Faces::new(icons.clone())),
+        faces: cx.new(|_| Faces::new(icons.clone(), language)),
         notices: cx.new(|cx| Service::new(notices::run, cx)),
         start: cx.new(|_| Start::new(start)),
         tasks: cx.new(|cx| Tasks::new(pinned, icons, language, cx)),
@@ -93,10 +102,10 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
         bluetooth: cx.new(|cx| Service::new(bluetooth::run, cx)),
     };
     let (notices, faces) = (shared.notices.clone(), shared.faces.clone());
-    let _toasts = cx.new(|cx| Toasts::new(notices, faces, cx));
+    let _toasts = cx.new(|cx| Toasts::new(notices.clone(), faces, cx));
     cx.update(looks::keep);
     let faces = shared.faces.clone();
-    cx.update(|cx| desktop::keep(faces, cx));
+    cx.update(|cx| desktop::keep(faces, notices, cx));
     // Plasma already shows its own.
     let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let _levels = (!is(&desktops, "KDE")).then(|| cx.new(|cx| Levels::new(&shared.sound, cx)));

@@ -69,6 +69,11 @@ impl Vesper {
                 .and_then(|surface| self.seat.keyboard_shortcuts_inhibitor_for_surface(&surface));
             inhibitor.is_some_and(|inhibitor| inhibitor.is_active())
         });
+        if self.lock.is_on() && keyboard.is_grabbed() {
+            // What takes the keys, as a method of input, would see the password.
+            keyboard.unset_grab(self);
+            self.focus_active();
+        }
         let serial = SERIAL_COUNTER.next_serial();
         let action = keyboard.input(
             self,
@@ -92,6 +97,21 @@ impl Vesper {
                         FilterResult::Forward
                     } else {
                         FilterResult::Intercept(None)
+                    };
+                }
+                if state.lock.is_on() {
+                    let action = keys::action(
+                        *modifiers,
+                        code.raw(),
+                        key.modified_sym(),
+                        key.modified_sym(),
+                    );
+                    return match action.filter(|action| matches!(action, Action::Terminal(_))) {
+                        Some(action) => {
+                            state.keys.kept.push(code.raw());
+                            FilterResult::Intercept(Some(action))
+                        }
+                        None => FilterResult::Forward,
                     };
                 }
                 let raw = key
@@ -135,6 +155,9 @@ impl Vesper {
     }
 
     fn act(&mut self, action: Action) {
+        if self.lock.is_on() && !matches!(action, Action::Terminal(_)) {
+            return;
+        }
         let active = self.active();
         match (action, active) {
             (Action::Terminal(number), _) => {
@@ -142,6 +165,7 @@ impl Vesper {
                     backend.change_terminal(number);
                 }
             }
+            (Action::Lock, _) => self.lock(),
             (Action::Switch { same, back }, _) => self.start_switching(same, back),
             (Action::Choose(choose), _) => self.choose(choose),
             (Action::Menu, _) => {
@@ -176,7 +200,8 @@ impl Vesper {
         self.space.outputs().find_map(|output| {
             let map = layer_map_for_output(output);
             let wants = |layer: &&smithay::desktop::LayerSurface| {
-                matches!(layer.layer(), Layer::Top | Layer::Overlay)
+                self.is_seen(layer)
+                    && matches!(layer.layer(), Layer::Top | Layer::Overlay)
                     && layer.cached_state().keyboard_interactivity
                         == KeyboardInteractivity::Exclusive
             };
@@ -314,7 +339,11 @@ impl Vesper {
         let origin = self.space.output_geometry(output)?.loc;
         let map = layer_map_for_output(output);
         let on_layer = |kind: Layer| {
-            map.layers_on(kind).rev().find_map(|layer| {
+            let seen = map
+                .layers_on(kind)
+                .rev()
+                .filter(|layer| self.is_seen(layer));
+            seen.into_iter().find_map(|layer| {
                 let from = origin + map.layer_geometry(layer)?.loc;
                 let (surface, offset) =
                     layer.surface_under(at - from.to_f64(), WindowSurfaceType::ALL)?;
@@ -323,6 +352,9 @@ impl Vesper {
         };
         if let Some(found) = on_layer(Layer::Overlay) {
             return Some(found);
+        }
+        if self.lock.is_on() {
+            return None;
         }
         if self.covered(output).is_none()
             && let Some(found) = on_layer(Layer::Top)
@@ -357,7 +389,7 @@ impl Vesper {
     }
 
     fn part_under(&self, at: Point<f64, Logical>) -> Option<(u32, Part)> {
-        if self.surface_under(at).is_some() {
+        if self.lock.is_on() || self.surface_under(at).is_some() {
             return None;
         }
         self.space.elements().rev().find_map(|window| {

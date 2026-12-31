@@ -54,6 +54,7 @@ use crate::cursor::Cursors;
 use crate::keys::Keys;
 use crate::link::Link;
 use crate::lists::Lists;
+use crate::lock::Lock;
 use crate::render::Painter;
 use crate::session::Session;
 use crate::windows::Managed;
@@ -133,6 +134,7 @@ pub struct Vesper {
     pub moving_gap: Option<Area>,
     pub choosing: Option<Choosing>,
     pub link: Link,
+    pub lock: Lock,
     pub popups: PopupManager,
     pub lists: Lists,
 
@@ -250,6 +252,7 @@ impl Vesper {
             moving_gap: None,
             choosing: None,
             link: Link::default(),
+            lock: Lock::default(),
             popups: PopupManager::default(),
             lists: Lists::new(&dh),
             seat,

@@ -6,6 +6,7 @@ mod bluetooth;
 mod calendar;
 mod choices;
 mod faces;
+mod gate;
 mod hint;
 mod levels;
 mod notices;
@@ -16,6 +17,7 @@ mod sound;
 mod start;
 mod tasks;
 mod toasts;
+mod wallpaper;
 mod wifi;
 
 use gpui_kit::Entity;
@@ -23,11 +25,13 @@ use gpui_kit::Entity;
 pub use bar::{Bar, window_options};
 pub use choices::Choices;
 pub use faces::Faces;
+pub use gate::{Entered, GateView, State as GateState, keyboard as gate_keyboard};
 pub use levels::Levels;
 pub use service::Service;
 pub use start::Start;
 pub use tasks::{Tasks, shortcut};
 pub use toasts::Toasts;
+pub use wallpaper::Wallpaper;
 
 pub type Power = Service<vesper_core::battery::Power, vesper_system::power::Request>;
 

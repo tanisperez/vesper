@@ -404,7 +404,7 @@ impl XdgShellHandler for Vesper {
             Some(managed) => Some(KeyboardFocus::Window(managed.window.clone())),
             None => self.layer_of(&root).map(KeyboardFocus::Layer),
         };
-        let Some(focus) = focus else {
+        let Some(focus) = focus.filter(|_| !self.lock.is_on() || self.is_of_lock(&root)) else {
             return;
         };
         let seat = self.seat.clone();

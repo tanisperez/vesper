@@ -1,0 +1,133 @@
+_version: 2
+
+# The lock and the login.
+gate.wrong:
+  en: "Wrong password"
+  es: "Contraseña incorrecta"
+  gl: "Contrasinal incorrecto"
+  it: "Password errata"
+gate.failed:
+  en: "It could not be checked: %{why}"
+  es: "No se ha podido comprobar: %{why}"
+  gl: "Non se puido comprobar: %{why}"
+  it: "Impossibile verificare: %{why}"
+gate.no_sessions:
+  en: "There is no desktop to enter"
+  es: "No hay ningún escritorio en el que entrar"
+  gl: "Non hai ningún escritorio no que entrar"
+  it: "Nessun desktop in cui entrare"
+gate.caps:
+  en: "Caps Lock is on"
+  es: "Bloq Mayús activado"
+  gl: "Bloq Maiús activado"
+  it: "Bloc Maiusc attivo"
+gate.wake:
+  en: "Press a key to unlock"
+  es: "Pulsar una tecla para desbloquear"
+  gl: "Premer unha tecla para desbloquear"
+  it: "Premere un tasto per sbloccare"
+gate.password:
+  en: "Password"
+  es: "Contraseña"
+  gl: "Contrasinal"
+  it: "Password"
+gate.show:
+  en: "Show the password"
+  es: "Mostrar la contraseña"
+  gl: "Amosar o contrasinal"
+  it: "Mostra la password"
+gate.hide:
+  en: "Hide the password"
+  es: "Ocultar la contraseña"
+  gl: "Ocultar o contrasinal"
+  it: "Nascondi la password"
+gate.enter:
+  en: "Enter"
+  es: "Entrar"
+  gl: "Entrar"
+  it: "Entra"
+gate.checking:
+  en: "Checking the password"
+  es: "Comprobando la contraseña"
+  gl: "Comprobando o contrasinal"
+  it: "Verifica della password"
+gate.suspend:
+  en: "Suspend"
+  es: "Suspender"
+  gl: "Suspender"
+  it: "Sospendi"
+gate.restart:
+  en: "Restart"
+  es: "Reiniciar"
+  gl: "Reiniciar"
+  it: "Riavvia"
+gate.turn_off:
+  en: "Turn off"
+  es: "Apagar"
+  gl: "Apagar"
+  it: "Spegni"
+gate.session:
+  en: "Session"
+  es: "Sesión"
+  gl: "Sesión"
+  it: "Sessione"
+gate.keyboard:
+  en: "Keyboard"
+  es: "Teclado"
+  gl: "Teclado"
+  it: "Tastiera"
+gate.notices:
+  en: "Notifications"
+  es: "Notificaciones"
+  gl: "Notificacións"
+  it: "Notifiche"
+gate.notice.one:
+  en: "%{count} notification"
+  es: "%{count} notificación"
+  gl: "%{count} notificación"
+  it: "%{count} notifica"
+gate.notice.other:
+  en: "%{count} notifications"
+  es: "%{count} notificaciones"
+  gl: "%{count} notificacións"
+  it: "%{count} notifiche"
+gate.date:
+  en: "%{weekday}, %{month} %{day}"
+  es: "%{weekday}, %{day} de %{month}"
+  gl: "%{weekday}, %{day} de %{month}"
+  it: "%{weekday} %{day} %{month}"
+gate.weekday.1:
+  en: "Monday"
+  es: "lunes"
+  gl: "luns"
+  it: "lunedì"
+gate.weekday.2:
+  en: "Tuesday"
+  es: "martes"
+  gl: "martes"
+  it: "martedì"
+gate.weekday.3:
+  en: "Wednesday"
+  es: "miércoles"
+  gl: "mércores"
+  it: "mercoledì"
+gate.weekday.4:
+  en: "Thursday"
+  es: "jueves"
+  gl: "xoves"
+  it: "giovedì"
+gate.weekday.5:
+  en: "Friday"
+  es: "viernes"
+  gl: "venres"
+  it: "venerdì"
+gate.weekday.6:
+  en: "Saturday"
+  es: "sábado"
+  gl: "sábado"
+  it: "sabato"
+gate.weekday.7:
+  en: "Sunday"
+  es: "domingo"
+  gl: "domingo"
+  it: "domenica"

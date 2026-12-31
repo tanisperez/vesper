@@ -3,17 +3,21 @@
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use smithay::reexports::calloop::channel::{self, Event};
 
+use crate::backend::Backend;
 use crate::state::Vesper;
 
 /// One that closes sooner than this has a problem.
 const SOON: Duration = Duration::from_secs(10);
 /// How many times in a row it is started again.
 const TRIES: u32 = 5;
+
+/// The services of the session, in `packaging/session`.
+const SERVICES: &str = "vesper-session.target";
 
 #[derive(Default)]
 pub struct Session {
@@ -43,9 +47,31 @@ impl Vesper {
         }
     }
 
+    /// Tells the services of the user where the session is, and starts the ones that go with it: the portals, the
+    /// programs that open by themselves. Not from a window of another desktop, whose services they are.
+    fn start_services(&self) {
+        if !matches!(self.backend, Some(Backend::Screens(_))) {
+            return;
+        }
+        let mut names = vec!["WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"];
+        if self.x11_display.is_some() {
+            names.push("DISPLAY");
+        }
+        let mut tell = Command::new("dbus-update-activation-environment");
+        tell.arg("--systemd").args(names);
+        self.environment(&mut tell);
+        let mut start = Command::new("systemctl");
+        start.args(["--user", "--no-block", "start", SERVICES]);
+        std::thread::spawn(move || {
+            run(tell);
+            run(start);
+        });
+    }
+
     pub fn start_session(&mut self, program: Vec<OsString>) {
         self.session.program = program;
         if !self.session.waiting {
+            self.start_services();
             self.start_program();
         }
     }
@@ -53,6 +79,7 @@ impl Vesper {
     /// The X11 programs can start, or never will.
     pub fn x11_ready(&mut self) {
         if std::mem::take(&mut self.session.waiting) && !self.session.program.is_empty() {
+            self.start_services();
             self.start_program();
         }
     }
@@ -66,7 +93,7 @@ impl Vesper {
         command.args(arguments);
         self.environment(&mut command);
         let shell = Path::new(name).file_name() == Some(OsStr::new("vesper-shell"));
-        if shell && let Some(end) = self.open_link() {
+        if shell && let Some(end) = self.open_link(|state| &mut state.link) {
             command.stdin(end);
         }
         let mut child = match command.spawn() {
@@ -106,5 +133,23 @@ impl Vesper {
     /// The programs close when their connection does.
     pub fn end_session(&mut self) {
         self.session.ending = true;
+        if matches!(self.backend, Some(Backend::Screens(_))) && !self.session.program.is_empty() {
+            let mut stop = Command::new("systemctl");
+            stop.args(["--user", "stop", SERVICES]);
+            run(stop);
+            let mut forget = Command::new("systemctl");
+            forget.args(["--user", "unset-environment", "WAYLAND_DISPLAY", "DISPLAY"]);
+            run(forget);
+        }
+    }
+}
+
+/// Waits for a small program. A computer without systemd does not have it, and the desktop works all the same.
+fn run(mut command: Command) {
+    let name = command.get_program().to_string_lossy().into_owned();
+    match command.stdin(Stdio::null()).status() {
+        Ok(status) if status.success() => {}
+        Ok(status) => log::warn!("{name} ended with {status}"),
+        Err(error) => log::warn!("{name} could not start: {error}"),
     }
 }

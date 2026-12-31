@@ -19,6 +19,26 @@ pub fn date(now: &DateTime<Local>, locale: &str) -> String {
     .into_owned()
 }
 
+/// `jueves, 31 de diciembre`, in `locale`.
+pub fn whole_date(now: &DateTime<Local>, locale: &str) -> String {
+    let weekday = format!("gate.weekday.{}", now.weekday().number_from_monday());
+    let month = format!("calendar.month.{}", now.month());
+    let month = t!(&month, locale = locale);
+    t!(
+        "gate.date",
+        locale = locale,
+        weekday = t!(&weekday, locale = locale),
+        // Only in English it has a capital letter.
+        month = if locale == "en" {
+            month.into_owned()
+        } else {
+            month.to_lowercase()
+        },
+        day = now.day()
+    )
+    .into_owned()
+}
+
 /// `18:42`.
 pub fn time(now: &DateTime<Local>) -> String {
     format!("{:02}:{:02}", now.hour(), now.minute())

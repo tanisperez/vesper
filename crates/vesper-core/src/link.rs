@@ -18,6 +18,24 @@ pub enum Event {
     Picture { id: u32, width: u32, height: u32 },
     /// The start menu was asked for with its key, on the screen of that point.
     Menu { x: i32, y: i32 },
+    /// The session was locked, or it is not anymore.
+    Locked(bool),
+    /// For the lock: the notices that wait.
+    Waiting(Vec<Waiting>),
+    /// For the lock: the layouts of the keyboard, as `es,us`.
+    Keyboard(String),
+}
+
+/// How the program of the lock ends when the user may enter. With any other end the session stays locked.
+pub const UNLOCKED: u8 = 77;
+
+/// The notices of an application, without what they say.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Waiting {
+    pub application: String,
+    pub count: usize,
+    /// When the last one came, in seconds since 1970.
+    pub at: i64,
 }
 
 /// From the shell.
@@ -30,6 +48,12 @@ pub enum Request {
     Close(u32),
     /// They clicked out of them.
     Cancel,
+    /// Locks the session.
+    Lock,
+    /// Somebody who may do it opened it from another place, as `loginctl unlock-session` does.
+    Unlock,
+    /// The notices that wait, for the lock.
+    Waiting(Vec<Waiting>),
 }
 
 /// Some windows to choose one from.

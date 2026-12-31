@@ -13,20 +13,27 @@ type Face = Option<Arc<RenderImage>>;
 
 pub struct Faces {
     icons: Arc<ProgramIcons>,
-    /// Empty while it is looked for, and for the ones without an icon.
-    known: HashMap<String, Face>,
+    /// The one of the names.
+    language: &'static str,
+    /// Empty while it is looked for, and for the ones without an icon. With the name for the user.
+    known: HashMap<String, (Face, Option<String>)>,
 }
 
 impl Faces {
-    pub fn new(icons: Arc<ProgramIcons>) -> Self {
+    pub fn new(icons: Arc<ProgramIcons>, language: &'static str) -> Self {
         Self {
             icons,
+            language,
             known: HashMap::new(),
         }
     }
 
     pub fn get(&self, application: &str) -> Face {
-        self.known.get(application)?.clone()
+        self.known.get(application)?.0.clone()
+    }
+
+    pub fn name(&self, application: &str) -> Option<String> {
+        self.known.get(application)?.1.clone()
     }
 
     /// Looks for the icons that are not known yet, in the background.
@@ -35,16 +42,18 @@ impl Faces {
             if self.known.contains_key(name) {
                 continue;
             }
-            self.known.insert(name.to_string(), None);
+            self.known.insert(name.to_string(), (None, None));
             let (name, icons) = (name.to_string(), self.icons.clone());
+            let language = self.language;
             let found = cx.background_executor().spawn(async move {
-                let application = applications::of_window(&name, "en");
-                (name, tasks::shortcut(application, &icons).icon)
+                let application = applications::of_window(&name, language);
+                let shown = application.name.clone();
+                (name, tasks::shortcut(application, &icons).icon, shown)
             });
             cx.spawn(async move |this, cx| {
-                let (name, face) = found.await;
+                let (name, face, shown) = found.await;
                 let _ = this.update(cx, |this, cx| {
-                    this.known.insert(name, face);
+                    this.known.insert(name, (face, Some(shown)));
                     cx.notify();
                 });
             })
