@@ -52,7 +52,9 @@ which closes the panel itself. The window is bigger than the panel, for its shad
 longest month, so it never changes its size.
 
 The name of an application, or the list of its windows when it has several, is another popup (`views/hint.rs`).
-It takes nothing, so it closes when the pointer goes away from it and from the application.
+It takes nothing, so it closes when the pointer goes away from it and from the application. In KWin the list has
+a picture of each window, minimized or not, from its `org.kde.KWin.ScreenShot2` service. They are taken once, just
+before it opens, and the list comes without them when they do not arrive or do not fit side by side.
 
 Sway gives no keyboard to the popups of a bar that does not ask for it. KWin does.
 

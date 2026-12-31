@@ -96,6 +96,16 @@ impl Tasks {
         }
     }
 
+    pub fn close(&self, window: u64) {
+        if let Some(windows) = &self.windows {
+            windows.close(window);
+        }
+    }
+
+    pub fn uuid(&self, window: u64) -> Option<String> {
+        self.windows.as_ref()?.uuid(window)
+    }
+
     pub fn title(&self, window: u64) -> String {
         let windows = self.windows.as_ref();
         windows

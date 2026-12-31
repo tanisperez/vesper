@@ -59,6 +59,16 @@ pub const HINT_PADDING: f32 = 10.0;
 pub const HINT_HEIGHT: f32 = 28.0;
 pub const HINT_WIDTH: f32 = 280.0;
 pub const HINT_ROWS: usize = 10;
+/// The picture of a window, and the space around it.
+pub const PICTURE: (f32, f32) = (220.0, 131.0);
+pub const PICTURE_PADDING: f32 = 8.0;
+pub const PICTURE_TITLE: f32 = 16.0;
+pub const PICTURE_GAP: f32 = 4.0;
+/// The whole of it.
+pub const PICTURE_CARD: (f32, f32) = (
+    PICTURE.0 + 2.0 * PICTURE_PADDING,
+    PICTURE.1 + PICTURE_TITLE + 3.0 * PICTURE_PADDING,
+);
 /// The button of a desktop, and the space at both sides of all of them.
 pub const DESKTOP: f32 = 24.0;
 pub const DESKTOPS_PADDING: f32 = 4.0;

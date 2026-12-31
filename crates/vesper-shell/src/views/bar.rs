@@ -217,20 +217,19 @@ impl Bar {
                     .absolute()
                     .size_full(),
             )
-            .on_hover(move |over, window, cx| {
-                if !over {
-                    return hint::leave_app(index, window, cx);
-                }
-                // With the last place of a pointer that is not in the bar any more.
-                if !window.is_window_hovered() {
-                    return;
-                }
-                let place = panel::Place {
-                    button: bounds.get(),
-                    position,
-                    shape,
-                };
-                hint::enter(index, place, pointed.clone(), window, cx);
+            // Only with the pointer in the bar: with its last place, gpui would believe that it never left.
+            .when(hovered, |button| {
+                button.on_hover(move |over, window, cx| {
+                    if !over {
+                        return hint::leave_app(index, window, cx);
+                    }
+                    let place = panel::Place {
+                        button: bounds.get(),
+                        position,
+                        shape,
+                    };
+                    hint::enter(index, place, pointed.clone(), window, cx);
+                })
             })
             .on_click(move |_, _, cx| {
                 hint::close(cx);
@@ -605,9 +604,6 @@ impl Render for Bar {
         // gpui keeps the last place of the pointer when it leaves a window, and what was under it would
         // stay lit.
         let hovered = window.is_window_hovered();
-        if !hovered {
-            hint::left_bar(window, cx);
-        }
         let tasks = self.shared.tasks.read(cx);
         let apps = tasks.bar.items().enumerate();
         h_flex()

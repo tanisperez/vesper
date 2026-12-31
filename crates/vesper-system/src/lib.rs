@@ -9,6 +9,7 @@ pub mod bluetooth;
 pub mod brightness;
 mod bus;
 pub mod notices;
+pub mod pictures;
 pub mod power;
 pub mod recents;
 pub mod session;

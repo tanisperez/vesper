@@ -44,6 +44,7 @@ impl std::error::Error for Error {}
 trait Target: Send {
     fn activate(&self);
     fn minimize(&self);
+    fn close(&self);
 }
 
 /// By their numbers.
@@ -53,6 +54,8 @@ struct Known {
     desktops: HashMap<u64, Box<dyn Space>>,
     /// Apart from the session, because some programs change them many times a second.
     titles: HashMap<u64, String>,
+    /// How KWin knows the windows in its other services.
+    uuids: HashMap<u64, String>,
 }
 
 type Targets = Arc<Mutex<Known>>;
@@ -72,6 +75,16 @@ impl Windows {
 
     pub fn minimize(&self, id: u64) {
         self.ask(id, |target| target.minimize());
+    }
+
+    /// Asks a window to close. Its program may ask something before.
+    pub fn close(&self, id: u64) {
+        self.ask(id, |target| target.close());
+    }
+
+    /// The UUID of a window of KWin. The other compositors have none.
+    pub fn uuid(&self, id: u64) -> Option<String> {
+        lock(&self.targets).uuids.get(&id).cloned()
     }
 
     /// The title of a window now.
@@ -197,6 +210,7 @@ impl State {
         let mut known = lock(&self.targets);
         known.windows.remove(&id);
         known.titles.remove(&id);
+        known.uuids.remove(&id);
     }
 
     fn name(&mut self, id: u64, title: String) {
@@ -294,6 +308,7 @@ mod tests {
     impl Target for Nothing {
         fn activate(&self) {}
         fn minimize(&self) {}
+        fn close(&self) {}
     }
 
     impl Space for Nothing {

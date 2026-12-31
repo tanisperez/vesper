@@ -35,6 +35,8 @@ serde = "1"
 # The list of recent files: its XML and its addresses. Already built by gpui-kit.
 roxmltree = "0.21"
 url = "2.5"
+# The pictures of the windows. Without its formats of files. Already built by gpui.
+image = { version = "0.25", default-features = false }
 # The volume, from PulseAudio or PipeWire. Without their C library.
 pulseaudio = "0.3"
 # The services of the computer, over D-Bus. The version gpui-kit already builds.

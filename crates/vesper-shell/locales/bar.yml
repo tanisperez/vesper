@@ -181,3 +181,8 @@ bar.notices.other:
   es: "%{count} notificaciones nuevas"
   gl: "%{count} notificacións novas"
   it: "%{count} nuove notifiche"
+bar.close_window:
+  en: "Close window"
+  es: "Cerrar ventana"
+  gl: "Pechar xanela"
+  it: "Chiudi finestra"

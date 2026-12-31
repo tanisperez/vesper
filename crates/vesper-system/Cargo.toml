@@ -15,6 +15,7 @@ log = { workspace = true }
 async-channel = { workspace = true }
 async-io = { workspace = true }
 futures-util = { workspace = true }
+image = { workspace = true }
 pulseaudio = { workspace = true }
 roxmltree = { workspace = true }
 serde = { workspace = true }

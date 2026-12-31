@@ -7,7 +7,7 @@ use wayland_protocols_plasma::plasma_window_management::client::{
     org_kde_plasma_window_management::{self, OrgKdePlasmaWindowManagement},
 };
 
-use crate::{State, Target};
+use crate::{State, Target, lock};
 
 /// From 13 on the windows come with a UUID. KWin 6.8 says nothing of them to the older ones.
 const VERSIONS: std::ops::RangeInclusive<u32> = 13..=16;
@@ -32,6 +32,10 @@ impl Target for OrgKdePlasmaWindow {
     fn minimize(&self) {
         self.set_state(MINIMIZED, MINIMIZED);
     }
+
+    fn close(&self) {
+        OrgKdePlasmaWindow::close(self);
+    }
 }
 
 impl Dispatch<OrgKdePlasmaWindowManagement, ()> for State {
@@ -45,8 +49,9 @@ impl Dispatch<OrgKdePlasmaWindowManagement, ()> for State {
     ) {
         if let org_kde_plasma_window_management::Event::WindowWithUuid { uuid, .. } = event {
             let id = state.next_id();
-            let window = manager.get_window_by_uuid(uuid, queue, id);
+            let window = manager.get_window_by_uuid(uuid.clone(), queue, id);
             state.open(id, window);
+            lock(&state.targets).uuids.insert(id, uuid);
         }
     }
 }

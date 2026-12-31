@@ -1,13 +1,18 @@
-//! What shows when the pointer rests on an application: its name, or its windows when it has several. It
-//! is a popup of the bar that never takes the keyboard.
+//! What shows when the pointer rests on an application: its name, or its windows when it has several, with
+//! their pictures if the compositor gives them. It is a popup of the bar that never takes the keyboard.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use image::Frame;
 use telaio_ui::PaletteExt as _;
+use telaio_ui::components::IconButton;
 use vesper_core::bar::Position;
+use vesper_system::pictures;
 
 use super::Tasks;
 use super::panel::{self, Place};
@@ -51,23 +56,24 @@ pub fn enter(index: usize, place: Place, tasks: Entity<Tasks>, window: &Window, 
     };
     let waiting = cx.spawn(async move |cx| {
         cx.background_executor().timer(wait).await;
-        cx.update(|cx| {
-            let wanted = cx.default_global::<Hints>().wanted;
-            if wanted == Some((bar.window_id(), index)) {
-                let _ = bar.update(cx, |_, window, cx| open(index, &place, tasks, window, cx));
-            }
-        });
+        let wanted =
+            |cx: &mut App| cx.default_global::<Hints>().wanted == Some((bar.window_id(), index));
+        if !cx.update(wanted) {
+            return;
+        }
+        // Before it opens, because its size depends on them.
+        let asked = bar.update(cx, |_, window, cx| ask(index, tasks.read(cx), window, cx));
+        let pictures = match asked {
+            Ok(Some(pictures)) => pictures.await,
+            _ => Vec::new(),
+        };
+        if cx.update(wanted) {
+            let _ = bar.update(cx, |_, window, cx| {
+                open(index, pictures, &place, tasks, window, cx);
+            });
+        }
     });
     cx.default_global::<Hints>().waiting = Some(waiting);
-}
-
-/// The pointer is not over that bar. gpui does not tell it to the application that had it.
-pub fn left_bar(window: &Window, cx: &mut App) {
-    let bar = window.window_handle().window_id();
-    let hints = cx.try_global::<Hints>();
-    if hints.is_some_and(|hints| hints.wanted.is_some_and(|(wanted, _)| wanted == bar)) {
-        cx.defer(leave);
-    }
 }
 
 /// The pointer left an application, maybe for another one that it already reached.
@@ -117,7 +123,45 @@ pub fn close(cx: &mut App) {
     }
 }
 
-fn open(index: usize, place: &Place, tasks: Entity<Tasks>, bar: &mut Window, cx: &mut App) {
+/// The picture of a window, `None` for the ones that have none.
+type Picture = Option<Arc<RenderImage>>;
+
+/// Asks for the pictures of the windows of an application. `None` when they are not going to show.
+fn ask(index: usize, tasks: &Tasks, bar: &Window, cx: &App) -> Option<Task<Vec<Picture>>> {
+    let windows = tasks.bar.windows_at(index);
+    let screen = bar.display(cx).map(|screen| screen.bounds().size.width);
+    let room = screen.unwrap_or(bar.viewport_size().width);
+    if windows.len() < 2 || cards_size(windows.len()).width > room {
+        return None;
+    }
+    let uuids: Option<Vec<_>> = windows.iter().map(|(id, _)| tasks.uuid(*id)).collect();
+    let uuids = uuids?;
+    let pixels = |side: f32| (side * bar.scale_factor()).round() as u32;
+    let size = (pixels(metrics::PICTURE.0), pixels(metrics::PICTURE.1));
+    Some(cx.background_executor().spawn(async move {
+        let pictures = pictures::of(uuids, size).await.into_iter();
+        let image = |picture| Arc::new(RenderImage::new(vec![Frame::new(picture)]));
+        pictures.map(|picture| picture.map(image)).collect()
+    }))
+}
+
+/// The size of the pictures of that many windows, side by side.
+fn cards_size(count: usize) -> Size<Pixels> {
+    let count = count as f32;
+    let around = 2.0 * (metrics::PICTURE_PADDING + metrics::PANEL_BORDER);
+    let gaps = (count - 1.0) * metrics::PICTURE_GAP;
+    let (width, height) = metrics::PICTURE_CARD;
+    size(px(count * width + gaps + around), px(height + around))
+}
+
+fn open(
+    index: usize,
+    pictures: Vec<Picture>,
+    place: &Place,
+    tasks: Entity<Tasks>,
+    bar: &mut Window,
+    cx: &mut App,
+) {
     let shown = tasks.read(cx);
     let Some(name) = shown
         .bar
@@ -128,6 +172,9 @@ fn open(index: usize, place: &Place, tasks: Entity<Tasks>, bar: &mut Window, cx:
         return;
     };
     let windows = shown.bar.windows_at(index).len();
+    // They may have changed meanwhile, and without any picture the list says more.
+    let shows = pictures.len() == windows && pictures.iter().any(Option::is_some);
+    let pictures = if shows { pictures } else { Vec::new() };
     let room = match windows {
         0 | 1 => {
             let run = TextRun {
@@ -145,6 +192,7 @@ fn open(index: usize, place: &Place, tasks: Entity<Tasks>, bar: &mut Window, cx:
             let width = line.width() + px(2.0 * (metrics::HINT_PADDING + 1.0));
             gpui_kit::size(width.ceil(), px(metrics::HINT_HEIGHT))
         }
+        count if shows => cards_size(count),
         count => {
             let rows = count.min(metrics::HINT_ROWS) as f32 * metrics::PANEL_ROW;
             let height = rows + 2.0 * (metrics::PANEL_PADDING / 2.0 + metrics::PANEL_BORDER);
@@ -159,7 +207,7 @@ fn open(index: usize, place: &Place, tasks: Entity<Tasks>, bar: &mut Window, cx:
     let position = place.position;
     let options = panel::options(place, room, bar, false);
     let opened = cx.open_window(options, move |_, cx| {
-        cx.new(|cx| Hint::new(index, room, position, tasks, cx))
+        cx.new(|cx| Hint::new(index, pictures, room, position, tasks, cx))
     });
     let opening = cx.spawn(async move |cx| {
         let Ok(window) = opened.await else {
@@ -179,6 +227,8 @@ fn open(index: usize, place: &Place, tasks: Entity<Tasks>, bar: &mut Window, cx:
 
 pub struct Hint {
     index: usize,
+    /// Of its windows, in their order. Empty when there are none to show.
+    pictures: Vec<Picture>,
     size: Size<Pixels>,
     position: Position,
     tasks: Entity<Tasks>,
@@ -187,6 +237,7 @@ pub struct Hint {
 impl Hint {
     fn new(
         index: usize,
+        pictures: Vec<Picture>,
         size: Size<Pixels>,
         position: Position,
         tasks: Entity<Tasks>,
@@ -196,11 +247,89 @@ impl Hint {
         cx.observe(&tasks, |_, _, cx| cx.defer(close)).detach();
         Self {
             index,
+            pictures,
             size,
             position,
             tasks,
         }
     }
+}
+
+/// A window with its picture.
+fn card(
+    tasks: &Entity<Tasks>,
+    (id, active): (u64, bool),
+    title: String,
+    picture: Picture,
+    hovered: bool,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let palette = cx.palette();
+    let group = SharedString::from(format!("window {id}"));
+    let (shown, closed) = (tasks.clone(), tasks.clone());
+    let close_label = rust_i18n::t!("bar.close_window").into_owned();
+    let cross = IconButton::new(("close", id as usize), IconName::X)
+        .box_size(metrics::PICTURE_TITLE + 4.0)
+        .icon_size(14.0)
+        .tooltip(close_label)
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            closed.read(cx).close(id);
+        });
+    let picture = picture.map(|picture| {
+        let size = picture.size(0);
+        let (width, height) = (size.width.0 as f32, size.height.0 as f32);
+        let scale = (metrics::PICTURE.0 / width).min(metrics::PICTURE.1 / height);
+        img(picture)
+            .w(px(width * scale))
+            .h(px(height * scale))
+            .rounded(px(metrics::RADIUS_SM))
+            .border_1()
+            .border_color(palette.border)
+    });
+    v_flex()
+        .id(("window", id as usize))
+        .group(group.clone())
+        .role(Role::Button)
+        .aria_label(title.clone())
+        .flex_none()
+        .w(px(metrics::PICTURE_CARD.0))
+        .h(px(metrics::PICTURE_CARD.1))
+        .p(px(metrics::PICTURE_PADDING))
+        .gap(px(metrics::PICTURE_PADDING))
+        .rounded(px(metrics::RADIUS_MD))
+        .when(active, |card| {
+            card.bg(palette.accent_subtle)
+                .text_color(palette.accent_text)
+        })
+        .when(!active && hovered, |card| {
+            card.hover(|style| style.bg(palette.hover))
+        })
+        .child(
+            h_flex()
+                .h(px(metrics::PICTURE_TITLE))
+                .gap(px(metrics::PICTURE_PADDING))
+                .child(div().flex_1().min_w_0().truncate().child(title))
+                .child(
+                    div()
+                        .invisible()
+                        .when(hovered, |cross| {
+                            cross.group_hover(group, |style| style.visible())
+                        })
+                        .child(cross),
+                ),
+        )
+        .child(
+            h_flex()
+                .flex_1()
+                .items_center()
+                .justify_center()
+                .children(picture),
+        )
+        .on_click(move |_, _, cx| {
+            shown.read(cx).activate(id);
+            close(cx);
+        })
 }
 
 impl Render for Hint {
@@ -232,6 +361,20 @@ impl Render for Hint {
                 .justify_center()
                 .whitespace_nowrap()
                 .child(name)
+                .into_any_element()
+        } else if self.pictures.len() == windows.len() {
+            let cards = windows.into_iter().zip(&self.pictures);
+            let cards = cards.map(|(window, picture)| {
+                let title = Some(tasks.title(window.0)).filter(|title| !title.is_empty());
+                let title = title.unwrap_or_else(|| name.clone());
+                card(&self.tasks, window, title, picture.clone(), hovered, cx)
+            });
+            frame
+                .flex_row()
+                .rounded(px(metrics::RADIUS_LG))
+                .p(px(metrics::PICTURE_PADDING))
+                .gap(px(metrics::PICTURE_GAP))
+                .children(cards)
                 .into_any_element()
         } else {
             let rows = windows.into_iter().map(|(id, active)| {

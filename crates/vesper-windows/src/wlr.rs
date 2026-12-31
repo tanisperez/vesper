@@ -37,6 +37,10 @@ impl Target for Toplevel {
     fn minimize(&self) {
         self.handle.set_minimized();
     }
+
+    fn close(&self) {
+        self.handle.close();
+    }
 }
 
 impl Dispatch<WlSeat, ()> for State {
