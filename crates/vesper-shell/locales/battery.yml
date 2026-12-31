@@ -1,0 +1,68 @@
+_version: 2
+
+# The panel of the battery.
+battery.title:
+  en: "Battery"
+  es: "Batería"
+  gl: "Batería"
+  it: "Batteria"
+battery.left:
+  en: "%{time} left"
+  es: "Quedan %{time}"
+  gl: "Quedan %{time}"
+  it: "Rimangono %{time}"
+battery.until_full:
+  en: "Full in %{time}"
+  es: "Llena en %{time}"
+  gl: "Chea en %{time}"
+  it: "Carica tra %{time}"
+battery.full:
+  en: "Charged"
+  es: "Cargada"
+  gl: "Cargada"
+  it: "Carica"
+battery.plugged:
+  en: "Plugged in"
+  es: "Enchufada"
+  gl: "Enchufada"
+  it: "Collegata"
+battery.unplugged:
+  en: "In use"
+  es: "En uso"
+  gl: "En uso"
+  it: "In uso"
+battery.hours:
+  en: "%{hours} h %{minutes} min"
+  es: "%{hours} h %{minutes} min"
+  gl: "%{hours} h %{minutes} min"
+  it: "%{hours} h %{minutes} min"
+battery.minutes:
+  en: "%{minutes} min"
+  es: "%{minutes} min"
+  gl: "%{minutes} min"
+  it: "%{minutes} min"
+battery.mode:
+  en: "Energy mode"
+  es: "Modo de energía"
+  gl: "Modo de enerxía"
+  it: "Modalità energetica"
+battery.saver:
+  en: "Saver"
+  es: "Ahorro"
+  gl: "Aforro"
+  it: "Risparmio"
+battery.balanced:
+  en: "Balanced"
+  es: "Equilibrado"
+  gl: "Equilibrado"
+  it: "Bilanciata"
+battery.performance:
+  en: "Performance"
+  es: "Rendimiento"
+  gl: "Rendemento"
+  it: "Prestazioni"
+battery.brightness:
+  en: "Brightness"
+  es: "Brillo"
+  gl: "Brillo"
+  it: "Luminosità"

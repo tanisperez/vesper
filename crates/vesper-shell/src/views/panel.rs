@@ -1,19 +1,27 @@
 //! What the panels of the bar share: each one is a popup window next to its button, with only one open
 //! at a time. The compositor closes it with a click on any other program.
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
+use telaio_ui::components::{Slider, SliderState};
 use vesper_core::bar::{Position, Shape};
 
 use crate::theme::metrics;
 
-/// The panels there are.
+/// The panels there are, in the order of their buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    Battery,
     Calendar,
+}
+
+impl Kind {
+    pub const COUNT: usize = Kind::Calendar as usize + 1;
 }
 
 struct Open {
@@ -58,8 +66,8 @@ pub fn close(cx: &mut App) {
     }
 }
 
-/// Closes that panel, or opens it in place of the open one. `size` is the one of the panel, without its
-/// shadow.
+/// Closes that panel, or opens it in place of the open one. `size` has the width of the panel and the most
+/// height that it may take.
 pub fn toggle<V: Render>(
     kind: Kind,
     place: &Place,
@@ -205,4 +213,45 @@ pub fn frame(
             }
         })
         .child(panel)
+}
+
+/// The name of a part of a panel.
+pub fn section(name: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .px(px(metrics::PANEL_PADDING))
+        .pt(px(8.0))
+        .pb(px(4.0))
+        .text_size(px(metrics::PANEL_SECTION_TEXT))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.palette().fg_muted)
+        .child(name.into())
+}
+
+/// A slider from 0 to 100, with its icon and its number.
+pub fn slider(
+    icon: IconName,
+    label: impl Into<SharedString>,
+    state: &Entity<SliderState>,
+    cx: &App,
+) -> Div {
+    let percent = state.read(cx).value().end().round();
+    h_flex()
+        .h(px(metrics::PANEL_SLIDER_HEIGHT))
+        .px(px(metrics::PANEL_PADDING))
+        .gap(px(12.0))
+        .text_color(cx.palette().fg_muted)
+        .child(Icon::new(icon).with_size(px(metrics::PANEL_SLIDER_ICON)))
+        .child(
+            div()
+                .flex_1()
+                .child(Slider::new(state).accessibility_label(label)),
+        )
+        .child(
+            div()
+                .flex_none()
+                .w(px(metrics::PANEL_SLIDER_NUMBER))
+                .text_size(px(metrics::PANEL_SECTION_TEXT))
+                .text_right()
+                .child(t!("bar.percent", percent = percent).into_owned()),
+        )
 }

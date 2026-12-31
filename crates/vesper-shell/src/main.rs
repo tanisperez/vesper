@@ -17,13 +17,12 @@ use telaio_app::program_icons::ProgramIcons;
 use telaio_app::{logging, window};
 use telaio_ui::ThemeChoice;
 use vesper_cli::IDENTITY;
-use vesper_core::battery::Battery;
 use vesper_system::{applications, power};
 
 use state::locale as language;
 use state::settings::{self, Settings};
 use state::taskbar::Shortcut;
-use views::{Bar, Tasks};
+use views::{Bar, Service, Shared, Tasks};
 
 /// The icons are drawn at twice their size, for the screens with a scale.
 const ICON_PIXELS: u32 = 2 * theme::metrics::APP_ICON as u32;
@@ -66,24 +65,27 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let renderer = cx.update(|cx| cx.svg_renderer());
     let ids = settings.pinned.clone();
     let language = language::resolve(settings.language).code();
-    let (icons, pinned, battery) = cx
+    let (icons, pinned) = cx
         .background_executor()
         .spawn(async move {
             let icons = Arc::new(ProgramIcons::load(renderer, ICON_PIXELS));
             let pinned = pinned(&ids, language, &icons);
-            (icons, pinned, power::battery())
+            (icons, pinned)
         })
         .await;
     let screens: Vec<DisplayId> =
         cx.update(|cx| cx.displays().iter().map(|screen| screen.id()).collect());
     log::info!("{} screens, {} applications", screens.len(), pinned.len());
-    let tasks = cx.new(|cx| Tasks::new(pinned, icons, language, cx));
+    let shared = Shared {
+        tasks: cx.new(|cx| Tasks::new(pinned, icons, language, cx)),
+        power: cx.new(|cx| Service::new(power::run, cx)),
+    };
     // Before the compositor names the screens, it chooses where the only bar goes.
     if screens.is_empty() {
-        return open_bar(&settings, None, tasks, battery, cx).await;
+        return open_bar(&settings, None, shared, cx).await;
     }
     for screen in screens {
-        open_bar(&settings, Some(screen), tasks.clone(), battery, cx).await?;
+        open_bar(&settings, Some(screen), shared.clone(), cx).await?;
     }
     Ok(())
 }
@@ -91,18 +93,17 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
 async fn open_bar(
     settings: &Settings,
     screen: Option<DisplayId>,
-    tasks: Entity<Tasks>,
-    battery: Option<Battery>,
+    shared: Shared,
     cx: &mut AsyncApp,
 ) -> Result<()> {
-    let apps = tasks.read_with(cx, |tasks, _| tasks.bar.len());
-    let options = views::window_options(settings, screen, apps, battery.is_some());
+    let apps = shared.tasks.read_with(cx, |tasks, _| tasks.bar.len());
+    let options = views::window_options(settings, screen, apps);
     let settings = settings.clone();
     let opened = cx.open_window(options, move |window, cx| {
         settings.theme.apply(Some(window), cx);
         let follows = settings.theme == ThemeChoice::System;
         window::follow_system_appearance(window, move |_| follows);
-        cx.new(|cx| Bar::new(&settings, tasks, battery, window, cx))
+        cx.new(|cx| Bar::new(&settings, shared, window, cx))
     });
     opened.await?;
     Ok(())

@@ -1,0 +1,188 @@
+//! The system bus, where the services of the computer tell what changes.
+
+use std::collections::HashMap;
+use std::num::NonZeroUsize;
+use std::time::Duration;
+
+use async_channel::{Receiver, Sender};
+use futures_util::StreamExt as _;
+use futures_util::future::{BoxFuture, Either, select};
+use futures_util::stream::select_all;
+use zbus::{Connection, DynamicType, MatchRule, Message, MessageStream, OwnedVariant, Variant};
+
+/// The signals that wait while the state is read. With the default of the library, a burst would stop the
+/// connection and the answers would never come.
+const QUEUE: NonZeroUsize = NonZeroUsize::MIN.saturating_add(4095);
+/// One change comes as several signals: they are read together.
+const SETTLE: Duration = Duration::from_millis(40);
+
+/// The properties of an object.
+pub type Properties = HashMap<String, OwnedVariant>;
+
+/// The property with that name, `None` when it is missing or of another type.
+pub fn get<T: TryFrom<OwnedVariant>>(properties: &Properties, name: &str) -> Option<T> {
+    properties.get(name)?.try_clone().ok()?.try_into().ok()
+}
+
+/// An object of a service.
+#[derive(Debug, Clone, Copy)]
+pub struct Object<'a> {
+    pub service: &'a str,
+    pub path: &'a str,
+    pub interface: &'a str,
+}
+
+/// A connection to the system bus.
+#[derive(Clone)]
+pub struct Bus(Connection);
+
+impl Bus {
+    pub async fn system() -> zbus::Result<Self> {
+        Connection::system().await.map(Self)
+    }
+
+    pub async fn call<B>(&self, object: Object<'_>, method: &str, body: &B) -> zbus::Result<Message>
+    where
+        B: serde::Serialize + DynamicType + Sync,
+    {
+        let Object {
+            service,
+            path,
+            interface,
+        } = object;
+        self.0
+            .call_method(Some(service), path, Some(interface), method, body)
+            .await
+    }
+
+    /// Empty when the service does not run or has no such object.
+    pub async fn properties(&self, object: Object<'_>) -> Properties {
+        let all = Object {
+            interface: "org.freedesktop.DBus.Properties",
+            ..object
+        };
+        let answer = self.call(all, "GetAll", &(object.interface)).await;
+        match answer.and_then(|answer| answer.body().deserialize::<Properties>()) {
+            Ok(properties) => properties,
+            Err(error) => {
+                log::debug!("no {} at {}: {error}", object.interface, object.path);
+                Properties::new()
+            }
+        }
+    }
+
+    pub async fn set(
+        &self,
+        object: Object<'_>,
+        name: &str,
+        value: Variant<'_>,
+    ) -> zbus::Result<()> {
+        let set = Object {
+            interface: "org.freedesktop.DBus.Properties",
+            ..object
+        };
+        let body = (object.interface, name, value);
+        self.call(set, "Set", &body).await.map(drop)
+    }
+
+    /// Sends the state that `read` gives, now and after the signals of `rules`, only when it is another. It
+    /// ends when nobody receives it.
+    pub async fn follow<T: Clone + PartialEq>(
+        &self,
+        rules: &[zbus::Result<MatchRule<'static>>],
+        states: &Sender<T>,
+        read: impl Fn(Bus) -> BoxFuture<'static, T>,
+    ) -> zbus::Result<()> {
+        let mut signals = Vec::new();
+        for rule in rules {
+            signals.push(MessageStream::for_match_rule(rule.clone()?, &self.0, Some(QUEUE)).await?);
+        }
+        let mut signals = select_all(signals);
+        let mut last = None;
+        loop {
+            let state = read(self.clone()).await;
+            if last.as_ref() != Some(&state) {
+                if states.send(state.clone()).await.is_err() {
+                    return Ok(());
+                }
+                last = Some(state);
+            }
+            match signals.next().await {
+                Some(signal) => drop(signal?),
+                None => return Ok(()),
+            }
+            async_io::Timer::after(SETTLE).await;
+            while let Some(Some(signal)) = futures_util::FutureExt::now_or_never(signals.next()) {
+                drop(signal?);
+            }
+        }
+    }
+}
+
+/// The signals that say that a property changed, in `path` and what is under it.
+pub fn changes(path: &'static str) -> zbus::Result<MatchRule<'static>> {
+    MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface("org.freedesktop.DBus.Properties")
+        .member("PropertiesChanged")
+        .path_namespace(path)
+        .build()
+}
+
+/// Runs both halves of a service: `follow`, which says whether nobody listens any more, and `answer`.
+pub async fn until_one_ends(follow: impl Future<Output = bool>, answer: impl Future<Output = ()>) {
+    let (follow, answer) = (std::pin::pin!(follow), std::pin::pin!(answer));
+    let both = select(follow, answer).await;
+    // Without the signals, the requests still work.
+    if let Either::Left((false, answer)) = both {
+        answer.await;
+    }
+}
+
+/// The next requests, without the ones that a later one `replaces`: a slider asks faster than the computer
+/// answers. `None` when there will be no more.
+pub async fn next_requests<R>(
+    requests: &Receiver<R>,
+    replaces: impl Fn(&R, &R) -> bool,
+) -> Option<Vec<R>> {
+    let mut next = vec![requests.recv().await.ok()?];
+    while let Ok(request) = requests.try_recv() {
+        if next.last().is_some_and(|last| replaces(&request, last)) {
+            next.pop();
+        }
+        next.push(request);
+    }
+    Some(next)
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn only_the_last_of_the_same_requests_counts() {
+        let (sender, receiver) = async_channel::unbounded();
+        for request in [("volume", 1), ("volume", 2), ("mute", 1), ("volume", 3)] {
+            sender.try_send(request).expect("a request");
+        }
+        let next = || async_io::block_on(next_requests(&receiver, |new, old| new.0 == old.0));
+        assert_eq!(
+            next(),
+            Some(vec![("volume", 2), ("mute", 1), ("volume", 3)])
+        );
+        sender.close();
+        assert_eq!(next(), None);
+    }
+
+    #[test]
+    fn a_property_of_another_type_is_missing() {
+        let value = Variant::from(7_u32).try_into_owned().expect("a value");
+        let properties = Properties::from([("State".to_string(), value)]);
+        assert_eq!(get::<u32>(&properties, "State"), Some(7));
+        assert_eq!(get::<String>(&properties, "State"), None);
+        assert_eq!(get::<u32>(&properties, "Other"), None);
+    }
+}

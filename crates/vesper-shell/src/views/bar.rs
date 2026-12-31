@@ -15,9 +15,9 @@ use vesper_core::bar::{HEIGHT, Position, Shape};
 use vesper_core::battery::{Battery, Level};
 use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
-use vesper_system::power;
 
-use super::Tasks;
+use super::Shared;
+use super::battery::BatteryPanel;
 use super::calendar::Calendar;
 use super::panel::{self, Kind, Panels};
 use crate::state::settings::Settings;
@@ -33,7 +33,6 @@ pub fn window_options(
     settings: &Settings,
     display: Option<DisplayId>,
     apps: usize,
-    battery: bool,
 ) -> WindowOptions {
     let edge = match settings.position {
         Position::Top => Anchor::TOP,
@@ -42,7 +41,7 @@ pub fn window_options(
     // Without a width of its own, the compositor stretches it between both sides.
     let (anchor, width) = match settings.shape {
         Shape::Full => (edge | Anchor::LEFT | Anchor::RIGHT, 0.0),
-        Shape::Floating => (edge, metrics::floating_width(apps, battery)),
+        Shape::Floating => (edge, metrics::floating_width(apps, 0.0)),
     };
     let margin = px(settings.shape.margin());
     WindowOptions {
@@ -76,38 +75,41 @@ pub fn window_options(
 pub struct Bar {
     position: Position,
     shape: Shape,
-    tasks: Entity<Tasks>,
-    battery: Option<Battery>,
+    shared: Shared,
     now: DateTime<Local>,
-    /// Where the clock was drawn, for its panel.
-    clock: Rc<Cell<Bounds<Pixels>>>,
+    /// Where the button of each panel was drawn.
+    buttons: [Rc<Cell<Bounds<Pixels>>>; Kind::COUNT],
     _minutes: Task<()>,
 }
 
 impl Bar {
     pub fn new(
         settings: &Settings,
-        tasks: Entity<Tasks>,
-        battery: Option<Battery>,
+        shared: Shared,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        cx.observe_in(&tasks, window, |bar, _, window, cx| {
-            bar.fit(window, cx);
-            cx.notify();
-        })
-        .detach();
+        cx.observe_in(&shared.tasks, window, Self::refresh).detach();
+        cx.observe_in(&shared.power, window, Self::refresh).detach();
         // The button of the open panel stays lit.
         cx.observe_global::<Panels>(|_, cx| cx.notify()).detach();
         Self {
             position: settings.position,
             shape: settings.shape,
-            tasks,
-            battery,
+            shared,
             now: Local::now(),
-            clock: Rc::default(),
+            buttons: Default::default(),
             _minutes: every_minute(cx),
         }
+    }
+
+    fn refresh<T>(&mut self, _: Entity<T>, window: &mut Window, cx: &mut Context<Self>) {
+        self.fit(window, cx);
+        cx.notify();
+    }
+
+    fn battery(&self, cx: &App) -> Option<Battery> {
+        self.shared.power.read(cx).state.battery
     }
 
     /// Gives a floating bar the width of what it shows. The compositor decides the one of a full bar.
@@ -115,8 +117,11 @@ impl Bar {
         if self.shape == Shape::Full {
             return;
         }
-        let apps = self.tasks.read(cx).bar.len();
-        let width = px(metrics::floating_width(apps, self.battery.is_some()));
+        let apps = self.shared.tasks.read(cx).bar.len();
+        let width = px(metrics::floating_width(
+            apps,
+            metrics::status_width(self.battery(cx).is_some()),
+        ));
         if window.viewport_size().width != width {
             window.resize(size(width, px(HEIGHT)));
         }
@@ -138,7 +143,7 @@ impl Bar {
             0 => name.clone(),
             count => format!("{name}, {}", locale::plural("bar.windows", count)),
         };
-        let (click, another) = (self.tasks.clone(), self.tasks.clone());
+        let (click, another) = (self.shared.tasks.clone(), self.shared.tasks.clone());
         div()
             .id(("app", index))
             .role(Role::Button)
@@ -166,28 +171,88 @@ impl Bar {
             })
     }
 
-    fn toggle_calendar(&self, window: &Window, cx: &mut App) {
+    /// Opens the panel of a button, or closes it.
+    fn toggle(&self, kind: Kind, window: &Window, cx: &mut App) {
+        let position = self.position;
         let place = panel::Place {
-            button: self.clock.get(),
-            position: self.position,
+            button: self.buttons[kind as usize].get(),
+            position,
             shape: self.shape,
         };
-        let size = size(
-            px(metrics::CALENDAR_WIDTH),
-            px(metrics::calendar_height(MAX_WEEKS)),
-        );
-        let position = self.position;
-        panel::toggle(
-            Kind::Calendar,
-            &place,
-            size,
-            window,
-            cx,
-            move |window, cx| cx.new(|cx| Calendar::new(position, window, cx)),
-        );
+        let room = |(width, height): (f32, f32)| size(px(width), px(height));
+        match kind {
+            Kind::Battery => {
+                let power = self.shared.power.clone();
+                let build = move |window: &mut Window, cx: &mut App| {
+                    cx.new(|cx| BatteryPanel::new(position, power, window, cx))
+                };
+                panel::toggle(
+                    kind,
+                    &place,
+                    room(metrics::BATTERY_PANEL),
+                    window,
+                    cx,
+                    build,
+                );
+            }
+            Kind::Calendar => {
+                let size = (metrics::CALENDAR_WIDTH, metrics::calendar_height(MAX_WEEKS));
+                let build = move |window: &mut Window, cx: &mut App| {
+                    cx.new(|cx| Calendar::new(position, window, cx))
+                };
+                panel::toggle(kind, &place, room(size), window, cx, build);
+            }
+        }
     }
 
-    fn battery(&self, battery: Battery, cx: &App) -> impl IntoElement + use<> {
+    /// The button of a panel.
+    fn button(
+        &self,
+        kind: Kind,
+        label: String,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let palette = cx.palette();
+        let open = panel::is_open(kind, window, cx);
+        let bounds = self.buttons[kind as usize].clone();
+        h_flex()
+            .id(("status", kind as usize))
+            .role(Role::Button)
+            .aria_label(label)
+            .relative()
+            .flex_none()
+            .h(px(metrics::STATUS_HEIGHT))
+            .justify_center()
+            .whitespace_nowrap()
+            .rounded(px(metrics::RADIUS_MD))
+            .when(open, |button| button.bg(palette.pressed))
+            .when(hovered && !open, |button| {
+                button.hover(|style| style.bg(palette.hover))
+            })
+            .child(
+                canvas(move |at, _, _| bounds.set(at), |_, (), _, _| {})
+                    .absolute()
+                    .size_full(),
+            )
+            // With the press and not the click: the compositor wants it to give the panel the keyboard.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |bar, _, window, cx| {
+                    cx.stop_propagation();
+                    bar.toggle(kind, window, cx);
+                }),
+            )
+    }
+
+    fn charge(
+        &self,
+        battery: Battery,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         let palette = cx.palette();
         let (icon, color) = match battery.level() {
             Level::Plugged => (IconName::BatteryCharging, palette.fg),
@@ -196,13 +261,9 @@ impl Bar {
             Level::Low => (IconName::BatteryLow, palette.warning),
             Level::Critical => (IconName::BatteryWarning, palette.danger),
         };
-        h_flex()
-            .id("battery")
-            .aria_label(t!("bar.battery", percent = battery.percent).into_owned())
-            .flex_none()
+        let label = t!("bar.battery", percent = battery.percent).into_owned();
+        self.button(Kind::Battery, label, hovered, window, cx)
             .w(px(metrics::BATTERY_WIDTH))
-            .h(px(metrics::STATUS_HEIGHT))
-            .justify_center()
             .gap(px(6.0))
             .text_size(px(metrics::STATUS_TEXT))
             .child(
@@ -219,49 +280,12 @@ impl Bar {
         window: &Window,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let palette = cx.palette();
-        let open = panel::is_open(Kind::Calendar, window, cx);
-        let bounds = self.clock.clone();
-        h_flex()
-            .id("clock")
-            .role(Role::Button)
-            .aria_label(
-                t!(
-                    "calendar.open",
-                    date = date::date(&self.now, &rust_i18n::locale())
-                )
-                .into_owned(),
-            )
-            .relative()
-            .flex_none()
-            .rounded(px(metrics::RADIUS_MD))
-            .when(open, |button| button.bg(palette.pressed))
-            .when(hovered && !open, |button| {
-                button.hover(|style| style.bg(palette.hover))
-            })
-            .child(
-                canvas(move |at, _, _| bounds.set(at), |_, (), _, _| {})
-                    .absolute()
-                    .size_full(),
-            )
-            // With the press and not the click: the compositor wants it to give the panel the keyboard.
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|bar, _, window, cx| {
-                    cx.stop_propagation();
-                    bar.toggle_calendar(window, cx);
-                }),
-            )
+        let date = date::date(&self.now, &rust_i18n::locale());
+        let label = t!("calendar.open", date = date).into_owned();
+        self.button(Kind::Calendar, label, hovered, window, cx)
             .w(px(metrics::CLOCK_WIDTH))
-            .h(px(metrics::STATUS_HEIGHT))
-            .justify_center()
             .gap(px(8.0))
-            .whitespace_nowrap()
-            .child(
-                div()
-                    .text_color(cx.palette().fg_muted)
-                    .child(date::date(&self.now, &rust_i18n::locale())),
-            )
+            .child(div().text_color(cx.palette().fg_muted).child(date))
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
@@ -279,7 +303,7 @@ impl Render for Bar {
         // gpui keeps the last place of the pointer when it leaves a window, and what was under it would
         // stay lit.
         let hovered = window.is_window_hovered();
-        let tasks = self.tasks.read(cx);
+        let tasks = self.shared.tasks.read(cx);
         let apps = tasks.bar.items().enumerate();
         h_flex()
             .size_full()
@@ -303,7 +327,10 @@ impl Render for Bar {
             })
             .children(apps.map(|(index, item)| self.app(index, &item, hovered, cx)))
             .child(div().flex_1())
-            .children(self.battery.map(|battery| self.battery(battery, cx)))
+            .children(
+                self.battery(cx)
+                    .map(|battery| self.charge(battery, hovered, window, cx)),
+            )
             .child(self.clock(hovered, window, cx))
     }
 }
@@ -338,20 +365,15 @@ fn marks(item: &Item, cx: &App) -> impl IntoElement + use<> {
         }))
 }
 
-/// Updates the time and the battery once a minute. In between the bar does nothing.
+/// Updates the time once a minute. In between the bar does nothing.
 fn every_minute(cx: &mut Context<Bar>) -> Task<()> {
     cx.spawn(async move |bar, cx| {
         loop {
             let now = Local::now();
             let wait = clock::until_next_minute(now.second(), now.nanosecond());
             cx.background_executor().timer(wait).await;
-            let battery = cx
-                .background_executor()
-                .spawn(async { power::battery() })
-                .await;
             let updated = bar.update(cx, |bar, cx| {
                 bar.now = Local::now();
-                bar.battery = battery;
                 cx.notify();
             });
             if updated.is_err() {

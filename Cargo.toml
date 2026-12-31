@@ -26,8 +26,13 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 wayland-client = "0.31"
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
-# From the thread of the windows to the bar. Already built by gpui.
+# Between the bar and what listens to the computer. Already built by gpui.
 async-channel = "2.5"
+async-io = "2.6"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+serde = "1"
+# The services of the computer, over D-Bus. The version gpui-kit already builds.
+zbus = "6.11"
 pretty_assertions = "1.4"
 tempfile = "3"
 

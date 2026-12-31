@@ -1,5 +1,10 @@
 //! What the Vesper shell reads from the computer and asks it to do. Everything here may touch the
 //! disk: call it outside of the UI thread. No `gpui`.
+//!
+//! What changes by itself is a service with a `run`: it sends its state each time it is another and
+//! receives requests.
 
 pub mod applications;
+pub mod brightness;
+mod bus;
 pub mod power;

@@ -1,6 +1,7 @@
 //! The logic of the shell in plain Rust, tested without a window.
 
 pub mod date;
+pub mod energy;
 pub mod locale;
 pub mod settings;
 pub mod taskbar;

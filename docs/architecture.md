@@ -53,9 +53,22 @@ longest month, so it never changes its size.
 
 Sway gives no keyboard to the popups of a bar that does not ask for it. KWin does.
 
+## The services
+
+What changes by itself in the computer is a service of `vesper-system`, with one function, `run`: it sends its
+state each time it is another and receives requests. The views see it as a `Service` entity, shared by all the
+bars. The services wait for the signals of D-Bus and never ask from time to time.
+
+- **Power**: the battery from UPower, the energy modes from power-profiles-daemon and the light of the screen
+  from `/sys/class/backlight`, changed through logind.
+
+The connection follows `DBUS_SYSTEM_BUS_ADDRESS`, so everything can be tried against services that are not real,
+on a private bus. **Never test a request on the real ones**: they change the computer of whoever runs the test.
+
 ## What wakes the shell
 
-- One timer, at each change of minute: it updates the time and reads the battery again.
+- One timer, at each change of minute: it updates the time.
+- A change in a service.
 - A window that opens, closes or changes its state.
 
 ## Files

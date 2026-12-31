@@ -11,6 +11,11 @@ authors.workspace = true
 vesper-core = { path = "../vesper-core" }
 dirs = { workspace = true }
 log = { workspace = true }
+async-channel = { workspace = true }
+async-io = { workspace = true }
+futures-util = { workspace = true }
+serde = { workspace = true }
+zbus = { workspace = true }
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }

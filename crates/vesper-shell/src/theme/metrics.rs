@@ -42,6 +42,17 @@ pub const PANEL_TEXT: f32 = 13.0;
 /// The space around what is under the header.
 pub const PANEL_PADDING: f32 = 8.0;
 pub const PANEL_PADDING_BOTTOM: f32 = 10.0;
+/// The name of a part of a panel.
+pub const PANEL_SECTION_TEXT: f32 = 12.0;
+/// A slider of a panel, with its icon and its number.
+pub const PANEL_SLIDER_HEIGHT: f32 = 32.0;
+pub const PANEL_SLIDER_ICON: f32 = 17.0;
+pub const PANEL_SLIDER_NUMBER: f32 = 34.0;
+/// The panel of the battery. The height is the most it may have.
+pub const BATTERY_PANEL: (f32, f32) = (320.0, 300.0);
+pub const CHARGE_HEIGHT: f32 = 6.0;
+pub const CHARGE_TEXT: f32 = 26.0;
+pub const CHARGE_TIME_LIFT: f32 = 7.0;
 /// The panel of the calendar.
 pub const CALENDAR_WIDTH: f32 = 300.0;
 pub const CALENDAR_WEEKDAY_HEIGHT: f32 = 26.0;
@@ -61,15 +72,20 @@ pub fn panel_left(bar: f32, button_center: f32, width: f32, inset: f32) -> f32 {
     (button_center - width / 2.0).clamp(inset, last)
 }
 
-/// How wide a floating bar has to be to show everything.
-pub fn floating_width(apps: usize, battery: bool) -> f32 {
+/// How wide a floating bar has to be to show everything. `status` is the width of what is between the
+/// applications and the clock.
+pub fn floating_width(apps: usize, status: f32) -> f32 {
     let apps = apps as f32 * (APP_BUTTON_WIDTH + BAR_GAP);
-    let battery = if battery {
+    2.0 * (BAR_PADDING + BAR_BORDER) + apps + FLOATING_GAP + BAR_GAP + status + CLOCK_WIDTH
+}
+
+/// The width of what is between the applications and the clock.
+pub fn status_width(battery: bool) -> f32 {
+    if battery {
         BATTERY_WIDTH + BAR_GAP
     } else {
         0.0
-    };
-    2.0 * (BAR_PADDING + BAR_BORDER) + apps + FLOATING_GAP + BAR_GAP + battery + CLOCK_WIDTH
+    }
 }
 
 #[cfg(test)]
@@ -94,7 +110,10 @@ mod tests {
 
     #[test]
     fn a_floating_bar_grows_with_what_it_shows() {
-        assert_eq!(floating_width(0, false), 180.0);
-        assert_eq!(floating_width(8, true), 180.0 + 8.0 * 38.0 + 78.0);
+        assert_eq!(floating_width(0, status_width(false)), 180.0);
+        assert_eq!(
+            floating_width(8, status_width(true)),
+            180.0 + 8.0 * 38.0 + 78.0
+        );
     }
 }
