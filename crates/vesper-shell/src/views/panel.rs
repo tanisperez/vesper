@@ -66,6 +66,13 @@ pub fn any_open(cx: &App) -> bool {
     panels.is_some_and(|panels| panels.0.is_some())
 }
 
+/// Whether any bar has that panel open.
+pub fn shows(kind: Kind, cx: &App) -> bool {
+    let panels = cx.try_global::<Panels>();
+    let open = panels.and_then(|panels| panels.0.as_ref());
+    open.is_some_and(|open| open.kind == kind)
+}
+
 /// Closes the open panel.
 pub fn close(cx: &mut App) {
     let open = cx.default_global::<Panels>().0.take();

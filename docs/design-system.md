@@ -38,6 +38,7 @@ Each icon opens its own panel, never one for everything. Only one is open at a t
 | Windows of an application, without them | 280 px, rows of 34 px | The one in use in `accent_subtle` |
 | Notifications | 372 px. Cards with an icon of 28 px and three lines of text at most | The actions, as links in `accent_text` |
 | Notice on the screen | 372 px, icon of 36 px, three together at most, for 6 s | The first action is the primary button |
+| Volume or light | 280 x 48 px, 12 px away from the bar and in the middle, for 1.5 s | Bar of 6 px in `accent`. Silenced, in `fg_subtle` |
 | Start | 620 px. Cells of 88 px with an icon of 44 px, six in each row | The chosen one in `pressed`, or in `accent_subtle` in a search |
 | Wi-Fi, Bluetooth | 320 px, a switch in the header | What is in use first, then the rest |
 | Password of a network | In the row of the network, field of 34 px. `raised` with `border` | `danger` when it was wrong |

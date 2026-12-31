@@ -36,6 +36,11 @@ pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
 pub const FLOATING_GAP: f32 = 24.0;
 
+/// The level of the volume or the light, over the other windows.
+pub const LEVEL: (f32, f32) = (280.0, 48.0);
+pub const LEVEL_GAP: f32 = 12.0;
+pub const LEVEL_TRACK: f32 = 6.0;
+pub const LEVEL_NUMBER: f32 = 44.0;
 /// The window of the settings, with the 20 px of its shadow on each side, and its parts.
 pub const SETTINGS_WINDOW: (f32, f32) = (1000.0, 740.0);
 pub const SETTINGS_WINDOW_MIN: (f32, f32) = (760.0, 480.0);

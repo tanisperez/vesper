@@ -31,6 +31,8 @@ wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # Between the bar and what listens to the computer. Already built by gpui.
 async-channel = "2.5"
+# Hears the changes of the files of the kernel. Already built by gpui.
+rustix = { version = "1.1", features = ["fs"] }
 async-io = "2.6"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 serde = "1"

@@ -17,6 +17,7 @@ async-io = { workspace = true }
 futures-util = { workspace = true }
 image = { workspace = true }
 pulseaudio = { workspace = true }
+rustix = { workspace = true }
 roxmltree = { workspace = true }
 serde = { workspace = true }
 url = { workspace = true }

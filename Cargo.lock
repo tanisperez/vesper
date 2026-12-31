@@ -7344,6 +7344,7 @@ dependencies = [
  "pretty_assertions",
  "pulseaudio",
  "roxmltree",
+ "rustix",
  "serde",
  "tempfile",
  "url",

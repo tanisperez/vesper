@@ -22,9 +22,10 @@ use vesper_cli::IDENTITY;
 use vesper_system::{applications, bluetooth, notices, power, sound, wifi};
 
 use state::locale as language;
+use state::looks::is;
 use state::settings::{self, Settings};
 use state::taskbar::Shortcut;
-use views::{Faces, Service, Shared, Start, Tasks, Toasts};
+use views::{Faces, Levels, Service, Shared, Start, Tasks, Toasts};
 
 /// The icons are drawn at twice their size, for the screens with a scale.
 const ICON_PIXELS: u32 = 2 * theme::metrics::APP_ICON as u32;
@@ -93,6 +94,9 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let (notices, faces) = (shared.notices.clone(), shared.faces.clone());
     let _toasts = cx.new(|cx| Toasts::new(notices, faces, cx));
     cx.update(looks::keep);
+    // Plasma already shows its own.
+    let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let _levels = (!is(&desktops, "KDE")).then(|| cx.new(|cx| Levels::new(&shared.sound, cx)));
     bars::keep(&shared, cx).await
 }
 

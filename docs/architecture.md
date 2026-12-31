@@ -86,6 +86,10 @@ bars. The services wait for the changes to be told and never ask from time to ti
 - **Notices**: Vesper is the `org.freedesktop.Notifications` of its session. When another desktop already has
   them, as Plasma in KDE, it leaves them there and shows no bell. It keeps the last 100, only in memory.
 
+The light of the screen is followed with inotify over its files of `/sys/class/backlight`. When the light or the
+volume changes from outside of its panel, `views/levels.rs` shows it for a moment in a layer window. In KDE it
+does not, because Plasma shows its own.
+
 The notices on the screen are a layer window of their own, which only exists while there is one to show, and
 changes its height to what they need.
 

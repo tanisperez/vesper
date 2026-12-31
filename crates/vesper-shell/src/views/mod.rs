@@ -6,6 +6,7 @@ mod bluetooth;
 mod calendar;
 mod faces;
 mod hint;
+mod levels;
 mod notices;
 mod panel;
 mod service;
@@ -20,6 +21,7 @@ use gpui_kit::Entity;
 
 pub use bar::{Bar, window_options};
 pub use faces::Faces;
+pub use levels::Levels;
 pub use service::Service;
 pub use start::Start;
 pub use tasks::{Tasks, shortcut};
