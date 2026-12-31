@@ -93,6 +93,14 @@ impl Taskbar {
         Some((&shortcut.application, click))
     }
 
+    /// The windows of the application in that place, in the order they opened, and which one is in use.
+    pub fn windows_at(&self, index: usize) -> Vec<(u64, bool)> {
+        let shortcut = self.shortcuts().nth(index);
+        let windows = shortcut.map(|shortcut| self.windows_of(shortcut));
+        let windows = windows.unwrap_or_default().into_iter();
+        windows.map(|window| (window.id, window.active)).collect()
+    }
+
     fn shortcuts(&self) -> impl Iterator<Item = &Shortcut> {
         self.pinned.iter().chain(&self.running)
     }
@@ -151,6 +159,8 @@ mod tests {
             Some(Click::Activate(1))
         );
         assert!(bar.click(2).is_none());
+        assert_eq!(bar.windows_at(1), [(1, false), (2, true)]);
+        assert!(bar.windows_at(0).is_empty() && bar.windows_at(2).is_empty());
     }
 
     #[test]

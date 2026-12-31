@@ -51,6 +51,9 @@ if it opens with the press of the button, not with the release. The clicks on th
 which closes the panel itself. The window is bigger than the panel, for its shadow, and has the height of the
 longest month, so it never changes its size.
 
+The name of an application, or the list of its windows when it has several, is another popup (`views/hint.rs`).
+It takes nothing, so it closes when the pointer goes away from it and from the application.
+
 Sway gives no keyboard to the popups of a bar that does not ask for it. KWin does.
 
 ## The services

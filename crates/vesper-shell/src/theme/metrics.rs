@@ -53,6 +53,12 @@ pub const TOAST_ICON: f32 = 36.0;
 pub const TOAST_BUTTONS: usize = 3;
 /// The height of their window until it knows what they need.
 pub const TOAST_FIRST_HEIGHT: f32 = 140.0;
+/// What shows over an application: its name, or its windows.
+pub const HINT_TEXT: f32 = 12.5;
+pub const HINT_PADDING: f32 = 10.0;
+pub const HINT_HEIGHT: f32 = 28.0;
+pub const HINT_WIDTH: f32 = 280.0;
+pub const HINT_ROWS: usize = 10;
 /// The button of a desktop, and the space at both sides of all of them.
 pub const DESKTOP: f32 = 24.0;
 pub const DESKTOPS_PADDING: f32 = 4.0;

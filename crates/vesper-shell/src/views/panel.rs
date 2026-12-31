@@ -60,6 +60,12 @@ pub fn is_open(kind: Kind, window: &Window, cx: &App) -> bool {
     open.is_some_and(|open| open.kind == kind && open.bar == window.window_handle().window_id())
 }
 
+/// Whether any bar has a panel open.
+pub fn any_open(cx: &App) -> bool {
+    let panels = cx.try_global::<Panels>();
+    panels.is_some_and(|panels| panels.0.is_some())
+}
+
 /// Closes the open panel.
 pub fn close(cx: &mut App) {
     let open = cx.default_global::<Panels>().0.take();
@@ -88,7 +94,7 @@ pub fn toggle<V: Render>(
         return;
     }
     let bar = window.window_handle();
-    let opened = cx.open_window(options(place, size, window), move |window, cx| {
+    let opened = cx.open_window(options(place, size, window, true), move |window, cx| {
         let view = build(window, cx);
         let own = window.window_handle();
         if let Some(open) = &mut cx.default_global::<Panels>().0 {
@@ -117,7 +123,8 @@ pub fn toggle<V: Render>(
     });
 }
 
-fn options(place: &Place, panel: Size<Pixels>, bar: &Window) -> WindowOptions {
+/// The popup of a bar. With `grab` it takes the keyboard, and a click out of it closes it.
+pub fn options(place: &Place, panel: Size<Pixels>, bar: &Window, grab: bool) -> WindowOptions {
     // The ends of a floating bar are already away from the edge.
     let inset = match place.shape {
         Shape::Full => metrics::PANEL_GAP,
@@ -139,6 +146,7 @@ fn options(place: &Place, panel: Size<Pixels>, bar: &Window) -> WindowOptions {
     );
     WindowOptions {
         titlebar: None,
+        focus: grab,
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
             Point::default(),
             window,
@@ -156,7 +164,7 @@ fn options(place: &Place, panel: Size<Pixels>, bar: &Window) -> WindowOptions {
             // The shadow may leave the screen; the panel never does.
             constraint_adjustment: PopupConstraintAdjustment::empty(),
             offset: point(px(-metrics::PANEL_SHADOW_SIDE), px(0.0)),
-            grab: true,
+            grab,
         }),
         ..Default::default()
     }

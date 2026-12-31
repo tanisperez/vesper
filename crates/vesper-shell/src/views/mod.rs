@@ -5,6 +5,7 @@ mod battery;
 mod bluetooth;
 mod calendar;
 mod faces;
+mod hint;
 mod notices;
 mod panel;
 mod service;

@@ -33,6 +33,8 @@ Each icon opens its own panel, never one for everything. Only one is open at a t
 | Section | Text of 12 px in semibold | `fg_muted` |
 | Row | 34 px high, or 44 px with a detail, icon of 17 px | `hover`. The one in use, `accent_subtle` with a check |
 | Slider | 32 px high, with its icon and its number | telaio's `Slider` |
+| Name of an application | 28 px high, over its icon after 400 ms | `overlay` |
+| Windows of an application | 280 px, rows of 34 px | The one in use in `accent_subtle` |
 | Notifications | 372 px. Cards with an icon of 28 px and three lines of text at most | The actions, as links in `accent_text` |
 | Notice on the screen | 372 px, icon of 36 px, three together at most, for 6 s | The first action is the primary button |
 | Start | 620 px. Cells of 88 px with an icon of 44 px, six in each row | The chosen one in `pressed`, or in `accent_subtle` in a search |
@@ -48,4 +50,4 @@ The mockup of each panel ends in a link to its settings. It is left out until th
 
 ## Not built yet
 
-The names of the applications, the window switcher, snapping, the lock and the login.
+The thumbnails of the windows, the window switcher, snapping, the lock and the login.

@@ -89,6 +89,20 @@ impl Tasks {
         cx.notify();
     }
 
+    /// Brings one of the windows to the front.
+    pub fn activate(&self, window: u64) {
+        if let Some(windows) = &self.windows {
+            windows.activate(window);
+        }
+    }
+
+    pub fn title(&self, window: u64) -> String {
+        let windows = self.windows.as_ref();
+        windows
+            .map(|windows| windows.title(window))
+            .unwrap_or_default()
+    }
+
     /// Changes to a desktop.
     pub fn show(&self, desktop: u64) {
         if let Some(windows) = &self.windows {

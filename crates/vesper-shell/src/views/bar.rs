@@ -23,6 +23,7 @@ use super::Shared;
 use super::battery::BatteryPanel;
 use super::bluetooth::BluetoothPanel;
 use super::calendar::Calendar;
+use super::hint;
 use super::notices::NoticesPanel;
 use super::panel::{self, Kind, Panels};
 use super::sound::{SoundPanel, volume_icon};
@@ -173,6 +174,9 @@ impl Bar {
     }
 
     fn app(&self, index: usize, item: &Item, hovered: bool, cx: &App) -> impl IntoElement + use<> {
+        let bounds = Rc::new(Cell::new(Bounds::default()));
+        let (drawn, pointed) = (bounds.clone(), self.shared.tasks.clone());
+        let (position, shape) = (self.position, self.shape);
         let palette = cx.palette();
         let picture = match &item.shortcut.icon {
             Some(icon) => img(icon.clone())
@@ -208,7 +212,30 @@ impl Bar {
             .active(|style| style.bg(palette.pressed))
             .child(div().mb(px(metrics::APP_ICON_LIFT)).child(picture))
             .children((item.windows > 0).then(|| dots(item, cx)))
-            .on_click(move |_, _, cx| click.read(cx).click(index, cx))
+            .child(
+                canvas(move |at, _, _| drawn.set(at), |_, (), _, _| {})
+                    .absolute()
+                    .size_full(),
+            )
+            .on_hover(move |over, window, cx| {
+                if !over {
+                    return hint::leave_app(index, window, cx);
+                }
+                // With the last place of a pointer that is not in the bar any more.
+                if !window.is_window_hovered() {
+                    return;
+                }
+                let place = panel::Place {
+                    button: bounds.get(),
+                    position,
+                    shape,
+                };
+                hint::enter(index, place, pointed.clone(), window, cx);
+            })
+            .on_click(move |_, _, cx| {
+                hint::close(cx);
+                click.read(cx).click(index, cx);
+            })
             .on_aux_click(move |event, _, cx| {
                 if event.is_middle_click() {
                     another.read(cx).start_another(index, cx);
@@ -329,6 +356,7 @@ impl Bar {
                 MouseButton::Left,
                 cx.listener(move |bar, _, window, cx| {
                     cx.stop_propagation();
+                    hint::close(cx);
                     bar.toggle(kind, window, cx);
                 }),
             )
@@ -577,6 +605,9 @@ impl Render for Bar {
         // gpui keeps the last place of the pointer when it leaves a window, and what was under it would
         // stay lit.
         let hovered = window.is_window_hovered();
+        if !hovered {
+            hint::left_bar(window, cx);
+        }
         let tasks = self.shared.tasks.read(cx);
         let apps = tasks.bar.items().enumerate();
         h_flex()
