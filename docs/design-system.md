@@ -48,7 +48,20 @@ Each icon opens its own panel, never one for everything. Only one is open at a t
 A panel closes with its button, with Escape and with a click anywhere else. In the calendar the left and
 right arrows change the month and Home goes back to today.
 
-The mockup of each panel ends in a link to its settings. It is left out until there is a Settings window.
+The mockup of each panel ends in a link to its settings. It is left out until there is a page for each one.
+
+## Settings
+
+| Part | Size | Style |
+| --- | --- | --- |
+| Window | 960 x 700 px, title bar of 40 px | `bg`, telaio's title bar |
+| Pages | 216 px, rows of 30 px | `surface`. The open one, `accent_text` over `accent_subtle` |
+| Theme and mode | Three cards side by side | telaio's `ThemePicker` and `ThemeCard`, as in the other applications |
+| Shape of the bar | Cards with a small screen of 124 px, which follows the position | 2 px of `accent` around the chosen one |
+| Row | 56 px at least, together in a box of radius 10 | `raised` with `border` |
+
+It opens with the button of the start menu or by its name in the search. Only the pages that work are shown.
+Hiding the bar by itself and choosing its screens are in the mockup and are not built.
 
 ## Not built yet
 

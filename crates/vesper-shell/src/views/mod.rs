@@ -9,6 +9,7 @@ mod hint;
 mod notices;
 mod panel;
 mod service;
+mod settings;
 mod sound;
 mod start;
 mod tasks;

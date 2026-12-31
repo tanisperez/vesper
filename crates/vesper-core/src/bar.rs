@@ -22,6 +22,14 @@ impl Position {
             _ => None,
         }
     }
+
+    /// Its value in the settings file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Position::Top => "top",
+            Position::Bottom => "bottom",
+        }
+    }
 }
 
 /// How much of the edge the bar takes.
@@ -41,6 +49,14 @@ impl Shape {
             "full" => Some(Shape::Full),
             "floating" => Some(Shape::Floating),
             _ => None,
+        }
+    }
+
+    /// Its value in the settings file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Shape::Full => "full",
+            Shape::Floating => "floating",
         }
     }
 

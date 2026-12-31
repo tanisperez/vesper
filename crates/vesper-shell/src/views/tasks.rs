@@ -3,12 +3,17 @@
 use std::sync::Arc;
 
 use gpui_kit::*;
+use rust_i18n::t;
 use telaio_app::program_icons::{Program, ProgramIcons};
 use vesper_core::windows::{Click, Desktop, Session};
 use vesper_system::applications::{self, Application};
 use vesper_windows::Windows;
 
+use super::settings;
+use crate::state::locale;
+use crate::state::settings::Settings;
 use crate::state::taskbar::{Shortcut, Taskbar};
+use crate::theme::metrics;
 
 pub struct Tasks {
     pub bar: Taskbar,
@@ -54,6 +59,7 @@ impl Tasks {
                 }
             })
         });
+        cx.observe_global::<Settings>(Self::translate).detach();
         Self {
             bar: Taskbar::new(pinned),
             desktops: Vec::new(),
@@ -64,6 +70,27 @@ impl Tasks {
         }
     }
 
+    /// Looks for the names again when the language is another.
+    fn translate(&mut self, cx: &mut Context<Self>) {
+        let language = locale::resolve(cx.global::<Settings>().language).code();
+        if std::mem::replace(&mut self.language, language) == language {
+            return;
+        }
+        self.bar.rename(vec![own(settings::APP_ID)]);
+        let ids = self.bar.ids();
+        let found = cx
+            .background_executor()
+            .spawn(async move { applications::find(&ids, language) });
+        cx.spawn(async move |tasks, cx| {
+            let applications = found.await;
+            let _ = tasks.update(cx, |tasks, cx| {
+                tasks.bar.rename(applications);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn update(&mut self, session: Session, cx: &mut Context<Self>) {
         log::debug!(
             "{} windows, {} desktops",
@@ -72,6 +99,14 @@ impl Tasks {
         );
         self.desktops = session.desktops;
         for app_id in self.bar.update(session.windows) {
+            if app_id == settings::APP_ID {
+                let shortcut = Shortcut {
+                    application: own(&app_id),
+                    icon: settings::icon(2.0 * metrics::APP_ICON, cx),
+                };
+                self.bar.found(&app_id, shortcut);
+                continue;
+            }
             let (icons, language) = (self.icons.clone(), self.language);
             let found = cx.background_executor().spawn(async move {
                 let application = applications::of_window(&app_id, language);
@@ -137,6 +172,14 @@ impl Tasks {
         if let Some((application, _)) = self.bar.click(index) {
             start(application.clone(), cx);
         }
+    }
+}
+
+/// The settings, which are a window of the shell and not an application of the menus.
+fn own(app_id: &str) -> Application {
+    Application {
+        name: t!("settings.title").into_owned(),
+        ..Application::unknown(app_id)
     }
 }
 

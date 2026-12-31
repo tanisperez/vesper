@@ -28,7 +28,8 @@ make install   # to ~/.local/bin/vesper-shell
 
 ## Settings
 
-`~/.config/vesper/settings.toml`, read when the shell starts. Everything is optional:
+They change in their window, which the start menu opens, and are kept in `~/.config/vesper/settings.toml`. In the
+file everything is optional, and it is read when the shell starts:
 
 ```toml
 language = "auto"        # auto, en, es, gl, it

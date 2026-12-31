@@ -22,6 +22,14 @@ impl LooksChoice {
         }
     }
 
+    pub fn key(self) -> &'static str {
+        match self {
+            LooksChoice::Auto => "auto",
+            LooksChoice::On => "on",
+            LooksChoice::Off => "off",
+        }
+    }
+
     /// `desktops` is what the session says that it is, with `:` between them.
     pub fn applies(self, desktops: &str) -> bool {
         match self {

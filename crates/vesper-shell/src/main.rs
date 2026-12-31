@@ -2,6 +2,7 @@
 //! theme and the bar of each screen.
 
 mod bars;
+mod live;
 mod looks;
 mod state;
 mod theme;
@@ -46,6 +47,7 @@ fn main() -> ExitCode {
         // Without screens there are no bars for a while.
         cx.set_quit_mode(QuitMode::Explicit);
         theme::install(cx, &settings);
+        cx.set_global(settings.clone());
         cx.spawn(async move |cx| {
             if let Err(error) = open_bars(settings, cx).await {
                 log::error!("could not open the bar: {error}");
@@ -81,7 +83,7 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let shared = Shared {
         faces: cx.new(|_| Faces::new(icons.clone())),
         notices: cx.new(|cx| Service::new(notices::run, cx)),
-        start: cx.new(|_| Start::new(start, language)),
+        start: cx.new(|_| Start::new(start)),
         tasks: cx.new(|cx| Tasks::new(pinned, icons, language, cx)),
         power: cx.new(|cx| Service::new(power::run, cx)),
         sound: cx.new(|cx| Service::new(sound::run, cx)),
@@ -89,10 +91,9 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
         bluetooth: cx.new(|cx| Service::new(bluetooth::run, cx)),
     };
     let (notices, faces) = (shared.notices.clone(), shared.faces.clone());
-    let toasts = settings.clone();
-    let _toasts = cx.new(|cx| Toasts::new(toasts, notices, faces, cx));
-    cx.update(|cx| looks::keep(&settings, cx));
-    bars::keep(&settings, &shared, cx).await
+    let _toasts = cx.new(|cx| Toasts::new(notices, faces, cx));
+    cx.update(looks::keep);
+    bars::keep(&shared, cx).await
 }
 
 fn pinned(ids: &[String], language: &str, icons: &ProgramIcons) -> Vec<Shortcut> {

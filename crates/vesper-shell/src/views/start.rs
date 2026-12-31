@@ -22,10 +22,11 @@ use vesper_system::applications;
 use vesper_system::recents::{self, Recent};
 use vesper_system::session::{self, Request};
 
-use super::{panel, tasks};
-use crate::state::date;
+use super::{panel, settings, tasks};
+use crate::state::settings::Settings;
 use crate::state::start::{self, Entry, Line, Section, Step, Title};
 use crate::state::taskbar::Shortcut;
+use crate::state::{date, locale};
 use crate::theme::metrics;
 
 /// The files that a search looks into.
@@ -39,20 +40,18 @@ pub struct Start {
     files: Vec<Recent>,
     user: String,
     pinned: Vec<String>,
-    language: &'static str,
     icons: Option<Arc<ProgramIcons>>,
     /// The applications whose icon was looked for.
     drawn: HashSet<String>,
 }
 
 impl Start {
-    pub fn new(pinned: Vec<String>, language: &'static str) -> Self {
+    pub fn new(pinned: Vec<String>) -> Self {
         Self {
             applications: Vec::new(),
             files: Vec::new(),
             user: String::new(),
             pinned,
-            language,
             icons: None,
             drawn: HashSet::new(),
         }
@@ -60,7 +59,7 @@ impl Start {
 
     /// Reads everything again, each time that the menu opens.
     fn read(&mut self, cx: &mut Context<Self>) {
-        let language = self.language;
+        let language = locale::resolve(cx.global::<Settings>().language).code();
         let read = cx.background_executor().spawn(async move {
             let files = recents::read(FILES);
             (applications::all(language), files, session::user_name())
@@ -204,7 +203,9 @@ impl StartPanel {
                 Request::Restart,
                 Request::TurnOff,
             ];
-            let actions = actions.map(|request| (request, action_name(request)));
+            let mut actions =
+                Vec::from(actions.map(|request| (Entry::Action(request), action_name(request))));
+            actions.insert(0, (Entry::Settings, t!("settings.title").into_owned()));
             start::results(&self.search, &start.applications, &start.files, &actions)
         } else if self.all {
             start::all(&start.applications)
@@ -244,6 +245,8 @@ impl StartPanel {
                 return cx.notify();
             }
             Entry::Action(request) => ask(request, cx),
+            // After the panel, which would take the keyboard from it.
+            Entry::Settings => cx.defer(settings::open),
         }
         panel::close(cx);
     }
@@ -373,6 +376,7 @@ impl StartPanel {
                 sign(path.map_or(IconName::File, file_icon), size, cx)
             }
             Entry::Action(request) => sign(action_icon(request), size, cx),
+            Entry::Settings => sign(IconName::Settings2, size, cx),
         };
         let own = if selected {
             palette.pressed
@@ -496,6 +500,7 @@ impl StartPanel {
                 (name.into_owned().into(), detail.into())
             }
             Entry::Action(request) => (action_name(request).into(), SharedString::default()),
+            Entry::Settings => (t!("settings.title").into(), SharedString::default()),
         }
     }
 
@@ -584,6 +589,13 @@ impl StartPanel {
                     .pl(px(6.0))
                     .font_weight(FontWeight::MEDIUM)
                     .child(user),
+            )
+            .child(
+                IconButton::new("settings", IconName::Settings2)
+                    .box_size(32.0)
+                    .icon_size(metrics::PANEL_ICON)
+                    .tooltip(t!("settings.title"))
+                    .on_click(cx.listener(|this, _, _, cx| this.open(Entry::Settings, cx))),
             )
             .children([
                 button(Request::Lock),

@@ -1,9 +1,12 @@
-//! The settings, from `<OS config dir>/vesper/settings.toml`. They are read when the shell starts.
+//! The settings, from `<OS config dir>/vesper/settings.toml`. They are read when the shell starts, and written
+//! when they change in their window.
 
-use std::fs;
+use std::path::PathBuf;
+use std::{fs, io};
 
 use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
+use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Position, Shape};
 
 use super::looks::LooksChoice;
@@ -66,9 +69,104 @@ impl Default for Settings {
 
 /// Loads the settings, the defaults for what is missing or wrong.
 pub fn load() -> Settings {
-    telaio_app::paths::config_dir(&vesper_cli::IDENTITY)
-        .and_then(|folder| fs::read_to_string(folder.join(SETTINGS_FILE)).ok())
+    file()
+        .and_then(|file| fs::read_to_string(file).ok())
         .map_or_else(Settings::default, |text| parse(&text))
+}
+
+fn file() -> Option<PathBuf> {
+    let folder = telaio_app::paths::config_dir(&vesper_cli::IDENTITY)?;
+    Some(folder.join(SETTINGS_FILE))
+}
+
+/// Writes what the window of the settings changes. When it fails, the change stays until the shell ends.
+pub fn save(settings: &Settings) {
+    let Some(file) = file() else {
+        return log::warn!("no folder for the settings");
+    };
+    let saved = || {
+        let old = match fs::read_to_string(&file) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            text => text?,
+        };
+        let new = edit(&old, settings).map_err(io::Error::other)?;
+        if new == old {
+            return Ok(());
+        }
+        if let Some(folder) = file.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        fs::write(&file, new)
+    };
+    if let Err(error) = saved() {
+        log::warn!("could not save the settings: {error}");
+    }
+}
+
+/// The file with those settings. Only the values that change are touched, so the comments and what Vesper
+/// does not know stay. A broken file is an error, never an empty one.
+fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError> {
+    let mut document: DocumentMut = text.parse()?;
+    let old = parse(text);
+    let root = document.as_table_mut();
+    if old.language != settings.language {
+        set(root, "language", language_key(settings.language));
+    }
+    if old.theme != settings.theme {
+        set(root, "theme", theme_key(settings.theme));
+    }
+    if old.color_theme != settings.color_theme {
+        set(root, "color_theme", settings.color_theme.key());
+    }
+    if old.applications_theme != settings.applications_theme {
+        set(
+            root,
+            "applications_theme",
+            settings.applications_theme.key(),
+        );
+    }
+    if (old.position, old.shape) != (settings.position, settings.shape) {
+        let bar = root.entry("bar").or_insert_with(toml_edit::table);
+        if !bar.is_table_like() {
+            *bar = toml_edit::table();
+        }
+        if let Some(bar) = bar.as_table_like_mut() {
+            if old.position != settings.position {
+                set(bar, "position", settings.position.key());
+            }
+            if old.shape != settings.shape {
+                set(bar, "shape", settings.shape.key());
+            }
+        }
+    }
+    Ok(document.to_string())
+}
+
+/// Changes a value and keeps the comment after it.
+fn set(table: &mut dyn TableLike, key: &str, text: &str) {
+    let mut new = Value::from(text);
+    match table.get_mut(key) {
+        Some(item) => {
+            if let Some(old) = item.as_value() {
+                *new.decor_mut() = old.decor().clone();
+            }
+            *item = Item::Value(new);
+        }
+        None => drop(table.insert(key, Item::Value(new))),
+    }
+}
+
+/// The value of a language in the file.
+pub fn language_key(choice: LanguageChoice) -> &'static str {
+    choice.language().map_or("auto", |language| language.code())
+}
+
+fn theme_key(theme: ThemeChoice) -> &'static str {
+    match theme {
+        ThemeChoice::System => "system",
+        ThemeChoice::Light => "light",
+        ThemeChoice::Dark => "dark",
+    }
 }
 
 /// Reads each field on its own: a wrong one falls back to its default instead of discarding the
@@ -156,6 +254,40 @@ pinned = ["c"]
             ..Settings::default()
         };
         assert_eq!(parse(text), expected);
+    }
+
+    #[test]
+    fn a_change_keeps_the_rest_of_the_file() {
+        let text = "# Mine\ntheme = \"light\"  # by day\nother = 1\n\n[bar]\npinned = [\"a\"]\nposition = \"top\" # up\n";
+        let mut settings = parse(text);
+        assert_eq!(edit(text, &settings).as_deref(), Ok(text));
+        settings.theme = ThemeChoice::Dark;
+        settings.color_theme = ColorTheme::Graphite;
+        settings.position = Position::Bottom;
+        settings.shape = Shape::Floating;
+        let expected = "# Mine\ntheme = \"dark\"  # by day\nother = 1\ncolor_theme = \"graphite\"\n\n[bar]\npinned = [\"a\"]\nposition = \"bottom\" # up\nshape = \"floating\"\n";
+        assert_eq!(edit(text, &settings).as_deref(), Ok(expected));
+    }
+
+    #[test]
+    fn every_value_is_read_back() {
+        let settings = Settings {
+            language: LanguageChoice::Gl,
+            theme: ThemeChoice::Light,
+            color_theme: ColorTheme::BlueMoon,
+            applications_theme: LooksChoice::Off,
+            position: Position::Bottom,
+            shape: Shape::Floating,
+            ..Settings::default()
+        };
+        for old in ["", "bar = 3\ntheme = 1", "bar = { shape = \"full\" }"] {
+            let text = edit(old, &settings).unwrap_or_default();
+            assert_eq!(parse(&text), settings, "{old}");
+        }
+        assert!(
+            edit("[bar", &settings).is_err(),
+            "a broken file is left as it is"
+        );
     }
 
     #[test]

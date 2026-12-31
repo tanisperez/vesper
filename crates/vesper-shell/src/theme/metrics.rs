@@ -36,6 +36,16 @@ pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
 pub const FLOATING_GAP: f32 = 24.0;
 
+/// The window of the settings, with the 20 px of its shadow on each side, and its parts.
+pub const SETTINGS_WINDOW: (f32, f32) = (1000.0, 740.0);
+pub const SETTINGS_WINDOW_MIN: (f32, f32) = (760.0, 480.0);
+pub const SETTINGS_TITLE_BAR: f32 = 40.0;
+pub const SETTINGS_ICON: f32 = 18.0;
+pub const SETTINGS_PAGES: f32 = 216.0;
+pub const SETTINGS_PAGE: f32 = 30.0;
+pub const SETTINGS_ROW: f32 = 56.0;
+/// The small screen of a shape of the bar.
+pub const SETTINGS_SCREEN: f32 = 124.0;
 /// The field for the password of a network.
 pub const PASSWORD_FIELD: f32 = 34.0;
 /// The bell, and the mark of what was not seen yet.

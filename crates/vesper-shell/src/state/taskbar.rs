@@ -71,6 +71,21 @@ impl Taskbar {
         }
     }
 
+    pub fn ids(&self) -> Vec<String> {
+        let ids = self.shortcuts().map(|known| known.application.id.clone());
+        ids.collect()
+    }
+
+    /// Takes the same applications with their names in another language.
+    pub fn rename(&mut self, applications: Vec<Application>) {
+        for application in applications {
+            let mut known = self.pinned.iter_mut().chain(&mut self.running);
+            if let Some(known) = known.find(|known| known.application.id == application.id) {
+                known.application = application;
+            }
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.pinned.len() + self.running.len()
     }

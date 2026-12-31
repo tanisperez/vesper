@@ -28,7 +28,6 @@ const AFTER_POINTER: Duration = Duration::from_secs(1);
 
 /// Opens and closes the window, and counts the time of each notice.
 pub struct Toasts {
-    settings: Settings,
     notices: Entity<Notices>,
     faces: Entity<Faces>,
     /// The time of each notice, with the revision that it counts.
@@ -40,15 +39,22 @@ pub struct Toasts {
 }
 
 impl Toasts {
-    pub fn new(
-        settings: Settings,
-        notices: Entity<Notices>,
-        faces: Entity<Faces>,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(notices: Entity<Notices>, faces: Entity<Faces>, cx: &mut Context<Self>) -> Self {
         cx.observe(&notices, |this, _, cx| this.follow(cx)).detach();
+        let place = |cx: &App| {
+            let settings = cx.global::<Settings>();
+            (settings.position, settings.shape)
+        };
+        let mut last = place(cx);
+        cx.observe_global::<Settings>(move |this, cx| {
+            let now = place(cx);
+            if std::mem::replace(&mut last, now) != now {
+                this.close(cx);
+                this.follow(cx);
+            }
+        })
+        .detach();
         Self {
-            settings,
             notices,
             faces,
             times: HashMap::new(),
@@ -84,10 +90,7 @@ impl Toasts {
             self.pointed = None;
         }
         match (shown.is_empty(), &self.window) {
-            (true, Some(window)) => {
-                let _ = window.update(cx, |_, window, _| window.remove_window());
-                self.window = None;
-            }
+            (true, Some(_)) => self.close(cx),
             (false, None) if !self.opening => self.open(cx),
             _ => {}
         }
@@ -119,13 +122,20 @@ impl Toasts {
         inside.unwrap_or_default()
     }
 
+    fn close(&mut self, cx: &mut Context<Self>) {
+        if let Some(window) = self.window.take() {
+            let _ = window.update(cx, |_, window, _| window.remove_window());
+        }
+    }
+
     fn open(&mut self, cx: &mut Context<Self>) {
         self.opening = true;
-        let (settings, toasts) = (self.settings.clone(), cx.entity());
+        let (settings, toasts) = (cx.global::<Settings>().clone(), cx.entity());
         let opened = cx.open_window(options(&settings), move |window, cx| {
             settings.theme.apply(Some(window), cx);
-            let follows = settings.theme == ThemeChoice::System;
-            telaio_app::window::follow_system_appearance(window, move |_| follows);
+            telaio_app::window::follow_system_appearance(window, |cx| {
+                cx.global::<Settings>().theme == ThemeChoice::System
+            });
             cx.new(|cx| ToastsView::new(settings.position, toasts, window, cx))
         });
         cx.spawn(async move |this, cx| {

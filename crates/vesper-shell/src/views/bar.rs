@@ -110,6 +110,8 @@ impl Bar {
             .detach();
         // The button of the open panel stays lit.
         cx.observe_global::<Panels>(|_, cx| cx.notify()).detach();
+        // One that opens later finds everything as it is, without a change that gives it its width.
+        cx.defer_in(window, |bar, window, cx| bar.fit(window, cx));
         Self {
             position: settings.position,
             shape: settings.shape,

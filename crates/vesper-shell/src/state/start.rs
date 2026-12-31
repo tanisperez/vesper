@@ -23,6 +23,8 @@ pub enum Entry {
     Application(usize),
     File(usize),
     Action(Request),
+    /// The window of the settings.
+    Settings,
 }
 
 /// The name of a section, and how its entries look.
@@ -109,7 +111,7 @@ pub fn results(
     search: &str,
     applications: &[Shortcut],
     files: &[Recent],
-    actions: &[(Request, String)],
+    actions: &[(Entry, String)],
 ) -> Vec<Section> {
     let mut applications: Vec<_> = applications
         .iter()
@@ -134,9 +136,9 @@ pub fn results(
             marks: found.marks,
         })
     });
-    let actions = actions.iter().filter_map(|(request, name)| {
+    let actions = actions.iter().filter_map(|(entry, name)| {
         Some(Line {
-            entry: Entry::Action(*request),
+            entry: *entry,
             marks: find(name, search)?.marks,
         })
     });
@@ -276,7 +278,7 @@ mod tests {
     #[test]
     fn a_search_has_the_best_application_first() {
         let files = [file("/a/plain.txt"), file("/la/b.txt")];
-        let actions = [(Request::Lock, "Lock the screen".to_string())];
+        let actions = [(Entry::Action(Request::Lock), "Lock the screen".to_string())];
         let found = results("la", &applications(), &files, &actions);
         let expected = [
             (Title::Best, vec![Entry::Application(1)]),

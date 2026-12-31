@@ -1,0 +1,118 @@
+_version: 2
+
+# The window of the settings.
+settings.title:
+  en: "Settings"
+  es: "Ajustes"
+  gl: "Axustes"
+  it: "Impostazioni"
+settings.appearance:
+  en: "Appearance"
+  es: "Apariencia"
+  gl: "Aparencia"
+  it: "Aspetto"
+settings.bar:
+  en: "Bar"
+  es: "Barra"
+  gl: "Barra"
+  it: "Barra"
+settings.theme:
+  en: "Theme"
+  es: "Tema"
+  gl: "Tema"
+  it: "Tema"
+settings.theme_about:
+  en: "The same ones of the applications of Vesper. Each theme has a light and a dark version."
+  es: "Los mismos de las aplicaciones de Vesper. Cada tema tiene una versión clara y otra oscura."
+  gl: "Os mesmos das aplicacións de Vesper. Cada tema ten unha versión clara e outra escura."
+  it: "Gli stessi delle applicazioni di Vesper. Ogni tema ha una versione chiara e una scura."
+settings.mode:
+  en: "Mode"
+  es: "Modo"
+  gl: "Modo"
+  it: "Modalità"
+settings.mode_about:
+  en: "System follows the light or dark mode of the desktop."
+  es: "Sistema sigue el modo claro u oscuro del escritorio."
+  gl: "Sistema segue o modo claro ou escuro do escritorio."
+  it: "Sistema segue la modalità chiara o scura del desktop."
+settings.applications:
+  en: "Colors in Qt and GTK"
+  es: "Colores en Qt y GTK"
+  gl: "Cores en Qt e GTK"
+  it: "Colori in Qt e GTK"
+settings.applications_about:
+  en: "Those of the theme, in the applications that are not of Vesper"
+  es: "Los del tema, en las aplicaciones que no son de Vesper"
+  gl: "As do tema, nas aplicacións que non son de Vesper"
+  it: "Quelli del tema, nelle applicazioni che non sono di Vesper"
+settings.applications_auto:
+  en: "Only in Vesper"
+  es: "Solo en Vesper"
+  gl: "Só en Vesper"
+  it: "Solo in Vesper"
+settings.applications_on:
+  en: "Always"
+  es: "Siempre"
+  gl: "Sempre"
+  it: "Sempre"
+settings.applications_off:
+  en: "Never"
+  es: "Nunca"
+  gl: "Nunca"
+  it: "Mai"
+settings.language:
+  en: "Language"
+  es: "Idioma"
+  gl: "Idioma"
+  it: "Lingua"
+settings.language_about:
+  en: "The one of the bar, the panels and these settings"
+  es: "El de la barra, los paneles y estos ajustes"
+  gl: "O da barra, os paneis e estes axustes"
+  it: "Quella della barra, dei pannelli e di queste impostazioni"
+settings.language_auto:
+  en: "As the system"
+  es: "Como el sistema"
+  gl: "Como o sistema"
+  it: "Come il sistema"
+settings.full:
+  en: "Full"
+  es: "Completa"
+  gl: "Completa"
+  it: "Completa"
+settings.full_about:
+  en: "From side to side, against the edge"
+  es: "De lado a lado, pegada al borde"
+  gl: "De lado a lado, pegada ao bordo"
+  it: "Da un lato all'altro, contro il bordo"
+settings.floating:
+  en: "Floating"
+  es: "Flotante"
+  gl: "Flotante"
+  it: "Fluttuante"
+settings.floating_about:
+  en: "Away from the edge and narrower"
+  es: "Separada del borde y más estrecha"
+  gl: "Separada do bordo e máis estreita"
+  it: "Staccata dal bordo e più stretta"
+settings.position:
+  en: "Position"
+  es: "Posición"
+  gl: "Posición"
+  it: "Posizione"
+settings.position_about:
+  en: "The panels and the notices come out of the same side"
+  es: "Los paneles y los avisos salen del mismo lado"
+  gl: "Os paneis e os avisos saen do mesmo lado"
+  it: "I pannelli e gli avvisi escono dallo stesso lato"
+settings.top:
+  en: "Top"
+  es: "Arriba"
+  gl: "Arriba"
+  it: "In alto"
+settings.bottom:
+  en: "Bottom"
+  es: "Abajo"
+  gl: "Abaixo"
+  it: "In basso"

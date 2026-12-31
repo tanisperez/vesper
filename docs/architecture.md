@@ -111,6 +111,13 @@ gives those colors to GTK.
 `~/.local/state/vesper/looks-before`, and comes back when it is turned off, except what the user changed
 meanwhile.
 
+## The settings
+
+They are a global of gpui, `Settings`. `live::change` is the only thing that changes them: it applies the
+language and the colors, writes the file and lets what depends on them know. The bars open again when their place
+or their shape is another, because a layer window cannot change them. The window of the settings is a normal
+window of the same process, with an `app_id` of its own, so the bar shows it as an application.
+
 ## What wakes the shell
 
 - One timer, at each change of minute: it updates the time.
@@ -121,7 +128,7 @@ meanwhile.
 
 | File | Use |
 | --- | --- |
-| `~/.config/vesper/settings.toml` | The settings. Vesper only reads it |
+| `~/.config/vesper/settings.toml` | The settings. Read when the shell starts, and written when they change in their window. Only the values that change are touched |
 | `~/.local/state/vesper/vesper.log` | The log |
 
 ## Known limits
