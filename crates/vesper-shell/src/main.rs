@@ -17,12 +17,12 @@ use gpui_kit::*;
 use telaio_app::program_icons::ProgramIcons;
 use telaio_app::{logging, window};
 use vesper_cli::IDENTITY;
-use vesper_system::{applications, bluetooth, power, sound, wifi};
+use vesper_system::{applications, bluetooth, notices, power, sound, wifi};
 
 use state::locale as language;
 use state::settings::{self, Settings};
 use state::taskbar::Shortcut;
-use views::{Service, Shared, Start, Tasks};
+use views::{Faces, Service, Shared, Start, Tasks, Toasts};
 
 /// The icons are drawn at twice their size, for the screens with a scale.
 const ICON_PIXELS: u32 = 2 * theme::metrics::APP_ICON as u32;
@@ -78,6 +78,8 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     log::info!("{} applications", pinned.len());
     let start = settings.start.clone();
     let shared = Shared {
+        faces: cx.new(|_| Faces::new(icons.clone())),
+        notices: cx.new(|cx| Service::new(notices::run, cx)),
         start: cx.new(|_| Start::new(start, language)),
         tasks: cx.new(|cx| Tasks::new(pinned, icons, language, cx)),
         power: cx.new(|cx| Service::new(power::run, cx)),
@@ -85,6 +87,9 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
         wifi: cx.new(|cx| Service::new(wifi::run, cx)),
         bluetooth: cx.new(|cx| Service::new(bluetooth::run, cx)),
     };
+    let (notices, faces) = (shared.notices.clone(), shared.faces.clone());
+    let toasts = settings.clone();
+    let _toasts = cx.new(|cx| Toasts::new(toasts, notices, faces, cx));
     bars::keep(&settings, &shared, cx).await
 }
 

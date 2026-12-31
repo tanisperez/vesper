@@ -73,6 +73,12 @@ bars. The services wait for the changes to be told and never ask from time to ti
 - **Session**: lock, suspend, restart and turn off, through logind. The start menu asks before the last two,
   because they close everything.
 
+- **Notices**: Vesper is the `org.freedesktop.Notifications` of its session. When another desktop already has
+  them, as Plasma in KDE, it leaves them there and shows no bell. It keeps the last 100, only in memory.
+
+The notices on the screen are a layer window of their own, which only exists while there is one to show, and
+changes its height to what they need.
+
 The virtual desktops come over the same connection as the windows: `org_kde_plasma_virtual_desktop` in KWin and
 `ext_workspace_v1` in Sway. The bar shows them when there are two or more. The titles of the windows are apart,
 and the bar asks for them only when it shows them, because some programs change them many times a second.

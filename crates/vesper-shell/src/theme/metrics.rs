@@ -36,6 +36,23 @@ pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
 pub const FLOATING_GAP: f32 = 24.0;
 
+/// The bell, and the mark of what was not seen yet.
+pub const BELL: f32 = 36.0;
+pub const BELL_ICON: f32 = 17.0;
+pub const BELL_MARK: f32 = 8.0;
+pub const BELL_MARK_INSET: f32 = 6.0;
+/// The panel of the notices.
+pub const NOTICES_PANEL: (f32, f32) = (372.0, 616.0);
+pub const NOTICE_ICON: f32 = 28.0;
+pub const NOTICE_TEXT: f32 = 12.5;
+pub const NOTICE_LINES: usize = 3;
+pub const NOTICE_LINK: f32 = 28.0;
+/// A notice on the screen.
+pub const TOAST_WIDTH: f32 = 372.0;
+pub const TOAST_ICON: f32 = 36.0;
+pub const TOAST_BUTTONS: usize = 3;
+/// The height of their window until it knows what they need.
+pub const TOAST_FIRST_HEIGHT: f32 = 140.0;
 /// The button of a desktop, and the space at both sides of all of them.
 pub const DESKTOP: f32 = 24.0;
 pub const DESKTOPS_PADDING: f32 = 4.0;

@@ -23,6 +23,7 @@ use super::Shared;
 use super::battery::BatteryPanel;
 use super::bluetooth::BluetoothPanel;
 use super::calendar::Calendar;
+use super::notices::NoticesPanel;
 use super::panel::{self, Kind, Panels};
 use super::sound::{SoundPanel, volume_icon};
 use super::start::{StartPanel, star};
@@ -101,6 +102,8 @@ impl Bar {
         cx.observe_in(&shared.tasks, window, Self::refresh).detach();
         cx.observe_in(&shared.power, window, Self::refresh).detach();
         cx.observe_in(&shared.sound, window, Self::refresh).detach();
+        cx.observe_in(&shared.notices, window, Self::refresh)
+            .detach();
         cx.observe_in(&shared.wifi, window, Self::refresh).detach();
         cx.observe_in(&shared.bluetooth, window, Self::refresh)
             .detach();
@@ -131,6 +134,13 @@ impl Bar {
         Some(output.volume)
     }
 
+    fn bell_width(&self, cx: &App) -> f32 {
+        match self.shared.notices.read(cx).state.present {
+            true => metrics::BELL + metrics::BAR_GAP,
+            false => 0.0,
+        }
+    }
+
     /// The desktops to show: a single one says nothing.
     fn desktops<'a>(&self, cx: &'a App) -> &'a [Desktop] {
         match self.shared.tasks.read(cx).desktops.as_slice() {
@@ -153,7 +163,8 @@ impl Bar {
         let icons = icons.into_iter().filter(|shown| *shown).count();
         let width = px(metrics::floating_width(
             apps,
-            metrics::desktops_width(self.desktops(cx).len())
+            self.bell_width(cx)
+                + metrics::desktops_width(self.desktops(cx).len())
                 + metrics::status_width(icons, self.battery(cx).is_some()),
         ));
         if window.viewport_size().width != width {
@@ -253,6 +264,20 @@ impl Bar {
                     kind,
                     &place,
                     room(metrics::BATTERY_PANEL),
+                    window,
+                    cx,
+                    build,
+                );
+            }
+            Kind::Notices => {
+                let (notices, faces) = (self.shared.notices.clone(), self.shared.faces.clone());
+                let build = move |window: &mut Window, cx: &mut App| {
+                    cx.new(|cx| NoticesPanel::new(position, notices, faces, window, cx))
+                };
+                panel::toggle(
+                    kind,
+                    &place,
+                    room(metrics::NOTICES_PANEL),
                     window,
                     cx,
                     build,
@@ -462,6 +487,39 @@ impl Bar {
         });
     }
 
+    /// `None` when another program has the notifications.
+    fn bell(
+        &self,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let palette = cx.palette();
+        let notices = &self.shared.notices.read(cx).state;
+        let unseen = notices.unseen();
+        let label = match unseen {
+            0 => t!("notices.title").into_owned(),
+            count => locale::plural("bar.notices", count),
+        };
+        let icon = match notices.silent {
+            true => IconName::BellOff,
+            false => IconName::Bell,
+        };
+        let mark = div()
+            .absolute()
+            .top(px(metrics::BELL_MARK_INSET))
+            .right(px(metrics::BELL_MARK_INSET))
+            .size(px(metrics::BELL_MARK))
+            .rounded_full()
+            .bg(palette.accent);
+        notices.present.then(|| {
+            self.button(Kind::Notices, label, hovered, window, cx)
+                .w(px(metrics::BELL))
+                .child(Icon::new(icon).with_size(px(metrics::BELL_ICON)))
+                .when(unseen > 0, |button| button.child(mark))
+        })
+    }
+
     fn charge(
         &self,
         battery: Battery,
@@ -557,6 +615,7 @@ impl Render for Bar {
                     .map(|battery| self.charge(battery, hovered, window, cx)),
             )
             .child(self.clock(hovered, window, cx))
+            .children(self.bell(hovered, window, cx))
     }
 }
 

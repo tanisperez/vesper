@@ -1,4 +1,5 @@
-//! The system bus, where the services of the computer tell what changes.
+//! The buses: the one of the system, where the services of the computer tell what changes, and the one of the
+//! session.
 
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
@@ -40,13 +41,34 @@ pub struct Object<'a> {
     pub interface: &'a str,
 }
 
-/// A connection to the system bus.
+/// A connection to one of the buses.
 #[derive(Clone)]
 pub struct Bus(Connection);
 
 impl Bus {
     pub async fn system() -> zbus::Result<Self> {
         Connection::system().await.map(Self)
+    }
+
+    pub async fn session() -> zbus::Result<Self> {
+        Connection::session().await.map(Self)
+    }
+
+    pub fn connection(&self) -> &Connection {
+        &self.0
+    }
+
+    /// Whether that name of the bus is of this connection.
+    pub async fn owns(&self, name: &str) -> bool {
+        let bus = Object {
+            service: "org.freedesktop.DBus",
+            path: "/org/freedesktop/DBus",
+            interface: "org.freedesktop.DBus",
+        };
+        let answer = self.call(bus, "GetNameOwner", &(name)).await;
+        let owner = answer.and_then(|answer| answer.body().deserialize::<String>());
+        let own = self.0.unique_name().map(|name| name.to_string());
+        owner.is_ok_and(|owner| Some(owner) == own)
     }
 
     pub async fn call<B>(&self, object: Object<'_>, method: &str, body: &B) -> zbus::Result<Message>

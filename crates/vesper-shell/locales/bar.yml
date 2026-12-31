@@ -171,3 +171,13 @@ bar.desktop:
   es: "Escritorio %{number}"
   gl: "Escritorio %{number}"
   it: "Desktop %{number}"
+bar.notices.one:
+  en: "%{count} new notification"
+  es: "%{count} notificación nueva"
+  gl: "%{count} notificación nova"
+  it: "%{count} nuova notifica"
+bar.notices.other:
+  en: "%{count} new notifications"
+  es: "%{count} notificaciones nuevas"
+  gl: "%{count} notificacións novas"
+  it: "%{count} nuove notifiche"

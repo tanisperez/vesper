@@ -1,0 +1,23 @@
+_version: 2
+
+# The notices of the applications.
+notices.title:
+  en: "Notifications"
+  es: "Notificaciones"
+  gl: "Notificacións"
+  it: "Notifiche"
+notices.silence:
+  en: "Do not disturb"
+  es: "No molestar"
+  gl: "Non molestar"
+  it: "Non disturbare"
+notices.clear:
+  en: "Clear all"
+  es: "Borrar todas"
+  gl: "Borrar todas"
+  it: "Cancella tutte"
+notices.none:
+  en: "No notifications"
+  es: "No hay notificaciones"
+  gl: "Non hai notificacións"
+  it: "Nessuna notifica"

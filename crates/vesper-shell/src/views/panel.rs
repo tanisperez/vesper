@@ -23,10 +23,11 @@ pub enum Kind {
     Sound,
     Battery,
     Calendar,
+    Notices,
 }
 
 impl Kind {
-    pub const COUNT: usize = Kind::Calendar as usize + 1;
+    pub const COUNT: usize = Kind::Notices as usize + 1;
 }
 
 struct Open {
