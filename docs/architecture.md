@@ -80,9 +80,9 @@ bars. The services wait for the changes to be told and never ask from time to ti
 
 - **Wi-Fi passwords**: Vesper is also an agent of NetworkManager (`wifi/agent.rs`). It is asked first for the
   networks chosen in its own panel, and refuses the others, so in KDE the ones chosen in Plasma are still asked
-  by Plasma. NetworkManager keeps the password. The panel asks for the
-  one of a network that is not saved before it touches the network in use, and again when it was wrong. The
-  connection of a network that is given up is deleted.
+  by Plasma. NetworkManager keeps the password. The panel asks for the one of a network that is not saved
+  before it touches the network in use, and again when it was wrong. The connection of a network that is given
+  up is deleted.
 - **Notices**: Vesper is the `org.freedesktop.Notifications` of its session. When another desktop already has
   them, as Plasma in KDE, it leaves them there and shows no bell. It keeps the last 100, only in memory.
 
@@ -98,6 +98,18 @@ applications share) each time it opens. The search looks into both, and never wa
 
 `DBUS_SYSTEM_BUS_ADDRESS` and `PULSE_SERVER` say where the services are, so everything can be tried against
 others that are not real. **Never test a request on the real ones**: they change the computer of whoever runs the test.
+
+## The other applications
+
+`vesper-core/src/looks.rs` writes the tokens of telaio in the words of KDE (a `.colors` file) and GTK 3 (a
+`gtk.css` over the theme that comes inside of GTK). `vesper-system/src/looks.rs` puts them in the folders of the
+user, under names of their own, and chooses them. GTK 4 and the browsers only get the light or dark mode and
+the nearest accent of GNOME: libadwaita does not support more. In KDE only its color scheme is set, and Plasma
+gives those colors to GTK.
+
+`applications_theme` says when: by default only in the session of Vesper. What was chosen before is in
+`~/.local/state/vesper/looks-before`, and comes back when it is turned off, except what the user changed
+meanwhile.
 
 ## What wakes the shell
 

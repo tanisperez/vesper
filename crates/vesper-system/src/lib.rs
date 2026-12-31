@@ -8,6 +8,7 @@ pub mod applications;
 pub mod bluetooth;
 pub mod brightness;
 mod bus;
+pub mod looks;
 pub mod notices;
 pub mod pictures;
 pub mod power;

@@ -34,12 +34,17 @@ make install   # to ~/.local/bin/vesper-shell
 language = "auto"        # auto, en, es, gl, it
 theme = "system"         # system, light, dark
 color_theme = "indigo"   # indigo, blue_moon, graphite
+applications_theme = "auto"  # auto, on, off
 
 [bar]
 position = "top"         # top, bottom
 shape = "full"           # full, floating
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
 ```
+
+`applications_theme` gives the Qt and GTK applications the colors of Vesper. `auto` does it only in the
+session of Vesper, never in KDE or in another desktop. It writes themes of its own, and `off` goes back to the
+ones that were chosen before.
 
 `pinned` has the names of the desktop entries, without `.desktop`.
 

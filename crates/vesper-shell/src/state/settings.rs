@@ -6,6 +6,8 @@ use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use vesper_core::bar::{Position, Shape};
 
+use super::looks::LooksChoice;
+
 pub use telaio_app::logging::LogLevel;
 
 const SETTINGS_FILE: &str = "settings.toml";
@@ -31,6 +33,8 @@ pub struct Settings {
     pub language: LanguageChoice,
     pub theme: ThemeChoice,
     pub color_theme: ColorTheme,
+    /// Whether the other applications get the same colors.
+    pub applications_theme: LooksChoice,
     pub log_level: LogLevel,
     pub position: Position,
     pub shape: Shape,
@@ -46,6 +50,7 @@ impl Default for Settings {
             language: LanguageChoice::default(),
             theme: ThemeChoice::System,
             color_theme: ColorTheme::Indigo,
+            applications_theme: LooksChoice::default(),
             log_level: LogLevel::default(),
             position: Position::default(),
             shape: Shape::default(),
@@ -91,6 +96,9 @@ fn parse(text: &str) -> Settings {
         color_theme: value("color_theme")
             .and_then(ColorTheme::parse)
             .unwrap_or(defaults.color_theme),
+        applications_theme: value("applications_theme")
+            .and_then(LooksChoice::parse)
+            .unwrap_or(defaults.applications_theme),
         log_level: value("log_level")
             .and_then(LogLevel::parse)
             .unwrap_or(defaults.log_level),

@@ -2,6 +2,7 @@
 //! theme and the bar of each screen.
 
 mod bars;
+mod looks;
 mod state;
 mod theme;
 mod views;
@@ -90,6 +91,7 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let (notices, faces) = (shared.notices.clone(), shared.faces.clone());
     let toasts = settings.clone();
     let _toasts = cx.new(|cx| Toasts::new(toasts, notices, faces, cx));
+    cx.update(|cx| looks::keep(&settings, cx));
     bars::keep(&settings, &shared, cx).await
 }
 
