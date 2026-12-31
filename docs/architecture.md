@@ -70,6 +70,12 @@ bars. The services wait for the changes to be told and never ask from time to ti
   asks the agent of the session. In KDE it is the one of Plasma, and Vesper does not have its own yet.
 - **Bluetooth**: the paired devices, from BlueZ. It does not pair new ones.
 
+- **Session**: lock, suspend, restart and turn off, through logind. The start menu asks before the last two,
+  because they close everything.
+
+The start menu reads the applications and the recent files (`recently-used.xbel`, the list that all the
+applications share) each time it opens. The search looks into both, and never walks the disk.
+
 `DBUS_SYSTEM_BUS_ADDRESS` and `PULSE_SERVER` say where the services are, so everything can be tried against
 others that are not real. **Never test a request on the real ones**: they change the computer of whoever runs the test.
 

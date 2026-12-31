@@ -20,6 +20,12 @@ pub struct Application {
     pub command: Vec<String>,
     /// What its windows call themselves, when it is not the id.
     pub window_class: Option<String>,
+    /// What it is, in a few words: `Text editor`.
+    pub about: Option<String>,
+    /// Other words to find it.
+    pub keywords: Vec<String>,
+    /// Whether the menus show it.
+    pub listed: bool,
 }
 
 impl Application {
@@ -30,6 +36,9 @@ impl Application {
             name: app_id.to_string(),
             command: Vec::new(),
             window_class: None,
+            about: None,
+            keywords: Vec::new(),
+            listed: false,
         }
     }
 
@@ -88,19 +97,39 @@ pub fn of_window(app_id: &str, language: &str) -> Application {
     of_window_in(&folders(), app_id, language).unwrap_or_else(|| Application::unknown(app_id))
 }
 
+/// Every application of the menus, by its name. It reads every entry.
+pub fn all(language: &str) -> Vec<Application> {
+    all_in(&folders(), language)
+}
+
+fn all_in(folders: &[PathBuf], language: &str) -> Vec<Application> {
+    let mut found: Vec<Application> = ids(folders)
+        .filter_map(|id| find_in(folders, &id, language))
+        .filter(|application| application.listed)
+        .collect();
+    found.sort_by_cached_key(|application| {
+        (application.name.to_lowercase(), application.id.clone())
+    });
+    found.dedup_by(|a, b| a.id == b.id);
+    found
+}
+
+/// The ids of every entry. One that is in several folders comes several times.
+fn ids(folders: &[PathBuf]) -> impl Iterator<Item = String> {
+    let files = folders
+        .iter()
+        .filter_map(|folder| fs::read_dir(folder).ok());
+    files.flatten().flatten().filter_map(|file| {
+        let name = file.file_name().into_string().ok()?;
+        Some(name.strip_suffix(".desktop")?.to_string())
+    })
+}
+
 fn of_window_in(folders: &[PathBuf], app_id: &str, language: &str) -> Option<Application> {
     find_in(folders, app_id, language).or_else(|| {
-        let files = folders
-            .iter()
-            .filter_map(|folder| fs::read_dir(folder).ok());
-        files
-            .flatten()
-            .flatten()
-            .filter_map(|file| {
-                let name = file.file_name().into_string().ok()?;
-                // Through its id, so an entry of the user still hides the one of the system.
-                find_in(folders, name.strip_suffix(".desktop")?, language)
-            })
+        // Through its id, so an entry of the user still hides the one of the system.
+        ids(folders)
+            .filter_map(|id| find_in(folders, &id, language))
             .find(|application| application.owns(app_id))
     })
 }
@@ -139,7 +168,8 @@ fn parse(id: &str, text: &str, language: &str, path: &Path) -> Option<Applicatio
     if value("Hidden") == Some("true") || value("Terminal") == Some("true") {
         return None;
     }
-    let name = value(&format!("Name[{language}]")).or_else(|| value("Name"))?;
+    let local = |key: &str| value(&format!("{key}[{language}]")).or_else(|| value(key));
+    let name = local("Name")?;
     let command = command(&unescape(value("Exec")?), name, path);
     (!command.is_empty()).then(|| Application {
         id: id.to_string(),
@@ -148,7 +178,32 @@ fn parse(id: &str, text: &str, language: &str, path: &Path) -> Option<Applicatio
         window_class: value("StartupWMClass")
             .filter(|class| !class.is_empty())
             .map(str::to_string),
+        about: local("GenericName")
+            .or_else(|| local("Comment"))
+            .map(unescape),
+        keywords: local("Keywords")
+            .map(|words| words.split(';').filter(|word| !word.is_empty()))
+            .into_iter()
+            .flatten()
+            .map(str::to_string)
+            .collect(),
+        listed: value("NoDisplay") != Some("true")
+            && shown_in(value("OnlyShowIn"), value("NotShowIn"), &desktops()),
     })
+}
+
+/// The names of the desktop that is running, `KDE` or `Vesper`.
+fn desktops() -> String {
+    env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()
+}
+
+/// Whether an entry that is only for some desktops, or not for some, is for this one.
+fn shown_in(only: Option<&str>, not: Option<&str>, desktops: &str) -> bool {
+    let has = |list: &str| {
+        let mut names = list.split(';').filter(|name| !name.is_empty());
+        names.any(|name| desktops.split(':').any(|desktop| desktop == name))
+    };
+    only.is_none_or(has) && !not.is_some_and(has)
 }
 
 /// The keys of `[Desktop Entry]`, without the ones of its actions.
@@ -313,14 +368,50 @@ Exec=horreo --new
     }
 
     #[test]
+    fn the_menus_have_each_listed_entry_once() {
+        let user = tempfile::tempdir().expect("a folder");
+        let system = tempfile::tempdir().expect("a folder");
+        let write = |folder: &Path, name: &str, text: &str| {
+            let text = format!("[Desktop Entry]\nExec=a\n{text}\n");
+            fs::write(folder.join(name), text).expect("a file");
+        };
+        write(
+            system.path(),
+            "z.desktop",
+            "Name=alpha\nGenericName=First\nKeywords=one;two;",
+        );
+        write(
+            user.path(),
+            "z.desktop",
+            "Name=Alpha\nComment=First\nKeywords[es]=uno;dos;\nKeywords=one;",
+        );
+        write(system.path(), "a.desktop", "Name=beta");
+        write(system.path(), "hidden.desktop", "Name=c\nNoDisplay=true");
+        write(system.path(), "notes.txt", "Name=d");
+        let folders = [user.path().to_path_buf(), system.path().to_path_buf()];
+        let all = all_in(&folders, "es");
+        let names: Vec<_> = all.iter().map(|found| found.name.as_str()).collect();
+        assert_eq!(names, ["Alpha", "beta"]);
+        assert_eq!(all[0].about.as_deref(), Some("First"));
+        assert_eq!(all[0].keywords, ["uno", "dos"]);
+    }
+
+    #[test]
+    fn an_entry_may_be_only_for_some_desktops() {
+        assert!(shown_in(None, None, ""));
+        assert!(shown_in(Some("GNOME;KDE;"), None, "Vesper:KDE"));
+        assert!(!shown_in(Some("GNOME;"), None, "KDE"));
+        assert!(!shown_in(None, Some("KDE;"), "KDE"));
+        assert!(shown_in(None, Some(";"), ""));
+    }
+
+    #[test]
     fn an_application_starts() {
         let folder = tempfile::tempdir().expect("a folder");
         let made = folder.path().join("made");
         let mut application = Application {
-            id: String::new(),
-            name: String::new(),
             command: vec!["touch".to_string(), made.to_string_lossy().into_owned()],
-            window_class: None,
+            ..Application::unknown("")
         };
         application.launch().expect("touch starts");
         for _ in 0..200 {

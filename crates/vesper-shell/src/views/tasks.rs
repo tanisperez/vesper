@@ -115,7 +115,7 @@ pub fn shortcut(application: Application, icons: &ProgramIcons) -> Shortcut {
 }
 
 /// Starts an application without stopping the bar.
-fn start(application: Application, cx: &App) {
+pub fn start(application: Application, cx: &App) {
     log::info!("start {}", application.id);
     cx.background_executor()
         .spawn(async move {

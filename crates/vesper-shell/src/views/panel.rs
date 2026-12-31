@@ -17,6 +17,7 @@ use crate::theme::metrics;
 /// The panels there are, in the order of their buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    Start,
     Wifi,
     Bluetooth,
     Sound,
@@ -170,19 +171,7 @@ pub fn frame(
     focus: &FocusHandle,
     cx: &App,
 ) -> Div {
-    let palette = cx.palette();
-    let fonts = telaio_ui::Fonts::default();
-    let near = px(metrics::PANEL_GAP);
-    let far = px(metrics::PANEL_SHADOW_FAR);
-    let panel = v_flex()
-        .w_full()
-        .bg(palette.overlay)
-        .border(px(metrics::PANEL_BORDER))
-        .border_color(palette.border_strong)
-        .rounded(px(metrics::RADIUS_LG))
-        .shadow(palette.shadow.clone())
-        .overflow_hidden()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    let content = v_flex()
         .child(
             h_flex()
                 .flex_none()
@@ -202,6 +191,25 @@ pub fn frame(
                 .pb(px(metrics::PANEL_PADDING_BOTTOM))
                 .child(content),
         );
+    window(content, position, focus, cx)
+}
+
+/// The window of a panel that has no title.
+pub fn window(content: impl IntoElement, position: Position, focus: &FocusHandle, cx: &App) -> Div {
+    let palette = cx.palette();
+    let fonts = telaio_ui::Fonts::default();
+    let near = px(metrics::PANEL_GAP);
+    let far = px(metrics::PANEL_SHADOW_FAR);
+    let panel = v_flex()
+        .w_full()
+        .bg(palette.overlay)
+        .border(px(metrics::PANEL_BORDER))
+        .border_color(palette.border_strong)
+        .rounded(px(metrics::RADIUS_LG))
+        .shadow(palette.shadow.clone())
+        .overflow_hidden()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(content);
     v_flex()
         .track_focus(focus)
         .size_full()

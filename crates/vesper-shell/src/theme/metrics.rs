@@ -36,6 +36,27 @@ pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
 pub const FLOATING_GAP: f32 = 24.0;
 
+/// The button of the start menu and the line after it.
+pub const START_BUTTON: f32 = 40.0;
+pub const START_STAR: f32 = 18.0;
+pub const START_LINE_SPACE: f32 = 13.0;
+pub const START_LINE_HEIGHT: f32 = 20.0;
+/// The start menu.
+pub const START_PANEL: (f32, f32) = (620.0, 592.0);
+pub const START_MAX_CONTENT: f32 = 450.0;
+pub const START_PADDING: f32 = 18.0;
+pub const START_FIELD: f32 = 40.0;
+pub const START_FIELD_TEXT: f32 = 14.0;
+pub const START_TITLE: f32 = 28.0;
+pub const START_CELL: f32 = 88.0;
+pub const START_ICON: f32 = 44.0;
+pub const START_FILE: f32 = 48.0;
+pub const START_BEST: f32 = 56.0;
+pub const START_BEST_ICON: f32 = 36.0;
+pub const START_LINE: f32 = 40.0;
+pub const START_FOOTER: f32 = 50.0;
+pub const START_HINTS: f32 = 34.0;
+
 /// What separates a panel from the bar, and from the end of a bar that reaches the edge.
 pub const PANEL_GAP: f32 = 8.0;
 /// The transparent space around a panel, for its shadow: at the sides and away from the bar.
@@ -100,7 +121,8 @@ pub fn panel_left(bar: f32, button_center: f32, width: f32, inset: f32) -> f32 {
 /// applications and the clock.
 pub fn floating_width(apps: usize, status: f32) -> f32 {
     let apps = apps as f32 * (APP_BUTTON_WIDTH + BAR_GAP);
-    2.0 * (BAR_PADDING + BAR_BORDER) + apps + FLOATING_GAP + BAR_GAP + status + CLOCK_WIDTH
+    let start = START_BUTTON + START_LINE_SPACE + 2.0 * BAR_GAP;
+    2.0 * (BAR_PADDING + BAR_BORDER) + start + apps + FLOATING_GAP + BAR_GAP + status + CLOCK_WIDTH
 }
 
 /// The width of what is between the applications and the clock.
@@ -135,10 +157,10 @@ mod tests {
 
     #[test]
     fn a_floating_bar_grows_with_what_it_shows() {
-        assert_eq!(floating_width(0, status_width(0, false)), 180.0);
+        assert_eq!(floating_width(0, status_width(0, false)), 237.0);
         assert_eq!(
             floating_width(8, status_width(2, true)),
-            180.0 + 8.0 * 38.0 + 78.0 + 72.0
+            237.0 + 8.0 * 38.0 + 78.0 + 72.0
         );
     }
 }

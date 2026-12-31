@@ -22,6 +22,9 @@ const PINNED: [&str; 8] = [
     "codes.tanis.fardo",
 ];
 
+/// The ones of a new start menu, which has more room.
+const PINNED_IN_START: [&str; 2] = ["codes.tanis.vano", "codes.tanis.hex"];
+
 /// What the user can change.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
@@ -33,6 +36,8 @@ pub struct Settings {
     pub shape: Shape,
     /// The ids of the applications of the bar, in order.
     pub pinned: Vec<String>,
+    /// The ones of the start menu, in order.
+    pub start: Vec<String>,
 }
 
 impl Default for Settings {
@@ -45,6 +50,11 @@ impl Default for Settings {
             position: Position::default(),
             shape: Shape::default(),
             pinned: PINNED.map(str::to_string).to_vec(),
+            start: PINNED
+                .iter()
+                .chain(&PINNED_IN_START)
+                .map(|id| id.to_string())
+                .collect(),
         }
     }
 }
@@ -67,10 +77,12 @@ fn parse(text: &str) -> Settings {
     let bar = table.get("bar").and_then(toml::Value::as_table);
     let of_bar = |key: &str| bar.and_then(|bar| bar.get(key));
     let bar_text = |key: &str| of_bar(key).and_then(toml::Value::as_str);
-    let pinned = of_bar("pinned").and_then(toml::Value::as_array).map(|ids| {
-        let ids = ids.iter().filter_map(toml::Value::as_str);
-        ids.map(str::to_string).collect()
-    });
+    let ids = |value: Option<&toml::Value>| {
+        let ids = value?.as_array()?.iter().filter_map(toml::Value::as_str);
+        Some(ids.map(str::to_string).collect::<Vec<_>>())
+    };
+    let pinned = ids(of_bar("pinned"));
+    let start = ids(table.get("start").and_then(|start| start.get("pinned")));
     Settings {
         language: value("language")
             .and_then(LanguageChoice::parse)
@@ -89,6 +101,7 @@ fn parse(text: &str) -> Settings {
             .and_then(Shape::parse)
             .unwrap_or(defaults.shape),
         pinned: pinned.unwrap_or(defaults.pinned),
+        start: start.unwrap_or(defaults.start),
     }
 }
 
@@ -123,12 +136,15 @@ color_theme = 3
 position = "bottom"
 shape = "round"
 pinned = ["a", 1, "b"]
+[start]
+pinned = ["c"]
 "#;
         let expected = Settings {
             language: LanguageChoice::parse("gl").unwrap_or_default(),
             theme: ThemeChoice::Dark,
             position: Position::Bottom,
             pinned: vec!["a".to_string(), "b".to_string()],
+            start: vec!["c".to_string()],
             ..Settings::default()
         };
         assert_eq!(parse(text), expected);

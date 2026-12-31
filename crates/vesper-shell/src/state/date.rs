@@ -3,6 +3,7 @@
 use chrono::{DateTime, Datelike as _, Local, Timelike as _};
 use rust_i18n::t;
 use vesper_core::calendar::Month;
+use vesper_core::clock::{self, Ago};
 
 /// `jue, 31 dic`, in `locale`.
 pub fn date(now: &DateTime<Local>, locale: &str) -> String {
@@ -21,6 +22,17 @@ pub fn date(now: &DateTime<Local>, locale: &str) -> String {
 /// `18:42`.
 pub fn time(now: &DateTime<Local>) -> String {
     format!("{:02}:{:02}", now.hour(), now.minute())
+}
+
+/// `hace 22 min`, in `locale`.
+pub fn ago(then: &DateTime<Local>, now: &DateTime<Local>, locale: &str) -> String {
+    match clock::ago(then.naive_local(), now.naive_local()) {
+        Ago::Now => t!("start.now", locale = locale).into_owned(),
+        Ago::Minutes(count) => t!("start.minutes", locale = locale, count = count).into_owned(),
+        Ago::Hours(count) => t!("start.hours", locale = locale, count = count).into_owned(),
+        Ago::Yesterday => t!("start.yesterday", locale = locale).into_owned(),
+        Ago::Date => date(then, locale),
+    }
 }
 
 /// `Diciembre de 2026`, in `locale`.

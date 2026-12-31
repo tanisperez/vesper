@@ -161,3 +161,8 @@ bar.bluetooth_off:
   es: "Bluetooth: apagado"
   gl: "Bluetooth: apagado"
   it: "Bluetooth: spento"
+bar.start:
+  en: "Start menu"
+  es: "Menú de inicio"
+  gl: "Menú de inicio"
+  it: "Menu di avvio"

@@ -7313,6 +7313,7 @@ version = "0.1.0-dev"
 dependencies = [
  "async-channel",
  "chrono",
+ "dirs 6.0.0",
  "gpui-kit",
  "log",
  "pretty_assertions",
@@ -7332,13 +7333,16 @@ version = "0.1.0-dev"
 dependencies = [
  "async-channel",
  "async-io",
+ "chrono",
  "dirs 6.0.0",
  "futures-util",
  "log",
  "pretty_assertions",
  "pulseaudio",
+ "roxmltree",
  "serde",
  "tempfile",
+ "url",
  "vesper-core",
  "zbus 6.11.0",
 ]

@@ -31,6 +31,9 @@ async-channel = "2.5"
 async-io = "2.6"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 serde = "1"
+# The list of recent files: its XML and its addresses. Already built by gpui-kit.
+roxmltree = "0.21"
+url = "2.5"
 # The volume, from PulseAudio or PipeWire. Without their C library.
 pulseaudio = "0.3"
 # The services of the computer, over D-Bus. The version gpui-kit already builds.

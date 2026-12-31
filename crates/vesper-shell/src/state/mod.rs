@@ -4,4 +4,5 @@ pub mod date;
 pub mod energy;
 pub mod locale;
 pub mod settings;
+pub mod start;
 pub mod taskbar;

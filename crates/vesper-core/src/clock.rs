@@ -2,8 +2,35 @@
 
 use std::time::Duration;
 
+use chrono::NaiveDateTime;
+
 /// A little after the minute, so the new one is already there when the clock reads the time.
 const AFTER: Duration = Duration::from_millis(20);
+
+/// How long ago something was, as a list of files says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ago {
+    Now,
+    Minutes(usize),
+    Hours(usize),
+    Yesterday,
+    /// Too long ago to count.
+    Date,
+}
+
+/// Both are in the time of the user, because the days are theirs.
+pub fn ago(then: NaiveDateTime, now: NaiveDateTime) -> Ago {
+    let passed = now - then;
+    let days = (now.date() - then.date()).num_days();
+    match (days, passed.num_minutes()) {
+        // The clock of the computer may have moved back.
+        (_, ..1) => Ago::Now,
+        (_, minutes @ 1..60) => Ago::Minutes(minutes as usize),
+        (0, minutes) => Ago::Hours((minutes / 60) as usize),
+        (1, _) => Ago::Yesterday,
+        _ => Ago::Date,
+    }
+}
 
 /// How long until the next minute. The clock shows no seconds, so it sleeps until then. `second`
 /// is 60 in a leap second.
@@ -25,6 +52,21 @@ mod tests {
             until_next_minute(59, 500_000_000),
             Duration::from_millis(520)
         );
+    }
+
+    #[test]
+    fn the_last_hours_are_counted_and_then_the_days() {
+        let at = |day, hour, minute| {
+            let day = chrono::NaiveDate::from_ymd_opt(2026, 12, day);
+            day.and_then(|day| day.and_hms_opt(hour, minute, 0))
+                .unwrap_or_default()
+        };
+        let now = at(31, 0, 30);
+        assert_eq!(ago(at(31, 0, 31), now), Ago::Now);
+        assert_eq!(ago(at(30, 23, 50), now), Ago::Minutes(40));
+        assert_eq!(ago(at(30, 23, 0), now), Ago::Yesterday);
+        assert_eq!(ago(at(29, 23, 0), now), Ago::Date);
+        assert_eq!(ago(at(31, 9, 10), at(31, 12, 0)), Ago::Hours(2));
     }
 
     #[test]

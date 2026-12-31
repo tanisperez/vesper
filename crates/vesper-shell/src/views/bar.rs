@@ -24,6 +24,7 @@ use super::bluetooth::BluetoothPanel;
 use super::calendar::Calendar;
 use super::panel::{self, Kind, Panels};
 use super::sound::{SoundPanel, volume_icon};
+use super::start::{StartPanel, star};
 use super::wifi::{WifiPanel, status_icon};
 use crate::state::settings::Settings;
 use crate::state::taskbar::Item;
@@ -204,6 +205,13 @@ impl Bar {
         };
         let room = |(width, height): (f32, f32)| size(px(width), px(height));
         match kind {
+            Kind::Start => {
+                let start = self.shared.start.clone();
+                let build = move |window: &mut Window, cx: &mut App| {
+                    cx.new(|cx| StartPanel::new(position, start, window, cx))
+                };
+                panel::toggle(kind, &place, room(metrics::START_PANEL), window, cx, build);
+            }
             Kind::Wifi => {
                 let wifi = self.shared.wifi.clone();
                 let build = move |window: &mut Window, cx: &mut App| {
@@ -289,6 +297,21 @@ impl Bar {
                     bar.toggle(kind, window, cx);
                 }),
             )
+    }
+
+    fn start(
+        &self,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let palette = cx.palette();
+        let label = t!("bar.start").into_owned();
+        let open = panel::is_open(Kind::Start, window, cx);
+        self.button(Kind::Start, label, hovered, window, cx)
+            .w(px(metrics::START_BUTTON))
+            .when(open, |button| button.bg(palette.accent_subtle))
+            .child(star(metrics::START_STAR, palette.accent_text))
     }
 
     /// `None` in a computer without Wi-Fi.
@@ -461,6 +484,19 @@ impl Render for Bar {
                     bar.border_t(border).border_color(palette.border)
                 }
             })
+            .child(self.start(hovered, window, cx))
+            .child(
+                h_flex()
+                    .flex_none()
+                    .w(px(metrics::START_LINE_SPACE))
+                    .justify_center()
+                    .child(
+                        div()
+                            .w(px(1.0))
+                            .h(px(metrics::START_LINE_HEIGHT))
+                            .bg(palette.border_strong),
+                    ),
+            )
             .children(apps.map(|(index, item)| self.app(index, &item, hovered, cx)))
             .child(div().flex_1())
             .children(self.wifi(hovered, window, cx))

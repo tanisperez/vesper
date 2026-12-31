@@ -22,7 +22,7 @@ use vesper_system::{applications, bluetooth, power, sound, wifi};
 use state::locale as language;
 use state::settings::{self, Settings};
 use state::taskbar::Shortcut;
-use views::{Bar, Service, Shared, Tasks};
+use views::{Bar, Service, Shared, Start, Tasks};
 
 /// The icons are drawn at twice their size, for the screens with a scale.
 const ICON_PIXELS: u32 = 2 * theme::metrics::APP_ICON as u32;
@@ -76,7 +76,9 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let screens: Vec<DisplayId> =
         cx.update(|cx| cx.displays().iter().map(|screen| screen.id()).collect());
     log::info!("{} screens, {} applications", screens.len(), pinned.len());
+    let start = settings.start.clone();
     let shared = Shared {
+        start: cx.new(|_| Start::new(start, language)),
         tasks: cx.new(|cx| Tasks::new(pinned, icons, language, cx)),
         power: cx.new(|cx| Service::new(power::run, cx)),
         sound: cx.new(|cx| Service::new(sound::run, cx)),

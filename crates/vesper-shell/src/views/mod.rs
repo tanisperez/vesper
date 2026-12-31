@@ -7,6 +7,7 @@ mod calendar;
 mod panel;
 mod service;
 mod sound;
+mod start;
 mod tasks;
 mod wifi;
 
@@ -14,6 +15,7 @@ use gpui_kit::Entity;
 
 pub use bar::{Bar, window_options};
 pub use service::Service;
+pub use start::Start;
 pub use tasks::{Tasks, shortcut};
 
 pub type Power = Service<vesper_core::battery::Power, vesper_system::power::Request>;
@@ -26,6 +28,7 @@ pub type Sound = Service<vesper_core::sound::Sound, vesper_system::sound::Reques
 #[derive(Clone)]
 pub struct Shared {
     pub tasks: Entity<Tasks>,
+    pub start: Entity<Start>,
     pub power: Entity<Power>,
     pub sound: Entity<Sound>,
     pub wifi: Entity<Wifi>,

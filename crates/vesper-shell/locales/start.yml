@@ -1,0 +1,128 @@
+_version: 2
+
+# The start menu.
+start.search:
+  en: "Search applications and files"
+  es: "Buscar aplicaciones y archivos"
+  gl: "Buscar aplicacións e ficheiros"
+  it: "Cerca applicazioni e file"
+start.pinned:
+  en: "Pinned"
+  es: "Fijadas"
+  gl: "Fixadas"
+  it: "Fissate"
+start.show_all:
+  en: "All applications"
+  es: "Todas las aplicaciones"
+  gl: "Todas as aplicacións"
+  it: "Tutte le applicazioni"
+start.all:
+  en: "All applications"
+  es: "Todas las aplicaciones"
+  gl: "Todas as aplicacións"
+  it: "Tutte le applicazioni"
+start.back:
+  en: "Back"
+  es: "Volver"
+  gl: "Volver"
+  it: "Indietro"
+start.recent:
+  en: "Recent"
+  es: "Recientes"
+  gl: "Recentes"
+  it: "Recenti"
+start.best:
+  en: "Best result"
+  es: "Mejor resultado"
+  gl: "Mellor resultado"
+  it: "Miglior risultato"
+start.applications:
+  en: "Applications"
+  es: "Aplicaciones"
+  gl: "Aplicacións"
+  it: "Applicazioni"
+start.files:
+  en: "Files"
+  es: "Archivos"
+  gl: "Ficheiros"
+  it: "File"
+start.actions:
+  en: "Actions"
+  es: "Acciones"
+  gl: "Accións"
+  it: "Azioni"
+start.nothing:
+  en: "Nothing found"
+  es: "No se ha encontrado nada"
+  gl: "Non se atopou nada"
+  it: "Nessun risultato"
+start.lock:
+  en: "Lock the session"
+  es: "Bloquear la sesión"
+  gl: "Bloquear a sesión"
+  it: "Blocca la sessione"
+start.suspend:
+  en: "Suspend"
+  es: "Suspender"
+  gl: "Suspender"
+  it: "Sospendi"
+start.restart:
+  en: "Restart"
+  es: "Reiniciar"
+  gl: "Reiniciar"
+  it: "Riavvia"
+start.turn_off:
+  en: "Turn off"
+  es: "Apagar"
+  gl: "Apagar"
+  it: "Spegni"
+start.sure:
+  en: "The open applications will close"
+  es: "Se cerrarán las aplicaciones abiertas"
+  gl: "Pecharanse as aplicacións abertas"
+  it: "Le applicazioni aperte verranno chiuse"
+start.cancel:
+  en: "Cancel"
+  es: "Cancelar"
+  gl: "Cancelar"
+  it: "Annulla"
+start.enter:
+  en: "Enter"
+  es: "Intro"
+  gl: "Intro"
+  it: "Invio"
+start.move:
+  en: "Move"
+  es: "Mover"
+  gl: "Mover"
+  it: "Sposta"
+start.open:
+  en: "Open"
+  es: "Abrir"
+  gl: "Abrir"
+  it: "Apri"
+start.close:
+  en: "Close"
+  es: "Cerrar"
+  gl: "Pechar"
+  it: "Chiudi"
+start.now:
+  en: "now"
+  es: "ahora"
+  gl: "agora"
+  it: "adesso"
+start.minutes:
+  en: "%{count} min ago"
+  es: "hace %{count} min"
+  gl: "hai %{count} min"
+  it: "%{count} min fa"
+start.hours:
+  en: "%{count} h ago"
+  es: "hace %{count} h"
+  gl: "hai %{count} h"
+  it: "%{count} h fa"
+start.yesterday:
+  en: "yesterday"
+  es: "ayer"
+  gl: "onte"
+  it: "ieri"
