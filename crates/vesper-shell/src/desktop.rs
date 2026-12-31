@@ -6,13 +6,16 @@ use std::time::Duration;
 use gpui_kit::component::Theme;
 use gpui_kit::layer_shell::{KeyboardInteractivity, Layer};
 use gpui_kit::*;
+use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
-use vesper_core::link::{Colors, Event, Request};
+use vesper_core::link::{Colors, Event, Press, Request};
+use vesper_system::captures::{self, Texts};
 use vesper_system::desktop::{self, Desktop};
 use vesper_system::session::{self, Told};
+use vesper_system::{brightness, players, power};
 
-use crate::views::{Choices, Faces, Notices, Wallpaper};
-use crate::{bars, screens};
+use crate::views::{Choices, Notices, Power, Shared, Sound, Wallpaper};
+use crate::{bars, screens, views};
 
 /// The name of the wallpaper for the compositor.
 const WALLPAPER: &str = "vesper-wallpaper";
@@ -34,15 +37,17 @@ pub fn is_vesper(cx: &App) -> bool {
     cx.has_global::<Link>()
 }
 
-pub fn keep(faces: Entity<Faces>, notices: Entity<Notices>, cx: &mut App) {
+pub fn keep(shared: &Shared, cx: &mut App) {
     let Some((desktop, events)) = desktop::connect() else {
         return;
     };
     log::info!("over the compositor of Vesper");
     cx.set_global(Link(desktop));
     tell_colors(cx);
-    let choices = cx.new(|_| Choices::new(faces));
-    tell_notices(&notices, cx);
+    let choices = cx.new(|_| Choices::new(shared.faces.clone()));
+    tell_notices(&shared.notices, cx);
+    let sound = shared.sound.clone();
+    let power = shared.power.clone();
     follow_session(cx);
     cx.spawn(async move |cx| {
         let options = |screen, _| {
@@ -62,6 +67,8 @@ pub fn keep(faces: Entity<Faces>, notices: Entity<Notices>, cx: &mut App) {
                     let size = (width, height);
                     choices.update(cx, |choices, cx| choices.picture(id, size, pixels, cx));
                 }
+                Event::Press(press) => pressed(press, &sound, &power, cx),
+                Event::Captured { width, height } => captured((width, height), pixels, cx),
                 Event::Locked(locked) => locked_now(locked, cx),
                 // They are for the lock.
                 Event::Waiting(_) | Event::Keyboard(_) => {}
@@ -70,6 +77,45 @@ pub fn keep(faces: Entity<Faces>, notices: Entity<Notices>, cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// The one of the level shows by itself.
+fn pressed(press: Press, sound: &Entity<Sound>, power: &Entity<Power>, cx: &mut App) {
+    match press {
+        Press::Louder | Press::Quieter => views::step_volume(sound, press == Press::Louder, cx),
+        Press::Mute | Press::MuteMicrophone => {
+            views::mute(sound, press == Press::MuteMicrophone, cx);
+        }
+        Press::Brighter | Press::Darker => {
+            let light = cx.background_executor().spawn(async { brightness::read() });
+            let power = power.clone();
+            cx.spawn(async move |cx| {
+                if let Some(percent) = light.await {
+                    let next = brightness::step(percent, press == Press::Brighter);
+                    power.read_with(cx, |power, _| power.ask(power::Request::Brightness(next)));
+                }
+            })
+            .detach();
+        }
+        Press::Play | Press::Stop | Press::Next | Press::Previous => cx
+            .background_executor()
+            .spawn(players::tell(press))
+            .detach(),
+    }
+}
+
+fn captured(size: (u32, u32), pixels: Vec<u8>, cx: &App) {
+    let texts = Texts {
+        folder: t!("captures.folder").into_owned(),
+        title: t!("captures.title").into_owned(),
+    };
+    let keeping = async move {
+        match captures::keep(&texts, size, pixels) {
+            Ok(file) => captures::tell(texts, file).await,
+            Err(error) => log::warn!("the picture of the screen is lost: {error}"),
+        }
+    };
+    cx.background_executor().spawn(keeping).detach();
 }
 
 /// Locks it when logind asks, and before the computer sleeps.

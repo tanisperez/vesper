@@ -65,16 +65,44 @@ that is not pinned is looked up once, in the background.
 - **Programs of a sandbox** do not see the lists nor the bars (`trusted`).
 - **A grab of the pointer runs with the pointer locked.** What ends one and needs the pointer waits for the next
   turn (`insert_idle`), or the desktop stops for ever.
-
 - **What it tells the shell** goes over a socket that only they have, which is the standard input of the shell
   (`vesper_core::link`): the windows to choose from with their pictures, the key of the start menu, and back, the
   colors of the title bars and what the user clicked. Without the shell, or with another bar, all but that works.
 - **Choosing a window** (`choosing.rs`) is one thing with two reasons: Alt+Tab, and what to put in the other half
   of the screen after a window takes one. The compositor has the keys and the list, and the shell draws it
   (`views/choices.rs`).
+- **The keys of the computer**, as the ones of the volume, go to the shell, which has those services. They work
+  with the session locked too.
+- **Pictures of the screen** for other programs, as `grim` or the portal, are in `capture.rs`. They draw the screen
+  again, so with the session locked they have the lock.
+- **The session** (`session.rs`). On the screens of the computer it tells D-Bus and systemd where the display is,
+  and starts `vesper-session.target`, which brings the portals and the programs that open by themselves. It stops
+  it at the end.
 
 It starts the bar, and starts it again if it fails. The bar waits for Xwayland, so what it starts knows its
 display.
+
+## The lock and the login
+
+They are the same screen, `vesper-shell --lock` and `vesper-shell --login`, in a process apart from the bar.
+
+- **Who hides the session is the compositor** (`lock.rs`), not the screen of the lock. While it is locked it draws
+  only the windows of the program that it started itself, known by its process number, and gives the keyboard and
+  the pointer to nobody else.
+- **The session opens only with one ending**: the code `UNLOCKED`. If the program fails or somebody kills it, the
+  compositor starts it again and meanwhile there is nothing on the screen. `loginctl unlock-session` also opens it,
+  as in other desktops.
+- **When it locks**: Super+L, the start menu, the `Lock` of logind and before the computer sleeps. For the last one
+  the shell holds the sleep until the lock is on the screen.
+- **The password** goes to PAM (`vesper-system/src/password.rs`), with the rules `vesper` when they exist, or `login`.
+  It is never logged. It goes away from the field after 30 seconds without a key.
+- **The notices** on the lock are only the name of the application and how many. What they say does not leave the
+  shell.
+- **The login** (`vesper --login`) starts in greetd, with nothing behind it. It gives the user, the password and the
+  session to greetd, and ends. The last user and session are in `/var/lib/vesper/last`.
+
+To try them, `/etc/pam.d` is covered with other rules (`bwrap --ro-bind`) and `GREETD_SOCK` is of a greetd that is
+not real. **Never try a wrong password against the real rules**: they close the account after some of them.
 
 ## The panels
 
@@ -167,11 +195,14 @@ window of the same process, with an `app_id` of its own, so the bar shows it as 
 | --- | --- |
 | `~/.config/vesper/settings.toml` | The settings. Read when the shell starts, and written when they change in their window. Only the values that change are touched |
 | `~/.local/state/vesper/vesper.log` | The log |
+| `/var/lib/vesper/last` | Who entered last from the login, and to what |
 
 ## Known limits
 
 - The screens of a second graphics card stay off.
 - A screen is one or two times its size, by its pixels in each inch. There is no setting for it yet.
+- The screens do not turn off by themselves, and nothing locks the session after a while without use.
+- The lock does not change to another user.
 - After the computer sleeps, the clock may take up to a minute to be right.
 - A layer window cannot draw out of itself, so a floating bar has no shadow, and the names of the
   applications need a window of their own.

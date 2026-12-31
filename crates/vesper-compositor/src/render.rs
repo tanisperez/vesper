@@ -443,7 +443,12 @@ impl Vesper {
     }
 
     /// Everything that is on a screen, the front first.
-    pub fn elements(&mut self, renderer: &mut GlesRenderer, output: &Output) -> Vec<Element> {
+    pub fn elements(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        output: &Output,
+        pointer: bool,
+    ) -> Vec<Element> {
         let Some(screen) = self.space.output_geometry(output) else {
             return Vec::new();
         };
@@ -451,7 +456,11 @@ impl Vesper {
             origin: screen.loc,
             scale: Scale::from(output.current_scale().fractional_scale()),
         };
-        let mut elements = self.pointer_elements(renderer, view);
+        let mut elements = if pointer {
+            self.pointer_elements(renderer, view)
+        } else {
+            Vec::new()
+        };
         if self.lock.is_on() {
             // Until its program draws there is only the color of the background.
             self.layer(renderer, output, Layer::Overlay, view, &mut elements);

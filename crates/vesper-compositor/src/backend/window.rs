@@ -92,7 +92,7 @@ impl Inside {
                     return Drawn::Untold;
                 }
             };
-            let elements = state.elements(renderer, output);
+            let elements = state.elements(renderer, output, true);
             let result =
                 self.damage
                     .render_output(renderer, &mut target, age, &elements, BACKGROUND);

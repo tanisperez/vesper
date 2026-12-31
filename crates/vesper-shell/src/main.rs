@@ -102,10 +102,9 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
         bluetooth: cx.new(|cx| Service::new(bluetooth::run, cx)),
     };
     let (notices, faces) = (shared.notices.clone(), shared.faces.clone());
-    let _toasts = cx.new(|cx| Toasts::new(notices.clone(), faces, cx));
+    let _toasts = cx.new(|cx| Toasts::new(notices, faces, cx));
     cx.update(looks::keep);
-    let faces = shared.faces.clone();
-    cx.update(|cx| desktop::keep(faces, notices, cx));
+    cx.update(|cx| desktop::keep(&shared, cx));
     // Plasma already shows its own.
     let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let _levels = (!is(&desktops, "KDE")).then(|| cx.new(|cx| Levels::new(&shared.sound, cx)));

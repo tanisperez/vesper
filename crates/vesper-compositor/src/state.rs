@@ -49,6 +49,7 @@ use vesper_core::layout::{Area, Split, Zone};
 
 use crate::Failure;
 use crate::backend::{Backend, Drawn};
+use crate::capture::Captures;
 use crate::choosing::Choosing;
 use crate::cursor::Cursors;
 use crate::keys::Keys;
@@ -137,6 +138,7 @@ pub struct Vesper {
     pub lock: Lock,
     pub popups: PopupManager,
     pub lists: Lists,
+    pub captures: Captures,
 
     pub seat: Seat<Self>,
     pub pointer: PointerHandle<Self>,
@@ -255,6 +257,7 @@ impl Vesper {
             lock: Lock::default(),
             popups: PopupManager::default(),
             lists: Lists::new(&dh),
+            captures: Captures::new(&dh),
             seat,
             pointer,
             keys: Keys::default(),
@@ -299,6 +302,7 @@ impl Vesper {
         self.awake.retain(smithay::utils::IsAlive::alive);
         self.idle.set_is_inhibited(!self.awake.is_empty());
         self.draw();
+        self.give_captures(None);
         self.tell_lists();
         if let Err(error) = self.display.flush_clients() {
             log::warn!("could not answer the programs: {error}");
@@ -318,6 +322,7 @@ impl Vesper {
             };
             let drawn = backend.draw(self, &output);
             self.backend = Some(backend);
+            self.give_captures(Some(&output));
             let Some(screen) = self
                 .screens
                 .iter_mut()

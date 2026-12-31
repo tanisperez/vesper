@@ -293,3 +293,34 @@ impl Render for SoundPanel {
         panel::frame(title, div(), content, self.position, &self.focus, cx)
     }
 }
+
+/// The next volume, as with the wheel over its icon.
+pub fn step(sound: &Entity<Sound>, up: bool, cx: &mut App) {
+    sound.update(cx, |sound, cx| {
+        let Some(output) = &mut sound.state.output else {
+            return;
+        };
+        // Already here, because the next step may come before the answer.
+        let was_muted = std::mem::take(&mut output.volume.muted);
+        output.volume.percent = output.volume.step(up);
+        let (target, percent) = (Target::Output(output.id.clone()), output.volume.percent);
+        sound.ask(Request::Volume(target.clone(), percent));
+        if was_muted {
+            sound.ask(Request::Mute(target, false));
+        }
+        cx.notify();
+    });
+}
+
+/// Mutes what sounds or the microphone, or stops it.
+pub fn mute(sound: &Entity<Sound>, microphone: bool, cx: &App) {
+    let sound = sound.read(cx);
+    let (device, target): (_, fn(String) -> Target) = match microphone {
+        true => (&sound.state.input, Target::Input),
+        false => (&sound.state.output, Target::Output),
+    };
+    if let Some(device) = device {
+        let muted = !device.volume.muted;
+        sound.ask(Request::Mute(target(device.id.clone()), muted));
+    }
+}

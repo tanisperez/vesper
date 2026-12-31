@@ -29,6 +29,16 @@ pub fn read() -> Option<u8> {
     Some(percent(now, max))
 }
 
+/// The light after a press of its key.
+pub fn step(percent: u8, up: bool) -> u8 {
+    const STEP: u8 = 5;
+    if up {
+        percent.saturating_add(STEP).min(100)
+    } else {
+        percent.saturating_sub(STEP).max(1)
+    }
+}
+
 /// The lowest is not zero, which turns some screens off.
 pub(crate) async fn set(bus: &Bus, percent: u8) -> zbus::Result<()> {
     let Some(screen) = screen(Path::new(SCREENS)) else {

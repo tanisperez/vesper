@@ -28,6 +28,7 @@ pub use faces::Faces;
 pub use gate::{Entered, GateView, State as GateState, keyboard as gate_keyboard};
 pub use levels::Levels;
 pub use service::Service;
+pub use sound::{mute, step as step_volume};
 pub use start::Start;
 pub use tasks::{Tasks, shortcut};
 pub use toasts::Toasts;

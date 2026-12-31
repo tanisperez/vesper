@@ -106,7 +106,7 @@ impl Vesper {
                         key.modified_sym(),
                         key.modified_sym(),
                     );
-                    return match action.filter(|action| matches!(action, Action::Terminal(_))) {
+                    return match action.filter(keys::Action::while_locked) {
                         Some(action) => {
                             state.keys.kept.push(code.raw());
                             FilterResult::Intercept(Some(action))
@@ -155,7 +155,7 @@ impl Vesper {
     }
 
     fn act(&mut self, action: Action) {
-        if self.lock.is_on() && !matches!(action, Action::Terminal(_)) {
+        if self.lock.is_on() && !action.while_locked() {
             return;
         }
         let active = self.active();
@@ -166,6 +166,10 @@ impl Vesper {
                 }
             }
             (Action::Lock, _) => self.lock(),
+            (Action::Press(press), _) => {
+                self.link.tell(vesper_core::link::Event::Press(press));
+            }
+            (Action::Capture, _) => self.capture_for_user(),
             (Action::Switch { same, back }, _) => self.start_switching(same, back),
             (Action::Choose(choose), _) => self.choose(choose),
             (Action::Menu, _) => {

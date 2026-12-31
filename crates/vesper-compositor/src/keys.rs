@@ -4,11 +4,15 @@ use std::fs;
 
 use smithay::input::keyboard::{Keysym, ModifiersState, keysyms};
 use vesper_core::layout::Arrow;
+use vesper_core::link::Press;
 
 /// What a combination of keys asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Lock,
+    Press(Press),
+    /// A picture of the screen.
+    Capture,
     /// Another session of the computer.
     Terminal(i32),
     Close,
@@ -68,6 +72,12 @@ pub struct Keys {
     pub then: Option<Action>,
 }
 
+impl Action {
+    pub fn while_locked(&self) -> bool {
+        matches!(self, Action::Terminal(_) | Action::Press(_))
+    }
+}
+
 /// `raw` is what the key means without its modifiers, for the digits with Shift.
 pub fn action(modifiers: ModifiersState, code: u32, key: Keysym, raw: Keysym) -> Option<Action> {
     let number = |first: u32, count: u32| {
@@ -78,6 +88,9 @@ pub fn action(modifiers: ModifiersState, code: u32, key: Keysym, raw: Keysym) ->
     let first = keysyms::KEY_XF86Switch_VT_1;
     if (first..first + 12).contains(&key.raw()) {
         return Some(Action::Terminal((key.raw() - first + 1) as i32));
+    }
+    if let Some(press) = press(key) {
+        return Some(Action::Press(press));
     }
     let arrow = match raw {
         Keysym::Left => Some(Arrow::Left),
@@ -94,6 +107,7 @@ pub fn action(modifiers: ModifiersState, code: u32, key: Keysym, raw: Keysym) ->
         ..
     } = modifiers;
     match (logo, ctrl, alt, shift) {
+        (false, false, false, false) if raw == Keysym::Print => Some(Action::Capture),
         (true, false, false, false) => arrow
             .map(Action::Snap)
             .or_else(|| number(keysyms::KEY_1, 9).map(Action::Desktop))
@@ -115,6 +129,23 @@ pub fn action(modifiers: ModifiersState, code: u32, key: Keysym, raw: Keysym) ->
         }
         _ => None,
     }
+}
+
+/// The keys with a drawing. They work with any other key down, and with the session locked.
+fn press(key: Keysym) -> Option<Press> {
+    Some(match key {
+        Keysym::XF86_AudioRaiseVolume => Press::Louder,
+        Keysym::XF86_AudioLowerVolume => Press::Quieter,
+        Keysym::XF86_AudioMute => Press::Mute,
+        Keysym::XF86_AudioMicMute => Press::MuteMicrophone,
+        Keysym::XF86_MonBrightnessUp => Press::Brighter,
+        Keysym::XF86_MonBrightnessDown => Press::Darker,
+        Keysym::XF86_AudioPlay | Keysym::XF86_AudioPause => Press::Play,
+        Keysym::XF86_AudioStop => Press::Stop,
+        Keysym::XF86_AudioNext => Press::Next,
+        Keysym::XF86_AudioPrev => Press::Previous,
+        _ => return None,
+    })
 }
 
 /// The layout of the keyboard, in the words of XKB. Empty is the one by default.
@@ -196,6 +227,9 @@ mod tests {
         // In a Spanish keyboard Shift+2 is a quotation mark.
         let moved = action(with("WS"), 0, Keysym::quotedbl, Keysym::_2);
         assert_eq!(moved, Some(Action::MoveToDesktop(1)));
+        let louder = Keysym::XF86_AudioRaiseVolume;
+        assert_eq!(plain("S", louder), Some(Action::Press(Press::Louder)));
+        assert_eq!(plain("", Keysym::Print), Some(Action::Capture));
         let terminal = Keysym::from(keysyms::KEY_XF86Switch_VT_3);
         assert_eq!(
             action(with("CA"), 0, terminal, Keysym::F3),

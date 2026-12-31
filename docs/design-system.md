@@ -64,6 +64,18 @@ The mockup of each panel ends in a link to its settings. It is left out until th
 It opens with the button of the start menu or by its name in the search. Only the pages that work are shown.
 Hiding the bar by itself and choosing its screens are in the mockup and are not built.
 
-## Not built yet
+## The wallpaper
 
-The window switcher, snapping, the lock and the login.
+`views/wallpaper.rs` draws the one of the design, dark and light: a sky, a star and three hills. It is not a picture,
+so it is sharp on any screen. It is behind the windows of the session of Vesper, the lock and the login.
+
+## The windows to choose from
+
+`views/choices.rs`, for Alt+Tab and for the free half of the screen. The pictures have the same height, 200 px or
+less when there are many. The selected one has the accent around it and the button that closes it.
+
+## The lock and the login
+
+`views/gate.rs`. The time is 152 px, over the wallpaper and without a box. Everything else is on a surface, so it is
+read over any wallpaper: groups of 44 px as a floating bar, at the edges of the screen. The first screen has
+everything, and the others the wallpaper and the time.

@@ -18,12 +18,30 @@ pub enum Event {
     Picture { id: u32, width: u32, height: u32 },
     /// The start menu was asked for with its key, on the screen of that point.
     Menu { x: i32, y: i32 },
+    /// A key of the computer that is for no program.
+    Press(Press),
+    /// The user asked for a picture of the screen. Its pixels are BGRA.
+    Captured { width: u32, height: u32 },
     /// The session was locked, or it is not anymore.
     Locked(bool),
     /// For the lock: the notices that wait.
     Waiting(Vec<Waiting>),
     /// For the lock: the layouts of the keyboard, as `es,us`.
     Keyboard(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Press {
+    Louder,
+    Quieter,
+    Mute,
+    MuteMicrophone,
+    Brighter,
+    Darker,
+    Play,
+    Stop,
+    Next,
+    Previous,
 }
 
 /// How the program of the lock ends when the user may enter. With any other end the session stays locked.
@@ -115,7 +133,7 @@ impl Default for Colors {
 
 /// More than this is not a message.
 const MOST_TEXT: usize = 1 << 20;
-const MOST_PIXELS: usize = 1 << 26;
+const MOST_PIXELS: usize = 1 << 28;
 
 pub fn write(to: &mut impl Write, message: &impl Serialize, pixels: &[u8]) -> Result<()> {
     let text = serde_json::to_vec(message)?;

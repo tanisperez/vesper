@@ -146,7 +146,8 @@ impl Notices {
     /// How many each application has that were not seen, the last one first. For the lock.
     pub fn waiting(&self) -> Vec<Waiting> {
         let mut all: Vec<Waiting> = Vec::new();
-        for notice in self.list.iter().filter(|notice| !notice.seen) {
+        let kept = |notice: &&Notice| !notice.seen && !notice.transient;
+        for notice in self.list.iter().filter(kept) {
             let known = all
                 .iter_mut()
                 .find(|waiting| waiting.application == notice.application);
@@ -297,6 +298,28 @@ mod tests {
         assert!(!notices.hide(1) && notices.hide(2) && !notices.hide(3));
         assert_eq!(titles(&notices), ["a"]);
         assert_eq!(notices.on_screen().count(), 0);
+    }
+
+    #[test]
+    fn the_lock_knows_who_notified_and_not_what() {
+        let mut notices = Notices::default();
+        let from = |application: &str, transient| Notice {
+            application: application.to_string(),
+            transient,
+            ..notice(0, "secret")
+        };
+        for next in [from("ted", false), from("fardo", false), from("ted", false)] {
+            notices.add(next);
+        }
+        notices.add(from("volume", true));
+        let waiting = |notices: &Notices| -> Vec<_> {
+            let waiting = notices.waiting().into_iter();
+            waiting.map(|one| (one.application, one.count)).collect()
+        };
+        let expected = [("ted".to_string(), 2), ("fardo".to_string(), 1)];
+        assert_eq!(waiting(&notices), expected);
+        notices.see();
+        assert_eq!(waiting(&notices), []);
     }
 
     #[test]

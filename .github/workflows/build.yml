@@ -20,6 +20,7 @@ jobs:
       - run: |
           sudo apt-get update && sudo apt-get install -y desktop-file-utils
           desktop-file-validate packaging/linux/codes.tanis.vesper.desktop
+          sh -n packaging/linux/install.sh packaging/session/install.sh
 
   audit:
     name: vulnerability audit
@@ -48,7 +49,7 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev \
             libx11-xcb-dev libxcb1-dev \
             libvulkan-dev \
-            libdrm-dev libgbm-dev libegl-dev libinput-dev libseat-dev libudev-dev
+            libdrm-dev libgbm-dev libegl-dev libinput-dev libseat-dev libudev-dev libpam0g-dev
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets --no-fail-fast

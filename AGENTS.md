@@ -46,6 +46,7 @@ computer, no gpui), `vesper-windows` (the open windows, no gpui), `vesper-compos
 ## Testing and debug hooks
 
 - `make format`, `make lint` and `make test`.
+- The lock is tried with rules of PAM of its own, never with the real ones: see `docs/architecture.md`.
 - By hand, in the headless sway of section 17 of the shared rules. Never open the bar on the desktop
   of the user without asking: it takes a strip of the screen.
 - What depends on the compositor is tried in KWin too, in a session of its own: `dbus-run-session --

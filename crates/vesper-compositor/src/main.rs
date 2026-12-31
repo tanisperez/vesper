@@ -3,6 +3,7 @@
 //! window, to try it.
 
 mod backend;
+mod capture;
 mod choosing;
 mod cursor;
 mod focus;

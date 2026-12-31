@@ -382,7 +382,7 @@ impl Screens {
         else {
             return Drawn::Off;
         };
-        let elements = state.elements(&mut self.renderer, output);
+        let elements = state.elements(&mut self.renderer, output, true);
         let drawn = shown.drm.render_frame(
             &mut self.renderer,
             &elements,

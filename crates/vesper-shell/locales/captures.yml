@@ -1,0 +1,13 @@
+_version: 2
+
+# The pictures of the screen.
+captures.folder:
+  en: "Screenshots"
+  es: "Capturas de pantalla"
+  gl: "Capturas de pantalla"
+  it: "Schermate"
+captures.title:
+  en: "Screenshot saved"
+  es: "Captura guardada"
+  gl: "Captura gardada"
+  it: "Schermata salvata"

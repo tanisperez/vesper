@@ -17,7 +17,6 @@ use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
 use vesper_core::sound::Volume;
 use vesper_core::windows::{Desktop, marks};
-use vesper_system::sound::{Request, Target};
 
 use super::Shared;
 use super::battery::BatteryPanel;
@@ -499,26 +498,9 @@ impl Bar {
                 let steps = bar.wheel.trunc();
                 bar.wheel -= steps;
                 for _ in 0..steps.abs() as usize {
-                    bar.step_volume(steps > 0.0, cx);
+                    super::step_volume(&bar.shared.sound, steps > 0.0, cx);
                 }
             }))
-    }
-
-    fn step_volume(&self, up: bool, cx: &mut App) {
-        self.shared.sound.update(cx, |sound, cx| {
-            let Some(output) = &mut sound.state.output else {
-                return;
-            };
-            // Already here, because the next step may come before the answer.
-            let was_muted = std::mem::take(&mut output.volume.muted);
-            output.volume.percent = output.volume.step(up);
-            let (target, percent) = (Target::Output(output.id.clone()), output.volume.percent);
-            sound.ask(Request::Volume(target.clone(), percent));
-            if was_muted {
-                sound.ask(Request::Mute(target, false));
-            }
-            cx.notify();
-        });
     }
 
     /// `None` when another program has the notifications.

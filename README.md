@@ -3,8 +3,11 @@
 A Wayland desktop for Linux, written in Rust with [gpui-kit](https://crates.io/crates/gpui-kit) and
 [telaio](https://github.com/tanisperez/telaio).
 
-It is at its very beginning. Today it is only a bar, `vesper-shell`, that runs on a desktop with
-wlr-layer-shell, such as KDE Plasma or Sway.
+It is at its beginning, and has no release yet. There are two programs:
+
+- **`vesper`** is the whole desktop: its own compositor, with the bar, the lock and the login.
+- **`vesper-shell`** is the bar, which also runs on another desktop with wlr-layer-shell, such as KDE Plasma or
+  Sway.
 
 The bar has, on every screen:
 
@@ -17,14 +20,49 @@ The bar has, on every screen:
 
 In KDE Plasma the notifications are still the ones of Plasma, and the bell does not show.
 
+## The keys of the desktop
+
+| Keys | What they do |
+| --- | --- |
+| Super | The start menu |
+| Alt+Tab, Alt+Shift+Tab | Change of window. Q closes the selected one |
+| Alt and the key under Escape | The same, only with the windows of the application in use |
+| Super and an arrow | Put the window in a half or a quarter of the screen, maximize it or minimize it |
+| Super+1 to 9, Ctrl+Alt and an arrow | Change of virtual desktop |
+| Super+Shift+1 to 9 | Take the window to that virtual desktop |
+| Super+F11, Alt+F4 | Full screen, close |
+| Super+L | Lock the session |
+| Print | Keep a picture of the screen in the folder of the pictures |
+
 ## Building from source
 
-Rust stable and the Wayland, xkbcommon, fontconfig and Vulkan development packages are needed.
+Rust stable and the development packages of Wayland, xkbcommon, fontconfig, Vulkan, libdrm, gbm, EGL, libinput,
+libseat, udev and PAM are needed.
 
 ```
-make run       # try it, Ctrl+C closes it
-make install   # to ~/.local/bin/vesper-shell
+make desktop           # the whole desktop in a window, to try it
+make run               # only the bar, on the desktop in use. Ctrl+C closes it
+make install           # only the bar, to ~/.local/bin/vesper-shell
+make install-session   # the whole desktop, to /usr/local, with sudo
 ```
+
+After `make install-session`, Vesper is in the list of sessions of the login of the computer, as SDDM.
+`make uninstall-session` takes it away.
+
+### The login
+
+Vesper has a login screen of its own, over [greetd](https://sr.ht/~kennylevinsen/greetd/). `make install-session`
+leaves it ready in `/etc/greetd/vesper.toml`, but the login of the computer stays the same until its administrator
+changes it. With greetd installed, and SDDM in use:
+
+```
+sudo cp /etc/greetd/vesper.toml /etc/greetd/config.toml
+sudo systemd-tmpfiles --create vesper.conf
+sudo systemctl disable sddm
+sudo systemctl enable greetd
+```
+
+To go back, the last two lines are the other way round.
 
 ## Settings
 
