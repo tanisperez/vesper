@@ -66,6 +66,10 @@ bars. The services wait for the changes to be told and never ask from time to ti
   own, because its client does not follow the changes. When the server goes away, it looks for it again, each
   time later.
 
+- **Wi-Fi**: the networks around, from NetworkManager. For a network without a saved password, NetworkManager
+  asks the agent of the session. In KDE it is the one of Plasma, and Vesper does not have its own yet.
+- **Bluetooth**: the paired devices, from BlueZ. It does not pair new ones.
+
 `DBUS_SYSTEM_BUS_ADDRESS` and `PULSE_SERVER` say where the services are, so everything can be tried against
 others that are not real. **Never test a request on the real ones**: they change the computer of whoever runs the test.
 

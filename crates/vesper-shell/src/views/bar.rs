@@ -20,9 +20,11 @@ use vesper_system::sound::{Request, Target};
 
 use super::Shared;
 use super::battery::BatteryPanel;
+use super::bluetooth::BluetoothPanel;
 use super::calendar::Calendar;
 use super::panel::{self, Kind, Panels};
 use super::sound::{SoundPanel, volume_icon};
+use super::wifi::{WifiPanel, status_icon};
 use crate::state::settings::Settings;
 use crate::state::taskbar::Item;
 use crate::state::{date, locale};
@@ -97,6 +99,9 @@ impl Bar {
         cx.observe_in(&shared.tasks, window, Self::refresh).detach();
         cx.observe_in(&shared.power, window, Self::refresh).detach();
         cx.observe_in(&shared.sound, window, Self::refresh).detach();
+        cx.observe_in(&shared.wifi, window, Self::refresh).detach();
+        cx.observe_in(&shared.bluetooth, window, Self::refresh)
+            .detach();
         // The button of the open panel stays lit.
         cx.observe_global::<Panels>(|_, cx| cx.notify()).detach();
         Self {
@@ -130,7 +135,12 @@ impl Bar {
             return;
         }
         let apps = self.shared.tasks.read(cx).bar.len();
-        let icons = usize::from(self.volume(cx).is_some());
+        let icons = [
+            self.shared.wifi.read(cx).state.present,
+            self.shared.bluetooth.read(cx).state.present,
+            self.volume(cx).is_some(),
+        ];
+        let icons = icons.into_iter().filter(|shown| *shown).count();
         let width = px(metrics::floating_width(
             apps,
             metrics::status_width(icons, self.battery(cx).is_some()),
@@ -194,6 +204,20 @@ impl Bar {
         };
         let room = |(width, height): (f32, f32)| size(px(width), px(height));
         match kind {
+            Kind::Wifi => {
+                let wifi = self.shared.wifi.clone();
+                let build = move |window: &mut Window, cx: &mut App| {
+                    cx.new(|cx| WifiPanel::new(position, wifi, window, cx))
+                };
+                panel::toggle(kind, &place, room(metrics::LIST_PANEL), window, cx, build);
+            }
+            Kind::Bluetooth => {
+                let bluetooth = self.shared.bluetooth.clone();
+                let build = move |window: &mut Window, cx: &mut App| {
+                    cx.new(|cx| BluetoothPanel::new(position, bluetooth, window, cx))
+                };
+                panel::toggle(kind, &place, room(metrics::LIST_PANEL), window, cx, build);
+            }
             Kind::Sound => {
                 let sound = self.shared.sound.clone();
                 let icons = self.shared.tasks.read(cx).icons.clone();
@@ -265,6 +289,53 @@ impl Bar {
                     bar.toggle(kind, window, cx);
                 }),
             )
+    }
+
+    /// `None` in a computer without Wi-Fi.
+    fn wifi(
+        &self,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let wifi = &self.shared.wifi.read(cx).state;
+        let label = match wifi.current() {
+            _ if !wifi.enabled => t!("bar.wifi_off"),
+            Some(network) => t!("bar.wifi", name = network.name()),
+            None => t!("bar.wifi_none"),
+        };
+        wifi.present.then(|| {
+            self.button(Kind::Wifi, label.into_owned(), hovered, window, cx)
+                .w(px(metrics::STATUS_BUTTON))
+                .child(status_icon(wifi))
+        })
+    }
+
+    /// `None` in a computer without Bluetooth.
+    fn bluetooth(
+        &self,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let bluetooth = &self.shared.bluetooth.read(cx).state;
+        let names: Vec<&str> = bluetooth
+            .connected()
+            .map(|device| device.name.as_str())
+            .collect();
+        let (icon, label) = match bluetooth.enabled {
+            false => (IconName::BluetoothOff, t!("bar.bluetooth_off")),
+            true if names.is_empty() => (IconName::Bluetooth, t!("bar.bluetooth_on")),
+            true => (
+                IconName::Bluetooth,
+                t!("bar.bluetooth", names = names.join(", ")),
+            ),
+        };
+        bluetooth.present.then(|| {
+            self.button(Kind::Bluetooth, label.into_owned(), hovered, window, cx)
+                .w(px(metrics::STATUS_BUTTON))
+                .child(Icon::new(icon).with_size(px(metrics::STATUS_ICON)))
+        })
     }
 
     fn sound(
@@ -392,6 +463,8 @@ impl Render for Bar {
             })
             .children(apps.map(|(index, item)| self.app(index, &item, hovered, cx)))
             .child(div().flex_1())
+            .children(self.wifi(hovered, window, cx))
+            .children(self.bluetooth(hovered, window, cx))
             .children(
                 self.volume(cx)
                     .map(|volume| self.sound(volume, hovered, window, cx)),

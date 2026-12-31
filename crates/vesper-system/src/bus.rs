@@ -8,8 +8,13 @@ use async_channel::{Receiver, Sender};
 use futures_util::StreamExt as _;
 use futures_util::future::{BoxFuture, Either, select};
 use futures_util::stream::select_all;
-use zbus::{Connection, DynamicType, MatchRule, Message, MessageStream, OwnedVariant, Variant};
+use zbus::{
+    Connection, DynamicType, MatchRule, Message, MessageStream, OwnedObjectPath, OwnedVariant,
+    Variant,
+};
 
+/// What a service with many objects has to tell them.
+const MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
 /// The signals that wait while the state is read. With the default of the library, a burst would stop the
 /// connection and the answers would never come.
 const QUEUE: NonZeroUsize = NonZeroUsize::MIN.saturating_add(4095);
@@ -18,6 +23,9 @@ const SETTLE: Duration = Duration::from_millis(40);
 
 /// The properties of an object.
 pub type Properties = HashMap<String, OwnedVariant>;
+
+/// The objects of a service, with the properties of each of their interfaces.
+pub type Objects = HashMap<OwnedObjectPath, HashMap<String, Properties>>;
 
 /// The property with that name, `None` when it is missing or of another type.
 pub fn get<T: TryFrom<OwnedVariant>>(properties: &Properties, name: &str) -> Option<T> {
@@ -85,18 +93,38 @@ impl Bus {
         self.call(set, "Set", &body).await.map(drop)
     }
 
-    /// Sends the state that `read` gives, now and after the signals of `rules`, only when it is another. It
-    /// ends when nobody receives it.
+    /// All the objects of a service, from its manager at `path`. Empty when it does not run.
+    pub async fn objects(&self, service: &str, path: &str) -> Objects {
+        let manager = Object {
+            service,
+            path,
+            interface: MANAGER,
+        };
+        let answer = self.call(manager, "GetManagedObjects", &()).await;
+        match answer.and_then(|answer| answer.body().deserialize::<Objects>()) {
+            Ok(objects) => objects,
+            Err(error) => {
+                log::debug!("no objects of {service}: {error}");
+                Objects::new()
+            }
+        }
+    }
+
+    /// Sends the state that `read` gives, now and after the signals of `rules` or a nudge, only when it is
+    /// another. It ends when nobody receives it.
     pub async fn follow<T: Clone + PartialEq>(
         &self,
         rules: &[zbus::Result<MatchRule<'static>>],
+        nudges: Option<Receiver<()>>,
         states: &Sender<T>,
         read: impl Fn(Bus) -> BoxFuture<'static, T>,
     ) -> zbus::Result<()> {
         let mut signals = Vec::new();
         for rule in rules {
-            signals.push(MessageStream::for_match_rule(rule.clone()?, &self.0, Some(QUEUE)).await?);
+            let signal = MessageStream::for_match_rule(rule.clone()?, &self.0, Some(QUEUE)).await?;
+            signals.push(signal.map(|signal| signal.map(drop)).boxed());
         }
+        signals.extend(nudges.map(|nudges| nudges.map(Ok).boxed()));
         let mut signals = select_all(signals);
         let mut last = None;
         loop {
@@ -108,12 +136,12 @@ impl Bus {
                 last = Some(state);
             }
             match signals.next().await {
-                Some(signal) => drop(signal?),
+                Some(signal) => signal?,
                 None => return Ok(()),
             }
             async_io::Timer::after(SETTLE).await;
             while let Some(Some(signal)) = futures_util::FutureExt::now_or_never(signals.next()) {
-                drop(signal?);
+                signal?;
             }
         }
     }
@@ -126,6 +154,15 @@ pub fn changes(path: &'static str) -> zbus::Result<MatchRule<'static>> {
         .interface("org.freedesktop.DBus.Properties")
         .member("PropertiesChanged")
         .path_namespace(path)
+        .build()
+}
+
+/// The signals that say that an object came or went, from the manager at `path`.
+pub fn objects(path: &'static str) -> zbus::Result<MatchRule<'static>> {
+    MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface(MANAGER)
+        .path(path)
         .build()
 }
 

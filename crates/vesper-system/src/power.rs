@@ -47,7 +47,7 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Power>) {
             }
             .boxed()
         };
-        if let Err(error) = own.follow(&[bus::changes(ROOT)], &states, read).await {
+        if let Err(error) = own.follow(&[bus::changes(ROOT)], None, &states, read).await {
             log::warn!("the battery is not followed: {error}");
         }
         states.is_closed()

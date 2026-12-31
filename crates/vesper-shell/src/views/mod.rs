@@ -2,11 +2,13 @@
 
 mod bar;
 mod battery;
+mod bluetooth;
 mod calendar;
 mod panel;
 mod service;
 mod sound;
 mod tasks;
+mod wifi;
 
 use gpui_kit::Entity;
 
@@ -16,6 +18,8 @@ pub use tasks::{Tasks, shortcut};
 
 pub type Power = Service<vesper_core::battery::Power, vesper_system::power::Request>;
 
+pub type Wifi = Service<vesper_core::wifi::Wifi, vesper_system::wifi::Request>;
+pub type Bluetooth = Service<vesper_core::bluetooth::Bluetooth, vesper_system::bluetooth::Request>;
 pub type Sound = Service<vesper_core::sound::Sound, vesper_system::sound::Request>;
 
 /// What the bars of all the screens share.
@@ -24,4 +28,6 @@ pub struct Shared {
     pub tasks: Entity<Tasks>,
     pub power: Entity<Power>,
     pub sound: Entity<Sound>,
+    pub wifi: Entity<Wifi>,
+    pub bluetooth: Entity<Bluetooth>,
 }

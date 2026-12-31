@@ -1,0 +1,342 @@
+//! The Wi-Fi, from NetworkManager.
+
+use std::collections::HashMap;
+
+use async_channel::{Receiver, Sender};
+use futures_util::FutureExt as _;
+use vesper_core::wifi::{Band, Link, Network, Signal, Wifi, sorted};
+use zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
+
+use crate::bus::{self, Bus, Object, Objects, get};
+
+const SERVICE: &str = "org.freedesktop.NetworkManager";
+const OBJECTS: &str = "/org/freedesktop";
+const ROOT: &str = "/org/freedesktop/NetworkManager";
+const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
+const WIRELESS: &str = "org.freedesktop.NetworkManager.Device.Wireless";
+const POINT: &str = "org.freedesktop.NetworkManager.AccessPoint";
+const ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
+const SAVED: &str = "org.freedesktop.NetworkManager.Settings.Connection";
+const MANAGER: Object = Object {
+    service: SERVICE,
+    path: ROOT,
+    interface: SERVICE,
+};
+/// The kind of device that is a Wi-Fi card.
+const WIFI: u32 = 2;
+
+/// What can be asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Request {
+    Enable(bool),
+    /// Looks again for the networks around.
+    Scan,
+    /// The network with that name. If its password is not saved, NetworkManager asks for it to the agent of
+    /// the session.
+    Connect(Vec<u8>),
+}
+
+/// Tells the state each time it changes and does what is asked, until one of both ends.
+pub async fn run(requests: Receiver<Request>, states: Sender<Wifi>) {
+    let bus = match Bus::system().await {
+        Ok(bus) => bus,
+        Err(error) => return log::warn!("no system bus for the Wi-Fi: {error}"),
+    };
+    let own = bus.clone();
+    let follow = async move {
+        let rules = [bus::changes(ROOT), bus::objects(OBJECTS)];
+        let read = |bus: Bus| async move { state(&bus.objects(SERVICE, OBJECTS).await) }.boxed();
+        if let Err(error) = own.follow(&rules, None, &states, read).await {
+            log::warn!("the Wi-Fi is not followed: {error}");
+        }
+        states.is_closed()
+    };
+    let answer = async move {
+        let replaces = |new: &Request, old: &Request| {
+            std::mem::discriminant(new) == std::mem::discriminant(old)
+        };
+        while let Some(next) = bus::next_requests(&requests, replaces).await {
+            for request in next {
+                match answer(&bus, &request).await {
+                    Ok(()) => {}
+                    // It refuses to look twice in a few seconds.
+                    Err(error) if request == Request::Scan => log::debug!("no scan: {error}"),
+                    Err(error) => log::warn!("could not change the Wi-Fi: {error}"),
+                }
+            }
+        }
+    };
+    bus::until_one_ends(follow, answer).await;
+}
+
+async fn answer(bus: &Bus, request: &Request) -> zbus::Result<()> {
+    if let Request::Enable(enable) = request {
+        return bus
+            .set(MANAGER, "WirelessEnabled", Variant::from(*enable))
+            .await;
+    }
+    let objects = bus.objects(SERVICE, OBJECTS).await;
+    let Some(card) = card(&objects) else {
+        return Ok(());
+    };
+    let nothing = HashMap::<String, OwnedVariant>::new();
+    let Request::Connect(ssid) = request else {
+        let card = Object {
+            service: SERVICE,
+            path: card.as_str(),
+            interface: WIRELESS,
+        };
+        return bus.call(card, "RequestScan", &(nothing)).await.map(drop);
+    };
+    let any = ObjectPath::try_from("/")?;
+    if let Some(saved) = saved(bus, &objects, card, ssid).await {
+        let body = (saved, card, any);
+        return bus
+            .call(MANAGER, "ActivateConnection", &body)
+            .await
+            .map(drop);
+    }
+    let Some(point) = best(&objects, card, ssid) else {
+        return Ok(());
+    };
+    // The rest of the settings are the ones that the access point needs.
+    let settings = HashMap::<String, HashMap<String, OwnedVariant>>::new();
+    let body = (settings, card, point);
+    bus.call(MANAGER, "AddAndActivateConnection", &body)
+        .await
+        .map(drop)
+}
+
+fn card(objects: &Objects) -> Option<&OwnedObjectPath> {
+    let is_card = |interfaces: &&HashMap<String, bus::Properties>| {
+        let device = interfaces.get(DEVICE);
+        device.and_then(|device| get(device, "DeviceType")) == Some(WIFI)
+    };
+    let cards = objects
+        .iter()
+        .filter(|(_, interfaces)| is_card(interfaces))
+        .map(|(path, _)| path);
+    // With several, always the same.
+    cards.min_by_key(|path| path.as_str())
+}
+
+/// The points around, of the card.
+fn points(objects: &Objects, card: &OwnedObjectPath) -> Vec<(OwnedObjectPath, bus::Properties)> {
+    let wireless = objects.get(card).and_then(|card| card.get(WIRELESS));
+    let paths = wireless.and_then(|card| get::<Vec<OwnedObjectPath>>(card, "AccessPoints"));
+    let points = paths.unwrap_or_default().into_iter().filter_map(|path| {
+        let mut point = bus::Properties::new();
+        for (name, value) in objects.get(&path)?.get(POINT)? {
+            point.insert(name.clone(), value.try_clone().ok()?);
+        }
+        Some((path, point))
+    });
+    points.collect()
+}
+
+fn best(objects: &Objects, card: &OwnedObjectPath, ssid: &[u8]) -> Option<OwnedObjectPath> {
+    let named = points(objects, card)
+        .into_iter()
+        .filter(|(_, point)| get::<Vec<u8>>(point, "Ssid").as_deref() == Some(ssid));
+    named
+        .max_by_key(|(_, point)| get::<u8>(point, "Strength"))
+        .map(|(path, _)| path)
+}
+
+/// The saved connection for a network, if there is one.
+async fn saved(
+    bus: &Bus,
+    objects: &Objects,
+    card: &OwnedObjectPath,
+    ssid: &[u8],
+) -> Option<OwnedObjectPath> {
+    let device = objects.get(card)?.get(DEVICE)?;
+    for path in get::<Vec<OwnedObjectPath>>(device, "AvailableConnections")? {
+        let connection = Object {
+            service: SERVICE,
+            path: path.as_str(),
+            interface: SAVED,
+        };
+        let Ok(answer) = bus.call(connection, "GetSettings", &()).await else {
+            continue;
+        };
+        let settings = answer
+            .body()
+            .deserialize::<HashMap<String, bus::Properties>>();
+        let own = settings.ok().and_then(|settings| {
+            let wireless = settings.get("802-11-wireless")?;
+            get::<Vec<u8>>(wireless, "ssid")
+        });
+        if own.as_deref() == Some(ssid) {
+            return Some(path);
+        }
+    }
+    None
+}
+
+fn state(objects: &Objects) -> Wifi {
+    let none = bus::Properties::new();
+    let manager = objects.iter().find(|(path, _)| path.as_str() == ROOT);
+    let manager = manager.and_then(|(_, manager)| manager.get(SERVICE));
+    let manager = manager.unwrap_or(&none);
+    let Some(card) = card(objects) else {
+        return Wifi::default();
+    };
+    let link = |name: &str| objects.get(card)?.get(name);
+    let device = link(DEVICE).unwrap_or(&none);
+    let link = match get::<u32>(device, "State").unwrap_or_default() {
+        100 => Link::Connected,
+        40..=90 => Link::Connecting,
+        _ => Link::None,
+    };
+    // The point that it goes to, which the card does not say until it arrives.
+    let active = get::<OwnedObjectPath>(device, "ActiveConnection").and_then(|active| {
+        get::<OwnedObjectPath>(objects.get(&active)?.get(ACTIVE)?, "SpecificObject")
+    });
+    let used = objects
+        .get(card)
+        .and_then(|card| get::<OwnedObjectPath>(card.get(WIRELESS)?, "ActiveAccessPoint"))
+        .filter(|point| point.as_str() != "/")
+        .or(active);
+    let networks = points(objects, card)
+        .into_iter()
+        .filter_map(|(path, point)| {
+            let own = if used.as_ref() == Some(&path) {
+                link
+            } else {
+                Link::None
+            };
+            network(&point, own)
+        });
+    let enabled = get(manager, "WirelessEnabled").unwrap_or_default();
+    Wifi {
+        present: true,
+        enabled,
+        blocked: get(manager, "WirelessHardwareEnabled") == Some(false),
+        networks: match enabled {
+            true => sorted(networks.collect()),
+            false => Vec::new(),
+        },
+    }
+}
+
+fn network(point: &bus::Properties, link: Link) -> Option<Network> {
+    /// It is WEP when it says nothing else.
+    const PRIVACY: u32 = 0x1;
+    /// The ways to know who enters. The other ones cipher without a password.
+    const PASSWORD: u32 = 0x100 | 0x200 | 0x400 | 0x2000;
+    let flags = |name| get::<u32>(point, name).unwrap_or_default();
+    let security = flags("WpaFlags") | flags("RsnFlags");
+    Some(Network {
+        ssid: get(point, "Ssid")?,
+        signal: Signal::of(get(point, "Strength")?),
+        band: Band::of(flags("Frequency")),
+        secured: security & PASSWORD != 0 || (security == 0 && flags("Flags") & PRIVACY != 0),
+        link,
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    fn properties(values: Vec<(&str, Variant<'static>)>) -> bus::Properties {
+        let owned = |value: Variant<'static>| value.try_into_owned().expect("a value");
+        let values = values.into_iter();
+        values
+            .map(|(name, value)| (name.to_string(), owned(value)))
+            .collect()
+    }
+
+    fn path(path: &'static str) -> ObjectPath<'static> {
+        ObjectPath::try_from(path).expect("a path")
+    }
+
+    fn objects(device_state: u32, enabled: bool) -> Objects {
+        let point = |ssid: &str, strength: u8, frequency: u32, rsn: u32| {
+            let values = vec![
+                ("Ssid", Variant::from(ssid.as_bytes().to_vec())),
+                ("Strength", strength.into()),
+                ("Frequency", frequency.into()),
+                ("RsnFlags", rsn.into()),
+            ];
+            HashMap::from([(POINT.to_string(), properties(values))])
+        };
+        let card = HashMap::from([
+            (
+                DEVICE.to_string(),
+                properties(vec![
+                    ("DeviceType", WIFI.into()),
+                    ("State", device_state.into()),
+                    ("ActiveConnection", path("/active").into()),
+                ]),
+            ),
+            (
+                WIRELESS.to_string(),
+                properties(vec![
+                    ("ActiveAccessPoint", path("/").into()),
+                    (
+                        "AccessPoints",
+                        vec![path("/a"), path("/b"), path("/gone")].into(),
+                    ),
+                ]),
+            ),
+        ]);
+        let active = properties(vec![("SpecificObject", path("/b").into())]);
+        let manager = properties(vec![("WirelessEnabled", enabled.into())]);
+        Objects::from([
+            (
+                path(ROOT).into(),
+                HashMap::from([(SERVICE.to_string(), manager)]),
+            ),
+            (path("/card").into(), card),
+            (
+                path("/active").into(),
+                HashMap::from([(ACTIVE.to_string(), active)]),
+            ),
+            (path("/a").into(), point("cafe", 90, 2412, 0)),
+            (path("/b").into(), point("home", 60, 5180, 0x100)),
+        ])
+    }
+
+    #[test]
+    fn the_network_on_its_way_is_the_current_one() {
+        let wifi = state(&objects(50, true));
+        let current = wifi.current().expect("a network");
+        assert_eq!(
+            (current.name().as_str(), current.link),
+            ("home", Link::Connecting)
+        );
+        assert_eq!((current.band, current.secured), (Band::Ghz5, true));
+        assert_eq!(wifi.networks.len(), 2);
+        assert!(!wifi.networks[1].secured);
+        assert!(state(&objects(30, true)).current().is_none());
+    }
+
+    #[test]
+    fn without_a_card_or_turned_off_there_are_no_networks() {
+        assert_eq!(state(&Objects::new()), Wifi::default());
+        let off = state(&objects(20, false));
+        assert!(off.present && !off.enabled && off.networks.is_empty());
+    }
+
+    #[test]
+    fn a_ciphered_network_may_have_no_password() {
+        let secured = |flags: u32, rsn: u32| {
+            let point = properties(vec![
+                ("Ssid", Variant::from(b"x".to_vec())),
+                ("Strength", 50_u8.into()),
+                ("Flags", flags.into()),
+                ("RsnFlags", rsn.into()),
+            ]);
+            network(&point, Link::None).expect("a network").secured
+        };
+        assert!(secured(1, 0), "WEP");
+        assert!(secured(1, 0x400), "WPA3");
+        assert!(!secured(1, 0x800), "enhanced open");
+        assert!(!secured(0, 0), "open");
+    }
+}

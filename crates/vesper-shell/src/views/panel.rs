@@ -2,13 +2,14 @@
 //! at a time. The compositor closes it with a click on any other program.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
-use telaio_ui::components::{Slider, SliderState};
+use telaio_ui::components::{Slider, SliderState, switch_halo};
 use vesper_core::bar::{Position, Shape};
 
 use crate::theme::metrics;
@@ -16,6 +17,8 @@ use crate::theme::metrics;
 /// The panels there are, in the order of their buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    Wifi,
+    Bluetooth,
     Sound,
     Battery,
     Calendar,
@@ -229,6 +232,39 @@ pub fn section(name: impl Into<SharedString>, cx: &App) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(cx.palette().fg_muted)
         .child(name.into())
+}
+
+/// What a row says at its end.
+pub fn end(text: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .flex_none()
+        .text_size(px(metrics::PANEL_SECTION_TEXT))
+        .text_color(cx.palette().fg_muted)
+        .child(text.into())
+}
+
+/// What a panel says when it has nothing to show.
+pub fn note(text: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .px(px(metrics::PANEL_PADDING))
+        .py(px(4.0))
+        .text_color(cx.palette().fg_muted)
+        .child(text.into())
+}
+
+/// The switch of the header.
+pub fn switch(
+    label: String,
+    on: bool,
+    disabled: bool,
+    cx: &App,
+    change: impl Fn(bool, &mut App) + 'static,
+) -> Stateful<Div> {
+    let switch = Switch::new("switch")
+        .checked(on)
+        .disabled(disabled)
+        .on_click(move |on, _, cx| change(*on, cx));
+    switch_halo("switch-halo", switch, &cx.palette()).aria_label(label)
 }
 
 /// A line of a list. The one in use is marked.

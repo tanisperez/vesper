@@ -5,7 +5,9 @@
 //! receives requests.
 
 pub mod applications;
+pub mod bluetooth;
 pub mod brightness;
 mod bus;
 pub mod power;
 pub mod sound;
+pub mod wifi;

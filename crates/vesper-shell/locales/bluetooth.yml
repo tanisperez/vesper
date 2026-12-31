@@ -1,0 +1,48 @@
+_version: 2
+
+# The panel of the Bluetooth.
+bluetooth.title:
+  en: "Bluetooth"
+  es: "Bluetooth"
+  gl: "Bluetooth"
+  it: "Bluetooth"
+bluetooth.connected:
+  en: "Connected"
+  es: "Conectado"
+  gl: "Conectado"
+  it: "Connesso"
+bluetooth.battery:
+  en: "Connected, battery at %{percent}%"
+  es: "Conectado, batería al %{percent} %"
+  gl: "Conectado, batería ao %{percent} %"
+  it: "Connesso, batteria al %{percent}%"
+bluetooth.connect:
+  en: "Connect"
+  es: "Conectar"
+  gl: "Conectar"
+  it: "Connetti"
+bluetooth.connecting:
+  en: "Connecting"
+  es: "Conectando"
+  gl: "Conectando"
+  it: "Connessione in corso"
+bluetooth.disconnecting:
+  en: "Disconnecting"
+  es: "Desconectando"
+  gl: "Desconectando"
+  it: "Disconnessione in corso"
+bluetooth.paired:
+  en: "Paired"
+  es: "Emparejados"
+  gl: "Emparellados"
+  it: "Associati"
+bluetooth.off:
+  en: "The Bluetooth is off"
+  es: "El Bluetooth está apagado"
+  gl: "O Bluetooth está apagado"
+  it: "Il Bluetooth è spento"
+bluetooth.none:
+  en: "No paired devices"
+  es: "No hay dispositivos emparejados"
+  gl: "Non hai dispositivos emparellados"
+  it: "Nessun dispositivo associato"

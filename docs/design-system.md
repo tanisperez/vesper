@@ -11,6 +11,8 @@ and the radii are telaio's, with Indigo as the default theme.
 | Floating bar | 8 px away from the edge, radius 10 | `border_strong` around it |
 | Application | 36 x 40 px, icon of 24 px, radius 8 | `hover`, and `pressed` in the active one |
 | Mark of a window | 4 x 4 px, 3 px between them, 4 at most | `fg_muted`. In the active application `accent`, and the first is 14 px wide |
+| Wi-Fi | 34 px, icon of 18 px | The waves that the signal does not reach at 28 %. Without a network, all at 45 % |
+| Bluetooth | 34 px, icon of 18 px | `fg` |
 | Sound | 34 px, icon of 18 px | `fg`. The wheel changes the volume 5 % each step |
 | Battery | 76 px, icon of 18 px, text of 12 px | `warning` from 30 %, `danger` from 10 %. A button, as the clock |
 | Clock | 140 px | Date in `fg_muted`, time in `fg` and medium. `hover`, and `pressed` with its panel open |
@@ -28,6 +30,7 @@ Each icon opens its own panel, never one for everything. Only one is open at a t
 | Section | Text of 12 px in semibold | `fg_muted` |
 | Row | 34 px high, or 44 px with a detail, icon of 17 px | `hover`. The one in use, `accent_subtle` with a check |
 | Slider | 32 px high, with its icon and its number | telaio's `Slider` |
+| Wi-Fi, Bluetooth | 320 px, a switch in the header | What is in use first, then the rest |
 | Sound | 320 px. Its content scrolls from 560 px, as in all of them | What is silenced, at 45 % |
 | Battery | 320 px, charge of 26 px over a bar of 6 px | Bar in `success`, `warning` from 30 %, `danger` from 10 % |
 | Calendar | 300 px, days of 34 px, 2 px between them | Today in `accent`, the days of other months in `fg_muted` |

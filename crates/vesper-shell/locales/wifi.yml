@@ -1,0 +1,63 @@
+_version: 2
+
+# The panel of the Wi-Fi.
+wifi.title:
+  en: "Wi-Fi"
+  es: "Wi-Fi"
+  gl: "Wi-Fi"
+  it: "Wi-Fi"
+wifi.connected:
+  en: "Connected, %{band}"
+  es: "Conectada, %{band}"
+  gl: "Conectada, %{band}"
+  it: "Connessa, %{band}"
+wifi.connecting:
+  en: "Connecting"
+  es: "Conectando"
+  gl: "Conectando"
+  it: "Connessione in corso"
+wifi.band_2:
+  en: "2.4 GHz"
+  es: "2,4 GHz"
+  gl: "2,4 GHz"
+  it: "2,4 GHz"
+wifi.band_5:
+  en: "5 GHz"
+  es: "5 GHz"
+  gl: "5 GHz"
+  it: "5 GHz"
+wifi.band_6:
+  en: "6 GHz"
+  es: "6 GHz"
+  gl: "6 GHz"
+  it: "6 GHz"
+wifi.networks:
+  en: "Networks"
+  es: "Redes"
+  gl: "Redes"
+  it: "Reti"
+wifi.others:
+  en: "Other networks"
+  es: "Otras redes"
+  gl: "Outras redes"
+  it: "Altre reti"
+wifi.open:
+  en: "Open"
+  es: "Abierta"
+  gl: "Aberta"
+  it: "Aperta"
+wifi.off:
+  en: "The Wi-Fi is off"
+  es: "El Wi-Fi está apagado"
+  gl: "A Wi-Fi está apagada"
+  it: "Il Wi-Fi è spento"
+wifi.blocked:
+  en: "A switch of the computer keeps it off"
+  es: "Un interruptor del equipo lo mantiene apagado"
+  gl: "Un interruptor do equipo mantena apagada"
+  it: "Un interruttore del computer lo tiene spento"
+wifi.none:
+  en: "No networks around"
+  es: "No hay redes cerca"
+  gl: "Non hai redes preto"
+  it: "Nessuna rete nelle vicinanze"

@@ -131,3 +131,33 @@ bar.muted:
   es: "Sonido: silenciado"
   gl: "Son: silenciado"
   it: "Audio: silenziato"
+bar.wifi:
+  en: "Wi-Fi: %{name}"
+  es: "Wi-Fi: %{name}"
+  gl: "Wi-Fi: %{name}"
+  it: "Wi-Fi: %{name}"
+bar.wifi_off:
+  en: "Wi-Fi: off"
+  es: "Wi-Fi: apagado"
+  gl: "Wi-Fi: apagada"
+  it: "Wi-Fi: spento"
+bar.wifi_none:
+  en: "Wi-Fi: not connected"
+  es: "Wi-Fi: sin conexión"
+  gl: "Wi-Fi: sen conexión"
+  it: "Wi-Fi: non connesso"
+bar.bluetooth:
+  en: "Bluetooth: %{names}"
+  es: "Bluetooth: %{names}"
+  gl: "Bluetooth: %{names}"
+  it: "Bluetooth: %{names}"
+bar.bluetooth_on:
+  en: "Bluetooth: on"
+  es: "Bluetooth: encendido"
+  gl: "Bluetooth: acendido"
+  it: "Bluetooth: acceso"
+bar.bluetooth_off:
+  en: "Bluetooth: off"
+  es: "Bluetooth: apagado"
+  gl: "Bluetooth: apagado"
+  it: "Bluetooth: spento"

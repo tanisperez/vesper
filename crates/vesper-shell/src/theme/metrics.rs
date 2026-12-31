@@ -59,6 +59,12 @@ pub const PANEL_DETAIL_TEXT: f32 = 11.5;
 pub const PANEL_PICTURE: f32 = 20.0;
 /// The picture of something silenced.
 pub const MUTED_OPACITY: f32 = 0.45;
+/// What a row says or shows at its end.
+pub const PANEL_END_ICON: f32 = 14.0;
+/// The waves that a signal does not reach.
+pub const SIGNAL_REST_OPACITY: f32 = 0.28;
+/// The panels of the Wi-Fi and the Bluetooth.
+pub const LIST_PANEL: (f32, f32) = (320.0, 616.0);
 /// The panel of the sound. The height is the most it may have, as in the others.
 pub const SOUND_PANEL: (f32, f32) = (320.0, 616.0);
 /// The name of a part of a panel.
