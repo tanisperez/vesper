@@ -1,7 +1,8 @@
 //! The programs of the session: the bar, which starts again if it closes by itself.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
+use std::path::Path;
 use std::process::{Command, ExitStatus};
 use std::time::{Duration, Instant};
 
@@ -57,12 +58,17 @@ impl Vesper {
     }
 
     fn start_program(&mut self) {
-        let Some((name, arguments)) = self.session.program.split_first() else {
+        let program = self.session.program.clone();
+        let Some((name, arguments)) = program.split_first() else {
             return;
         };
         let mut command = Command::new(name);
         command.args(arguments);
         self.environment(&mut command);
+        let shell = Path::new(name).file_name() == Some(OsStr::new("vesper-shell"));
+        if shell && let Some(end) = self.open_link() {
+            command.stdin(end);
+        }
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => return log::error!("could not start {}: {error}", name.display()),

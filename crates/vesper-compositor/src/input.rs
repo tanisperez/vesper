@@ -7,7 +7,7 @@ use smithay::backend::input::{
     PointerMotionEvent,
 };
 use smithay::desktop::{WindowSurfaceType, layer_map_for_output};
-use smithay::input::keyboard::FilterResult;
+use smithay::input::keyboard::{FilterResult, Keysym, ModifiersState};
 use smithay::input::pointer::{
     AxisFrame, ButtonEvent, CursorIcon, CursorImageStatus, GestureHoldBeginEvent,
     GestureHoldEndEvent, GesturePinchBeginEvent, GesturePinchEndEvent, GesturePinchUpdateEvent,
@@ -22,9 +22,10 @@ use smithay::wayland::seat::WaylandFocus as _;
 use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
 use vesper_core::layout::Edges;
 
+use crate::choosing::{Choosing, NAMESPACE};
 use crate::focus::KeyboardFocus;
 use crate::grabs::edge_cursor;
-use crate::keys::{self, Action};
+use crate::keys::{self, Action, Choose};
 use crate::render::{Button, button_at};
 use crate::state::Vesper;
 use crate::windows::{BORDER, Place};
@@ -76,7 +77,14 @@ impl Vesper {
             serial,
             event.time_msec(),
             |state, modifiers, key| {
+                let super_key = matches!(key.modified_sym(), Keysym::Super_L | Keysym::Super_R);
+                let choosing = state.choosing.as_ref().map(Choosing::switching);
                 if pressed == KeyState::Released {
+                    if choosing == Some(true) && !modifiers.alt {
+                        state.keys.then = Some(Action::Choose(Choose::Take));
+                    } else if super_key && std::mem::take(&mut state.keys.alone) {
+                        state.keys.then = Some(Action::Menu);
+                    }
                     let kept = &mut state.keys.kept;
                     let before = kept.len();
                     kept.retain(|kept| *kept != code.raw());
@@ -89,7 +97,26 @@ impl Vesper {
                 let raw = key
                     .raw_latin_sym_or_raw_current_sym()
                     .unwrap_or(key.modified_sym());
-                match keys::action(*modifiers, key.modified_sym(), raw) {
+                let ModifiersState {
+                    ctrl, alt, shift, ..
+                } = *modifiers;
+                state.keys.alone = super_key && !ctrl && !alt && !shift && !inhibited;
+                if let Some(switching) = choosing {
+                    let chosen = keys::choose(shift, code.raw(), raw, switching);
+                    if chosen.is_some() && (switching || !(ctrl || alt || modifiers.logo)) {
+                        state.keys.kept.push(code.raw());
+                        return FilterResult::Intercept(chosen.map(Action::Choose));
+                    }
+                    if switching {
+                        state.keys.kept.push(code.raw());
+                        return FilterResult::Intercept(None);
+                    }
+                    // Any other key is for the window in use.
+                    if !super_key && !shift {
+                        state.keys.then = Some(Action::Choose(Choose::Cancel));
+                    }
+                }
+                match keys::action(*modifiers, code.raw(), key.modified_sym(), raw) {
                     // Another session can always be reached.
                     Some(action) if !inhibited || matches!(action, Action::Terminal(_)) => {
                         state.keys.kept.push(code.raw());
@@ -99,7 +126,10 @@ impl Vesper {
                 }
             },
         );
-        if let Some(Some(action)) = action {
+        for action in [self.keys.then.take(), action.flatten()]
+            .into_iter()
+            .flatten()
+        {
             self.act(action);
         }
     }
@@ -111,6 +141,13 @@ impl Vesper {
                 if let Some(backend) = &mut self.backend {
                     backend.change_terminal(number);
                 }
+            }
+            (Action::Switch { same, back }, _) => self.start_switching(same, back),
+            (Action::Choose(choose), _) => self.choose(choose),
+            (Action::Menu, _) => {
+                let at = self.pointer.current_location().to_i32_floor::<i32>();
+                self.link
+                    .tell(vesper_core::link::Event::Menu { x: at.x, y: at.y });
             }
             (Action::Desktop(desktop), _) => self.show_desktop(desktop),
             (Action::Beside(next), _) => {
@@ -294,15 +331,24 @@ impl Vesper {
         }
         for window in self.space.elements().rev() {
             let from = self.space.element_location(window)? - window.geometry().loc;
-            if let Some((surface, offset)) =
-                window.surface_under(at - from.to_f64(), WindowSurfaceType::ALL)
-            {
+            let managed = self.by_window(window);
+            // The shadow that a program draws does not take the gap between two windows. Its menus go out of it.
+            let beside = managed
+                .filter(|managed| managed.snapped())
+                .is_some_and(|managed| {
+                    let point = at.to_i32_floor::<i32>();
+                    !self.outer_area(managed).contains(point.x, point.y)
+                });
+            let kind = if beside {
+                WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE
+            } else {
+                WindowSurfaceType::ALL
+            };
+            if let Some((surface, offset)) = window.surface_under(at - from.to_f64(), kind) {
                 return Some((surface, (from + offset).to_f64()));
             }
             // What Vesper draws around it covers what is behind.
-            let own = self
-                .by_window(window)
-                .and_then(|managed| self.part_of(managed.id, at));
+            let own = managed.and_then(|managed| self.part_of(managed.id, at));
             if own.is_some() {
                 return None;
             }
@@ -321,7 +367,8 @@ impl Vesper {
     }
 
     fn part_of(&self, id: u32, at: Point<f64, Logical>) -> Option<Part> {
-        let managed = self.managed(id).filter(|managed| managed.framed)?;
+        let managed = self.managed(id);
+        let managed = managed.filter(|managed| managed.framed || managed.snapped())?;
         if managed.place == Place::FullScreen {
             return None;
         }
@@ -334,16 +381,24 @@ impl Vesper {
             let button = button_at(outer.width, at.x - outer.x, managed.resizable());
             return Some(button.map_or(Part::Title, Part::Button));
         }
-        if managed.place != Place::Free || !managed.resizable() {
+        if !managed.resizable() {
             return None;
         }
-        Edges::at(outer, BORDER, at.x, at.y).map(Part::Edge)
+        let edges = Edges::at(outer, BORDER, at.x, at.y)?;
+        let moves = match managed.place {
+            Place::Free => true,
+            // Only what is between two windows.
+            Place::Zone(zone) => zone.shares(edges) != (false, false),
+            Place::FullScreen => false,
+        };
+        moves.then_some(Part::Edge(edges))
     }
 
     fn button<B: InputBackend>(&mut self, event: &B::PointerButtonEvent) {
         let pointer = self.pointer.clone();
         let serial = SERIAL_COUNTER.next_serial();
         let (button, state) = (event.button_code(), event.state());
+        self.keys.alone = false;
         if state == ButtonState::Pressed && !pointer.is_grabbed() {
             let location = pointer.current_location();
             let start = GrabStartData {
@@ -372,6 +427,15 @@ impl Vesper {
             .get_keyboard()
             .map(|keyboard| keyboard.modifier_state());
         let logo = modifiers.is_some_and(|modifiers| modifiers.logo);
+        if self.choosing.is_some() {
+            let layer = self
+                .surface_under(at)
+                .and_then(|(surface, _)| self.layer_of(&surface));
+            if layer.is_some_and(|layer| layer.namespace() == NAMESPACE) {
+                return false;
+            }
+            self.choose(Choose::Cancel);
+        }
         if let Some((id, part)) = self.part_under(at) {
             self.activate(id);
             match (part, button) {

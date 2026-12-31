@@ -1,0 +1,48 @@
+_version: 2
+
+# The windows to choose from, with Alt+Tab or for the other half of the screen.
+choices.switch:
+  en: "Change window"
+  es: "Cambiar de ventana"
+  gl: "Cambiar de xanela"
+  it: "Cambia finestra"
+choices.rest:
+  en: "Choose the other window"
+  es: "Elegir la otra ventana"
+  gl: "Elixir a outra xanela"
+  it: "Scegli l'altra finestra"
+choices.desktop:
+  en: "Desktop %{number}"
+  es: "Escritorio %{number}"
+  gl: "Escritorio %{number}"
+  it: "Scrivania %{number}"
+choices.next:
+  en: "Next"
+  es: "Siguiente"
+  gl: "Seguinte"
+  it: "Successiva"
+choices.previous:
+  en: "Previous"
+  es: "Anterior"
+  gl: "Anterior"
+  it: "Precedente"
+choices.close:
+  en: "Close the window"
+  es: "Cerrar la ventana"
+  gl: "Pechar a xanela"
+  it: "Chiudi la finestra"
+choices.cancel:
+  en: "Cancel"
+  es: "Cancelar"
+  gl: "Cancelar"
+  it: "Annulla"
+choices.leave:
+  en: "Leave the space free"
+  es: "Dejar el hueco libre"
+  gl: "Deixar o oco libre"
+  it: "Lascia lo spazio libero"
+choices.shift:
+  en: "Shift"
+  es: "Mayús"
+  gl: "Maiús"
+  it: "Maiusc"

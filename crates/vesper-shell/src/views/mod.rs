@@ -4,6 +4,7 @@ mod bar;
 mod battery;
 mod bluetooth;
 mod calendar;
+mod choices;
 mod faces;
 mod hint;
 mod levels;
@@ -20,6 +21,7 @@ mod wifi;
 use gpui_kit::Entity;
 
 pub use bar::{Bar, window_options};
+pub use choices::Choices;
 pub use faces::Faces;
 pub use levels::Levels;
 pub use service::Service;

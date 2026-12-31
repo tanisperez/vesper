@@ -2,6 +2,7 @@
 //! theme and the bar of each screen.
 
 mod bars;
+mod desktop;
 mod live;
 mod looks;
 mod state;
@@ -94,6 +95,8 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let (notices, faces) = (shared.notices.clone(), shared.faces.clone());
     let _toasts = cx.new(|cx| Toasts::new(notices, faces, cx));
     cx.update(looks::keep);
+    let faces = shared.faces.clone();
+    cx.update(|cx| desktop::keep(faces, cx));
     // Plasma already shows its own.
     let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let _levels = (!is(&desktops, "KDE")).then(|| cx.new(|cx| Levels::new(&shared.sound, cx)));

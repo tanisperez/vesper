@@ -17,16 +17,58 @@ pub enum Action {
     MoveToDesktop(usize),
     /// The next one, or the one before.
     Beside(bool),
+    /// Another window: the next one, or the one before with `back`. With `same`, the letter of the key, only the
+    /// ones of the application in use.
+    Switch {
+        same: Option<char>,
+        back: bool,
+    },
+    /// While there are windows to choose from.
+    Choose(Choose),
+    /// The key of the start menu, alone.
+    Menu,
+}
+
+/// What the keys do with the windows to choose from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choose {
+    Next,
+    Previous,
+    Take,
+    Close,
+    Cancel,
+}
+
+/// The key under Escape, whatever the layout writes with it.
+const UNDER_ESCAPE: u32 = 41 + 8;
+
+/// `switching` is with Alt held. The other windows to choose from only take a few keys, and the rest goes on.
+pub fn choose(shift: bool, code: u32, raw: Keysym, switching: bool) -> Option<Choose> {
+    match raw {
+        Keysym::Tab | Keysym::ISO_Left_Tab if shift => Some(Choose::Previous),
+        Keysym::Tab | Keysym::Right | Keysym::Down => Some(Choose::Next),
+        Keysym::Left | Keysym::Up => Some(Choose::Previous),
+        Keysym::Return | Keysym::KP_Enter => Some(Choose::Take),
+        Keysym::Escape => Some(Choose::Cancel),
+        Keysym::q | Keysym::Q if switching => Some(Choose::Close),
+        _ if switching && code == UNDER_ESCAPE && shift => Some(Choose::Previous),
+        _ if switching && code == UNDER_ESCAPE => Some(Choose::Next),
+        _ => None,
+    }
 }
 
 /// The keys that are down and that no program was told of.
 #[derive(Debug, Default)]
 pub struct Keys {
     pub kept: Vec<u32>,
+    /// The key of the start menu is down, and nothing else happened since.
+    pub alone: bool,
+    /// What the release of a key asks for.
+    pub then: Option<Action>,
 }
 
 /// `raw` is what the key means without its modifiers, for the digits with Shift.
-pub fn action(modifiers: ModifiersState, key: Keysym, raw: Keysym) -> Option<Action> {
+pub fn action(modifiers: ModifiersState, code: u32, key: Keysym, raw: Keysym) -> Option<Action> {
     let number = |first: u32, count: u32| {
         let place = raw.raw().checked_sub(first)?;
         (place < count).then_some(place as usize)
@@ -62,6 +104,13 @@ pub fn action(modifiers: ModifiersState, key: Keysym, raw: Keysym) -> Option<Act
             _ => None,
         },
         (false, false, true, false) if raw == Keysym::F4 => Some(Action::Close),
+        (false, false, true, back) if matches!(raw, Keysym::Tab | Keysym::ISO_Left_Tab) => {
+            Some(Action::Switch { same: None, back })
+        }
+        (false, false, true, back) if code == UNDER_ESCAPE => {
+            let same = Some(raw.key_char().unwrap_or('`'));
+            Some(Action::Switch { same, back })
+        }
         _ => None,
     }
 }
@@ -133,7 +182,7 @@ mod tests {
 
     #[test]
     fn only_whole_combinations_count() {
-        let plain = |held, key| action(with(held), key, key);
+        let plain = |held, key| action(with(held), 0, key, key);
         assert_eq!(plain("W", Keysym::Left), Some(Action::Snap(Arrow::Left)));
         assert_eq!(plain("", Keysym::Left), None);
         assert_eq!(plain("WC", Keysym::Left), None);
@@ -142,11 +191,11 @@ mod tests {
         assert_eq!(plain("W", Keysym::_1), Some(Action::Desktop(0)));
         assert_eq!(plain("W", Keysym::_0), None);
         // In a Spanish keyboard Shift+2 is a quotation mark.
-        let moved = action(with("WS"), Keysym::quotedbl, Keysym::_2);
+        let moved = action(with("WS"), 0, Keysym::quotedbl, Keysym::_2);
         assert_eq!(moved, Some(Action::MoveToDesktop(1)));
         let terminal = Keysym::from(keysyms::KEY_XF86Switch_VT_3);
         assert_eq!(
-            action(with("CA"), terminal, Keysym::F3),
+            action(with("CA"), 0, terminal, Keysym::F3),
             Some(Action::Terminal(3))
         );
     }
@@ -168,5 +217,27 @@ mod tests {
             ("es", "pc105")
         );
         assert_eq!(from_console("KEYMAP=es\n"), None);
+    }
+
+    #[test]
+    fn the_windows_are_changed_with_any_layout() {
+        let under = |held: &str, raw| action(with(held), UNDER_ESCAPE, raw, raw);
+        let (same, back) = (Some('º'), false);
+        assert_eq!(
+            under("A", Keysym::masculine),
+            Some(Action::Switch { same, back })
+        );
+        let tab = action(with("AS"), 23, Keysym::ISO_Left_Tab, Keysym::Tab);
+        assert_eq!(
+            tab,
+            Some(Action::Switch {
+                same: None,
+                back: true
+            })
+        );
+        let key = |raw, switching| choose(false, 0, raw, switching);
+        assert_eq!(key(Keysym::q, true), Some(Choose::Close));
+        assert_eq!(key(Keysym::q, false), None, "the window in use gets it");
+        assert_eq!(choose(true, 0, Keysym::Tab, true), Some(Choose::Previous));
     }
 }

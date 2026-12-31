@@ -36,6 +36,25 @@ pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
 pub const FLOATING_GAP: f32 = 24.0;
 
+/// The windows to choose from.
+pub const CHOICE_PADDING: f32 = 10.0;
+pub const CHOICE_TITLE: f32 = 22.0;
+pub const CHOICE_ICON: f32 = 20.0;
+pub const CHOICE_GAP: f32 = 6.0;
+pub const CHOICE_CROSS: f32 = 16.0;
+/// Around all of them, and the line with the keys under them.
+pub const CHOICES_PADDING: f32 = 14.0;
+pub const CHOICES_KEYS: f32 = 36.0;
+pub const CHOICES_MARGIN: f32 = 64.0;
+pub const CHOICES_HIGHEST: f32 = 200.0;
+/// The ones that may fill the other half of the screen.
+pub const REST_HIGHEST: f32 = 250.0;
+pub const REST_GAP: f32 = 20.0;
+pub const REST_TITLE: f32 = 14.0;
+pub const KEY: f32 = 18.0;
+pub const KEY_TEXT: f32 = 11.0;
+pub const KEYS_TEXT: f32 = 12.0;
+
 /// The level of the volume or the light, over the other windows.
 pub const LEVEL: (f32, f32) = (280.0, 48.0);
 pub const LEVEL_GAP: f32 = 12.0;

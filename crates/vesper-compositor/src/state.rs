@@ -45,12 +45,14 @@ use smithay::wayland::xdg_activation::XdgActivationState;
 use smithay::wayland::xdg_foreign::XdgForeignState;
 use smithay::wayland::xwayland_shell::XWaylandShellState;
 use smithay::xwayland::X11Wm;
-use vesper_core::layout::{Area, Zone};
+use vesper_core::layout::{Area, Split, Zone};
 
 use crate::Failure;
 use crate::backend::{Backend, Drawn};
+use crate::choosing::Choosing;
 use crate::cursor::Cursors;
 use crate::keys::Keys;
+use crate::link::Link;
 use crate::lists::Lists;
 use crate::render::Painter;
 use crate::session::Session;
@@ -125,6 +127,12 @@ pub struct Vesper {
     pub desktop: usize,
     /// Where the window that is being dragged would go.
     pub preview: Option<(Zone, Rectangle<i32, Logical>)>,
+    /// How the windows that are side by side share each screen of each desktop. The others share it in halves.
+    pub splits: Vec<(Output, usize, Split)>,
+    /// The gap that the user is moving.
+    pub moving_gap: Option<Area>,
+    pub choosing: Option<Choosing>,
+    pub link: Link,
     pub popups: PopupManager,
     pub lists: Lists,
 
@@ -238,6 +246,10 @@ impl Vesper {
             desktops: DESKTOPS,
             desktop: 0,
             preview: None,
+            splits: Vec::new(),
+            moving_gap: None,
+            choosing: None,
+            link: Link::default(),
             popups: PopupManager::default(),
             lists: Lists::new(&dh),
             seat,

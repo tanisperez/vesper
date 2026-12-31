@@ -7,10 +7,11 @@ use smithay::input::pointer::{
     GestureSwipeBeginEvent, GestureSwipeEndEvent, GestureSwipeUpdateEvent, GrabStartData,
     MotionEvent, PointerGrab, PointerInnerHandle, RelativeMotionEvent,
 };
+use smithay::output::Output;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, Size};
-use vesper_core::layout::{Area, Edges, Zone};
+use vesper_core::layout::{Area, Edges, GAP, Split, Zone};
 
 use crate::state::{Vesper, rectangle};
 use crate::windows::{Place, Resizing};
@@ -179,6 +180,7 @@ impl Vesper {
         self.cursor = CursorImageStatus::default_named();
         self.look_under_pointer();
         self.changed();
+        self.offer_the_rest(id);
     }
 }
 
@@ -193,7 +195,78 @@ fn preview(
     let output = state.output_at(at)?;
     let at = at.to_i32_floor::<i32>();
     let zone = Zone::at_edge(state.screen_area(&output), at.x, at.y)?;
-    Some((zone, rectangle(zone.area(state.free_area(&output)))))
+    let area = zone.area(
+        state.free_area(&output),
+        state.split(&output, state.desktop),
+    );
+    let area = match zone {
+        // So its border is seen.
+        Zone::Full => Area::new(
+            area.x + GAP,
+            area.y + GAP,
+            area.width - 2 * GAP,
+            area.height - 2 * GAP,
+        ),
+        _ => area,
+    };
+    Some((zone, rectangle(area)))
+}
+
+/// Moves the gap between windows that are side by side.
+pub struct Share {
+    pub start: GrabStartData<Vesper>,
+    pub output: Output,
+    pub from: Split,
+    /// Across, and down.
+    pub shares: (bool, bool),
+    pub edges: Edges,
+}
+
+impl PointerGrab<Vesper> for Share {
+    fn motion(
+        &mut self,
+        state: &mut Vesper,
+        handle: &mut Handle<'_>,
+        _: Focus,
+        event: &MotionEvent,
+    ) {
+        handle.motion(state, None, event);
+        state.cursor = CursorImageStatus::Named(edge_cursor(self.edges));
+        let moved = (event.location - self.start.location).to_i32_round::<i32>();
+        let free = state.free_area(&self.output);
+        let split = self.from.moved(free, (moved.x, moved.y), self.shares);
+        let desktop = state.desktop;
+        state
+            .splits
+            .retain(|(other, number, _)| (other, *number) != (&self.output, desktop));
+        state.splits.push((self.output.clone(), desktop, split));
+        state.rearrange_windows();
+        // It is seen in the middle of the gap.
+        let first = Zone::TopLeft.area(free, split);
+        state.moving_gap = Some(if self.shares.0 {
+            Area::new(
+                first.right() + 1,
+                free.y + GAP,
+                GAP - 2,
+                free.height - 2 * GAP,
+            )
+        } else {
+            Area::new(
+                free.x + GAP,
+                first.bottom() + 1,
+                free.width - 2 * GAP,
+                GAP - 2,
+            )
+        });
+    }
+
+    rest_of_the_grab!();
+
+    fn unset(&mut self, state: &mut Vesper) {
+        state.moving_gap = None;
+        state.cursor = CursorImageStatus::default_named();
+        state.changed();
+    }
 }
 
 pub struct Resize {
@@ -305,6 +378,25 @@ impl Vesper {
         };
         if managed.place == Place::FullScreen || !managed.resizable() {
             return;
+        }
+        let shares = match managed.place {
+            Place::Zone(zone) => zone.shares(edges),
+            _ => (false, false),
+        };
+        if shares != (false, false)
+            && let Some(output) = self.output_of(managed)
+        {
+            let from = self.split(&output, managed.desktop);
+            let grab = Share {
+                start,
+                output,
+                from,
+                shares,
+                edges,
+            };
+            let serial = smithay::utils::SERIAL_COUNTER.next_serial();
+            let pointer = self.pointer.clone();
+            return pointer.set_grab(self, grab, serial, smithay::input::pointer::Focus::Clear);
         }
         let bar = managed.title_bar();
         let outer = self.outer_area(managed);

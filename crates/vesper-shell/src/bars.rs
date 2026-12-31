@@ -32,7 +32,7 @@ pub async fn keep(shared: &Shared, cx: &mut AsyncApp) -> Result<()> {
         (settings, displays)
     });
     let mut last = cx.update(|cx| place(cx));
-    let mut bars: HashMap<Screen, AnyWindowHandle> = HashMap::new();
+    let mut bars: HashMap<Screen, WindowHandle<Bar>> = HashMap::new();
     let mut first = true;
     loop {
         let screens = wanted(cx.update(|cx| cx.displays()), first);
@@ -58,6 +58,8 @@ pub async fn keep(shared: &Shared, cx: &mut AsyncApp) -> Result<()> {
             }
         }
         first = false;
+        let now = bars.values().copied().collect();
+        cx.update(|cx| cx.set_global(Bars(now)));
         if changes.recv().await.is_err() {
             return Ok(());
         }
@@ -81,7 +83,7 @@ fn wanted(displays: Vec<std::rc::Rc<dyn PlatformDisplay>>, first: bool) -> Vec<S
     screens
 }
 
-async fn open(screen: Screen, shared: Shared, cx: &mut AsyncApp) -> Result<AnyWindowHandle> {
+async fn open(screen: Screen, shared: Shared, cx: &mut AsyncApp) -> Result<WindowHandle<Bar>> {
     let apps = shared.tasks.read_with(cx, |tasks, _| tasks.bar.len());
     let settings = cx.update(|cx| cx.global::<Settings>().clone());
     let options = views::window_options(&settings, screen, apps);
@@ -92,5 +94,29 @@ async fn open(screen: Screen, shared: Shared, cx: &mut AsyncApp) -> Result<AnyWi
         });
         cx.new(|cx| Bar::new(&settings, shared, window, cx))
     });
-    Ok(opened.await?.into())
+    opened.await
+}
+
+/// The bars that are open.
+struct Bars(Vec<WindowHandle<Bar>>);
+
+impl Global for Bars {}
+
+/// Opens the start menu, or closes it, in the bar of the screen of a point.
+pub fn toggle_start(at: Point<Pixels>, cx: &mut App) {
+    let Some(bars) = cx.try_global::<Bars>() else {
+        return;
+    };
+    let bars = bars.0.clone();
+    let there = bars.iter().find(|bar| {
+        let screen = bar.update(cx, |_, window, cx| window.display(cx));
+        let screen = screen.ok().flatten();
+        screen.is_some_and(|screen| screen.bounds().contains(&at))
+    });
+    if let Some(bar) = there.or(bars.first()) {
+        let toggled = bar.update(cx, |bar, window, cx| bar.toggle_start(window, cx));
+        if let Err(error) = toggled {
+            log::warn!("the start menu could not open: {error}");
+        }
+    }
 }

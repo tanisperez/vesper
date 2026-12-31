@@ -66,6 +66,13 @@ that is not pinned is looked up once, in the background.
 - **A grab of the pointer runs with the pointer locked.** What ends one and needs the pointer waits for the next
   turn (`insert_idle`), or the desktop stops for ever.
 
+- **What it tells the shell** goes over a socket that only they have, which is the standard input of the shell
+  (`vesper_core::link`): the windows to choose from with their pictures, the key of the start menu, and back, the
+  colors of the title bars and what the user clicked. Without the shell, or with another bar, all but that works.
+- **Choosing a window** (`choosing.rs`) is one thing with two reasons: Alt+Tab, and what to put in the other half
+  of the screen after a window takes one. The compositor has the keys and the list, and the shell draws it
+  (`views/choices.rs`).
+
 It starts the bar, and starts it again if it fails. The bar waits for Xwayland, so what it starts knows its
 display.
 

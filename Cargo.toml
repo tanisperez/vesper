@@ -36,6 +36,7 @@ rustix = { version = "1.1", features = ["fs"] }
 async-io = "2.6"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 serde = "1"
+serde_json = "1"
 # The list of recent files: its XML and its addresses. Already built by gpui-kit.
 roxmltree = "0.21"
 url = "2.5"

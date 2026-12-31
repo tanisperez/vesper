@@ -244,6 +244,11 @@ impl Bar {
             })
     }
 
+    /// With its key.
+    pub fn toggle_start(&self, window: &Window, cx: &mut App) {
+        self.toggle(Kind::Start, window, cx);
+    }
+
     /// Opens the panel of a button, or closes it.
     fn toggle(&self, kind: Kind, window: &Window, cx: &mut App) {
         let position = self.position;

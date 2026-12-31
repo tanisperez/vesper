@@ -3,12 +3,14 @@
 //! window, to try it.
 
 mod backend;
+mod choosing;
 mod cursor;
 mod focus;
 mod grabs;
 mod handlers;
 mod input;
 mod keys;
+mod link;
 mod lists;
 mod log;
 mod render;

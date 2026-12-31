@@ -13,8 +13,9 @@ use smithay::utils::{Logical, Point, SERIAL_COUNTER, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::seat::WaylandFocus as _;
 use smithay::wayland::shell::xdg::{SurfaceCachedState, XdgToplevelSurfaceData};
-use vesper_core::layout::{self, Area, Arrow, Edges, Zone};
+use vesper_core::layout::{self, Area, Arrow, Edges, Split, Zone};
 
+use crate::choosing::Choosing;
 use crate::focus::KeyboardFocus;
 use crate::render::Frame;
 use crate::state::{Vesper, rectangle};
@@ -65,6 +66,11 @@ pub struct Managed {
 }
 
 impl Managed {
+    /// It shares the screen with others.
+    pub fn snapped(&self) -> bool {
+        matches!(self.place, Place::Zone(zone) if zone != Zone::Full)
+    }
+
     pub fn title_bar(&self) -> i32 {
         if self.framed && self.place != Place::FullScreen {
             TITLE_BAR
@@ -290,6 +296,7 @@ impl Vesper {
         self.hide_window(id);
         self.windows.retain(|managed| managed.id != id);
         self.recent.retain(|recent| *recent != id);
+        self.not_to_choose(id);
     }
 
     /// Brings a window to the front, with its dialogs, from wherever it is.
@@ -349,7 +356,11 @@ impl Vesper {
                 toplevel.send_pending_configure();
             }
         }
-        let focus = active.and_then(|id| self.managed(id));
+        // While the user changes of window, the one in use does not see the keys.
+        let switching = self.choosing.as_ref().is_some_and(Choosing::switching);
+        let focus = active
+            .filter(|_| !switching)
+            .and_then(|id| self.managed(id));
         let focus = focus.map(|managed| KeyboardFocus::Window(managed.window.clone()));
         self.focus_keyboard(self.exclusive_layer().or(focus));
         self.changed();
@@ -420,6 +431,19 @@ impl Vesper {
 
     pub fn put_on(&mut self, id: u32, place: Place, output: &Output) {
         let (free, screen) = (self.free_area(output), self.screen_area(output));
+        let Some(desktop) = self.managed(id).map(|managed| managed.desktop) else {
+            return;
+        };
+        // The first one of a screen starts with the halves.
+        if !self
+            .windows
+            .iter()
+            .any(|other| other.snapped() && other.desktop == desktop)
+        {
+            self.splits
+                .retain(|(other, number, _)| (other, *number) != (output, desktop));
+        }
+        let split = self.split(output, desktop);
         let Some(managed) = self.managed(id) else {
             return;
         };
@@ -437,7 +461,7 @@ impl Vesper {
         let bar = managed.title_bar();
         let target = match place {
             Place::FullScreen => Some(screen),
-            Place::Zone(zone) => Some(zone.area(free)),
+            Place::Zone(zone) => Some(zone.area(free, split)),
             Place::Free => managed.free.take(),
         };
         let inner =
@@ -451,6 +475,14 @@ impl Vesper {
             relocate(&mut self.space, &window, location);
         }
         self.changed();
+    }
+
+    pub fn split(&self, output: &Output, desktop: usize) -> Split {
+        let own = self
+            .splits
+            .iter()
+            .find(|(other, number, _)| (other, *number) == (output, desktop));
+        own.map(|(_, _, split)| *split).unwrap_or_default()
     }
 
     /// Changes between a place and where the window was before.
@@ -483,6 +515,7 @@ impl Vesper {
         }
         let place = Zone::step(from, arrow).map_or(Place::Free, Place::Zone);
         self.put(id, place);
+        self.offer_the_rest(id);
     }
 
     pub fn move_window(&mut self, id: u32, location: Point<i32, Logical>) {
@@ -592,13 +625,6 @@ fn tell_place(window: &Window, place: Place, inner: Option<Area>) {
                 let states = [
                     (State::Maximized, place == Place::Zone(Zone::Full)),
                     (State::Fullscreen, place == Place::FullScreen),
-                    (State::TiledLeft, touches(place, |zone| (zone.x, 0))),
-                    (State::TiledRight, touches(place, |zone| (zone.right(), 2))),
-                    (State::TiledTop, touches(place, |zone| (zone.y, 0))),
-                    (
-                        State::TiledBottom,
-                        touches(place, |zone| (zone.bottom(), 2)),
-                    ),
                 ];
                 for (name, on) in states {
                     if on {
@@ -629,13 +655,4 @@ fn tell_place(window: &Window, place: Place, inner: Option<Area>) {
             }
         }
     }
-}
-
-/// Whether a snapped window reaches an edge, in a screen of two by two.
-fn touches(place: Place, edge: impl Fn(Area) -> (i32, i32)) -> bool {
-    let Place::Zone(zone) = place else {
-        return false;
-    };
-    let (at, end) = edge(zone.area(Area::new(0, 0, 2, 2)));
-    zone != Zone::Full && at == end
 }

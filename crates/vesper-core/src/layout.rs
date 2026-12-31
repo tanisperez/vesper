@@ -1,7 +1,9 @@
 //! Where the windows go: a new one, one that is snapped, and one whose edge moves. In logical pixels.
 
+use serde::{Deserialize, Serialize};
+
 /// A place on the screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Area {
     pub x: i32,
     pub y: i32,
@@ -57,21 +59,94 @@ pub enum Arrow {
 const EDGE: i32 = 2;
 const CORNER: i32 = 4;
 
+/// What is left free around the windows that share a screen.
+pub const GAP: i32 = 8;
+/// Neither of the two parts gets smaller than this.
+const LEAST: f32 = 0.2;
+
+/// How the windows that are side by side share the screen.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Split {
+    pub across: f32,
+    pub down: f32,
+}
+
+impl Default for Split {
+    fn default() -> Self {
+        Self {
+            across: 0.5,
+            down: 0.5,
+        }
+    }
+}
+
+impl Split {
+    /// After the gap moved that much, in the directions of `shares`.
+    pub fn moved(self, screen: Area, moved: (i32, i32), shares: (bool, bool)) -> Self {
+        let part = |now: f32, moved: i32, length: i32, moves: bool| {
+            let room = (length - 3 * GAP).max(1) as f32;
+            if moves {
+                (now + moved as f32 / room).clamp(LEAST, 1.0 - LEAST)
+            } else {
+                now
+            }
+        };
+        Self {
+            across: part(self.across, moved.0, screen.width, shares.0),
+            down: part(self.down, moved.1, screen.height, shares.1),
+        }
+    }
+}
+
 impl Zone {
-    /// Its place in `screen`, the part that the bars leave free. Two halves never leave a pixel between them.
-    pub fn area(self, screen: Area) -> Area {
-        let (left, top) = (screen.width / 2, screen.height / 2);
-        let (x, width) = match self {
-            Zone::Full => (0, screen.width),
-            Zone::Left | Zone::TopLeft | Zone::BottomLeft => (0, left),
-            Zone::Right | Zone::TopRight | Zone::BottomRight => (left, screen.width - left),
+    /// Its place in `screen`, the part that the bars leave free. A full window touches the edges. The others have
+    /// a gap around, and `split` says how much of the screen is at the left and at the top.
+    pub fn area(self, screen: Area, split: Split) -> Area {
+        if self == Zone::Full {
+            return screen;
+        }
+        let part = |start: i32, length: i32, first: bool, last: bool, split: f32| {
+            let room = length - 3 * GAP;
+            let before = (room as f32 * split).round() as i32;
+            match (first, last) {
+                (true, false) => (start + GAP, before),
+                (false, true) => (start + 2 * GAP + before, room - before),
+                _ => (start + GAP, length - 2 * GAP),
+            }
         };
-        let (y, height) = match self {
-            Zone::Full | Zone::Left | Zone::Right => (0, screen.height),
-            Zone::TopLeft | Zone::TopRight => (0, top),
-            Zone::BottomLeft | Zone::BottomRight => (top, screen.height - top),
+        let left = matches!(self, Zone::Left | Zone::TopLeft | Zone::BottomLeft);
+        let top = matches!(self, Zone::TopLeft | Zone::TopRight);
+        let bottom = matches!(self, Zone::BottomLeft | Zone::BottomRight);
+        let (x, width) = part(screen.x, screen.width, left, !left, split.across);
+        let (y, height) = part(screen.y, screen.height, top, bottom, split.down);
+        Area::new(x, y, width, height)
+    }
+
+    /// Whether those edges are of the gap in the middle of the screen: the one between left and right, and the one
+    /// between top and bottom.
+    pub fn shares(self, edges: Edges) -> (bool, bool) {
+        let left = matches!(self, Zone::Left | Zone::TopLeft | Zone::BottomLeft);
+        let right = matches!(self, Zone::Right | Zone::TopRight | Zone::BottomRight);
+        let top = matches!(self, Zone::TopLeft | Zone::TopRight);
+        let bottom = matches!(self, Zone::BottomLeft | Zone::BottomRight);
+        (
+            (left && edges.right) || (right && edges.left),
+            (top && edges.bottom) || (bottom && edges.top),
+        )
+    }
+
+    /// Whether two of them take a part of the same place.
+    pub fn overlaps(self, other: Self) -> bool {
+        let quarters = |zone: Zone| match zone {
+            Zone::Full => 0b1111,
+            Zone::Left => 0b0101,
+            Zone::Right => 0b1010,
+            Zone::TopLeft => 0b0001,
+            Zone::TopRight => 0b0010,
+            Zone::BottomLeft => 0b0100,
+            Zone::BottomRight => 0b1000,
         };
-        Area::new(screen.x + x, screen.y + y, width, height)
+        quarters(self) & quarters(other) != 0
     }
 
     /// The one for a window dragged to an edge of the whole `screen`.
@@ -246,14 +321,46 @@ mod tests {
     };
 
     #[test]
-    fn the_zones_fill_the_screen_without_gaps() {
-        let (left, right) = (Zone::Left.area(SCREEN), Zone::Right.area(SCREEN));
-        assert_eq!((left.x, left.right()), (100, right.x));
-        assert_eq!((right.right(), right.height), (SCREEN.right(), 1037));
-        let (top, bottom) = (Zone::TopRight.area(SCREEN), Zone::BottomRight.area(SCREEN));
-        assert_eq!((top.y, top.bottom()), (44, bottom.y));
-        assert_eq!(bottom.bottom(), SCREEN.bottom());
-        assert_eq!(Zone::Full.area(SCREEN), SCREEN);
+    fn the_zones_fill_the_screen_with_the_same_gap() {
+        let half = Split::default();
+        let area = |zone: Zone| zone.area(SCREEN, half);
+        let (left, right) = (area(Zone::Left), area(Zone::Right));
+        assert_eq!((left.x, left.right() + GAP), (108, right.x));
+        assert_eq!((right.right() + GAP, right.height), (SCREEN.right(), 1021));
+        let (top, bottom) = (area(Zone::TopRight), area(Zone::BottomRight));
+        assert_eq!((top.y, top.bottom() + GAP), (52, bottom.y));
+        assert_eq!(bottom.bottom() + GAP, SCREEN.bottom());
+        assert_eq!(area(Zone::Full), SCREEN);
+    }
+
+    #[test]
+    fn two_windows_share_the_edge_between_them() {
+        let screen = Area::new(0, 0, 1024, 800);
+        let inner = Edges {
+            right: true,
+            ..Edges::default()
+        };
+        assert_eq!(Zone::Left.shares(inner), (true, false));
+        assert_eq!(
+            Zone::Right.shares(inner),
+            (false, false),
+            "the edge of the screen"
+        );
+        let split = Split::default().moved(screen, (100, 50), (true, false));
+        assert_eq!(
+            split,
+            Split {
+                across: 0.6,
+                down: 0.5
+            }
+        );
+        let (left, right) = (
+            Zone::Left.area(screen, split),
+            Zone::Right.area(screen, split),
+        );
+        assert_eq!((left.width, right.x, right.width), (600, 616, 400));
+        assert_eq!(split.moved(screen, (5000, 0), (true, false)).across, 0.8);
+        assert!(Zone::Left.overlaps(Zone::BottomLeft) && !Zone::Left.overlaps(Zone::TopRight));
     }
 
     #[test]

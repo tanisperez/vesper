@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use cosmic_text::{Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Weight};
 use smithay::backend::allocator::Fourcc;
-use smithay::backend::renderer::Color32F;
+use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::memory::{
     MemoryRenderBuffer, MemoryRenderBufferRenderElement,
 };
@@ -15,16 +15,19 @@ use smithay::backend::renderer::element::surface::{
 use smithay::backend::renderer::element::{AsRenderElements as _, Kind, render_elements};
 use smithay::backend::renderer::gles::element::PixelShaderElement;
 use smithay::backend::renderer::gles::{
-    GlesError, GlesPixelProgram, GlesRenderer, Uniform, UniformName, UniformType,
+    GlesError, GlesPixelProgram, GlesRenderer, GlesTexture, Uniform, UniformName, UniformType,
 };
+use smithay::backend::renderer::{Bind as _, Color32F, ExportMem as _, Offscreen as _};
 use smithay::desktop::{LayerSurface, layer_map_for_output};
 use smithay::input::pointer::{CursorImageStatus, CursorImageSurfaceData};
 use smithay::output::Output;
 use smithay::utils::{IsAlive as _, Logical, Physical, Point, Rectangle, Scale, Transform};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::wlr_layer::Layer;
-use vesper_core::layout::Area;
+use vesper_core::layout::{Area, Zone};
+use vesper_core::link::Colors;
 
+use crate::Failure;
 use crate::state::{Vesper, rectangle};
 use crate::windows::{Managed, Place, TITLE_BAR};
 
@@ -46,33 +49,6 @@ const RADIUS: f32 = 10.0;
 const TITLE_SIZE: f32 = 13.0;
 /// How far the shadow of a window goes.
 const SHADOW: i32 = 28;
-
-/// The colors of what Vesper draws, as RGB. The ones of telaio's Indigo in the dark.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Colors {
-    pub bar: [u8; 3],
-    pub text: [u8; 3],
-    /// The title of a window that is not in use.
-    pub faint: [u8; 3],
-    pub hover: [u8; 3],
-    pub danger: [u8; 3],
-    pub border: [u8; 3],
-    pub accent: [u8; 3],
-}
-
-impl Default for Colors {
-    fn default() -> Self {
-        Self {
-            bar: [0x1b, 0x1c, 0x21],
-            text: [0xec, 0xed, 0xf1],
-            faint: [0xa0, 0xa3, 0xae],
-            hover: [0x2b, 0x2d, 0x35],
-            danger: [0xd8, 0x3b, 0x4b],
-            border: [0x3b, 0x3e, 0x48],
-            accent: [0x5b, 0x63, 0xe6],
-        }
-    }
-}
 
 /// A button of a title bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,8 +103,10 @@ pub struct Painter {
     glyphs: SwashCache,
     shadow: GlesPixelProgram,
     preview: GlesPixelProgram,
+    solid: GlesPixelProgram,
     /// It stays between two pictures, so only what changes is drawn.
     zone: Option<PixelShaderElement>,
+    gap: Option<PixelShaderElement>,
 }
 
 /// The distance to a rectangle with round corners, for both programs.
@@ -174,6 +152,13 @@ void main() {
 }
 ";
 
+const SOLID_SHADER: &str = "
+void main() {
+    float far = distance_to(v_coords * size, size * 0.5, size * 0.5, radius);
+    gl_FragColor = vec4(color, 1.0) * (1.0 - smoothstep(-0.5, 0.5, far)) * alpha;
+}
+";
+
 fn tone(color: [u8; 3]) -> [f32; 3] {
     color.map(|part| f32::from(part) / 255.0)
 }
@@ -194,7 +179,9 @@ impl Painter {
             glyphs: SwashCache::new(),
             shadow: renderer.compile_custom_pixel_shader(source(SHADOW_SHADER), &shadow)?,
             preview: renderer.compile_custom_pixel_shader(source(PREVIEW_SHADER), &common)?,
+            solid: renderer.compile_custom_pixel_shader(source(SOLID_SHADER), &common)?,
             zone: None,
+            gap: None,
         })
     }
 
@@ -397,6 +384,64 @@ impl View {
 }
 
 impl Vesper {
+    /// How a window looks, even when it is not on the screen: its size, and its pixels as BGRA. It fits in `room`.
+    pub fn picture(&mut self, id: u32, room: (i32, i32)) -> Option<((i32, i32), Vec<u8>)> {
+        let managed = self.managed(id)?;
+        let (window, outer) = (managed.window.clone(), self.outer_area(managed));
+        let mut backend = self.backend.take()?;
+        let drawn = self.draw_picture(backend.renderer(), &window, outer, room);
+        self.backend = Some(backend);
+        match drawn {
+            Ok(picture) => Some(picture),
+            Err(error) => {
+                log::debug!("a window has no picture: {error}");
+                None
+            }
+        }
+    }
+
+    fn draw_picture(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        window: &smithay::desktop::Window,
+        outer: Area,
+        room: (i32, i32),
+    ) -> Result<((i32, i32), Vec<u8>), Failure> {
+        let (width, height) = (
+            f64::from(outer.width.max(1)),
+            f64::from(outer.height.max(1)),
+        );
+        let scale = (f64::from(room.0) / width)
+            .min(f64::from(room.1) / height)
+            .min(1.0);
+        let size = (
+            (width * scale).round().max(1.0) as i32,
+            (height * scale).round().max(1.0) as i32,
+        );
+        let view = View {
+            origin: (outer.x, outer.y).into(),
+            scale: Scale::from(scale),
+        };
+        let managed = self.by_window(window).ok_or("it is gone")?;
+        let at = view.at(managed.location - window.geometry().loc);
+        let own = window.render_elements::<WaylandSurfaceRenderElement<GlesRenderer>>(
+            renderer, at, view.scale, 1.0,
+        );
+        let mut elements: Vec<Element> = own.into_iter().map(Element::from).collect();
+        self.frame_elements(renderer, window, view, &mut elements);
+        let mut texture: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, size.into())?;
+        let mut target = renderer.bind(&mut texture)?;
+        let mut damage = OutputDamageTracker::new(size, scale, Transform::Normal);
+        damage.render_output(renderer, &mut target, 0, &elements, Color32F::TRANSPARENT)?;
+        let all = Rectangle::from_size(size.into());
+        let copy = renderer.copy_framebuffer(&target, all, Fourcc::Abgr8888)?;
+        let mut pixels = renderer.map_texture(&copy)?.to_vec();
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+        Ok((size, pixels))
+    }
+
     /// Everything that is on a screen, the front first.
     pub fn elements(&mut self, renderer: &mut GlesRenderer, output: &Output) -> Vec<Element> {
         let Some(screen) = self.space.output_geometry(output) else {
@@ -422,6 +467,7 @@ impl Vesper {
             elements.extend(own.into_iter().map(Element::from));
             self.frame_elements(renderer, window, view, &mut elements);
             if place == 0 {
+                self.gap_element(view, &mut elements);
                 self.preview_element(view, &mut elements);
             }
             if covered.is_some_and(|id| {
@@ -529,7 +575,7 @@ impl Vesper {
             active: active == Some(managed.id),
             hovered: managed.frame.hovered,
             resizable: managed.resizable(),
-            square: managed.place != Place::Free,
+            square: managed.place == Place::Zone(Zone::Full),
             colors: painter.colors,
         };
         if managed
@@ -557,10 +603,37 @@ impl Vesper {
                 Err(error) => log::warn!("a title bar is not drawn: {error}"),
             }
         }
-        if managed.place == Place::Free {
+        if managed.place != Place::Zone(Zone::Full) {
             let shadow = shadow(managed, outer, painter, active, view);
             elements.push(shadow.into());
         }
+    }
+
+    fn gap_element(&mut self, view: View, elements: &mut Vec<Element>) {
+        let Some(painter) = &mut self.painter else {
+            return;
+        };
+        let Some(area) = self.moving_gap.map(rectangle) else {
+            painter.gap = None;
+            return;
+        };
+        let area = Rectangle::new(area.loc - view.origin, area.size);
+        let gap = painter.gap.get_or_insert_with(|| {
+            let uniforms = vec![
+                Uniform::new("radius", 3.0),
+                Uniform::new("color", tone(painter.colors.accent)),
+            ];
+            PixelShaderElement::new(
+                painter.solid.clone(),
+                area,
+                None,
+                1.0,
+                uniforms,
+                Kind::Unspecified,
+            )
+        });
+        gap.resize(area, None);
+        elements.push(gap.clone().into());
     }
 
     fn preview_element(&mut self, view: View, elements: &mut Vec<Element>) {
@@ -571,9 +644,7 @@ impl Vesper {
             painter.zone = None;
             return;
         };
-        let mut area = Rectangle::new(area.loc - view.origin, area.size);
-        area.loc += Point::from((8, 8));
-        area.size -= (16, 16).into();
+        let area = Rectangle::new(area.loc - view.origin, area.size);
         let zone = painter.zone.get_or_insert_with(|| {
             let uniforms = vec![
                 Uniform::new("radius", RADIUS),

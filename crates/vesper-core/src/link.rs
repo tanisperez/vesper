@@ -1,0 +1,164 @@
+//! What the compositor and the shell tell each other, over a socket that only they have: the shell gets its end
+//! as its standard input. Each message is the length of both parts, the message in JSON, and the pixels when it
+//! has them.
+
+use std::io::{Error, ErrorKind, Read, Result, Write};
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use crate::layout::Area;
+
+/// From the compositor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Event {
+    /// The windows to choose from, or nothing when it is over.
+    Choose(Option<Chooser>),
+    /// How a window looks. Its pixels are BGRA.
+    Picture { id: u32, width: u32, height: u32 },
+    /// The start menu was asked for with its key, on the screen of that point.
+    Menu { x: i32, y: i32 },
+}
+
+/// From the shell.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Request {
+    /// The colors for what the compositor draws.
+    Colors(Colors),
+    /// The user clicked one of the windows to choose from, or the button that closes it.
+    Take(u32),
+    Close(u32),
+    /// They clicked out of them.
+    Cancel,
+}
+
+/// Some windows to choose one from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Chooser {
+    pub reason: Reason,
+    pub choices: Vec<Choice>,
+    pub selected: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reason {
+    /// To change to it, with Alt+Tab.
+    Switch,
+    /// The same, only for the windows of an application. It has the name of the key.
+    SwitchSame(String),
+    /// To fill the other half of the screen, whose place it has.
+    Fill(Area),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Choice {
+    pub id: u32,
+    pub title: String,
+    pub app_id: String,
+    /// The number of its desktop when it is in another one. The first is 1.
+    pub desktop: Option<usize>,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// The colors of what the compositor draws, as RGB. By default the ones of telaio's Indigo in the dark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Colors {
+    /// The title bar of a window.
+    pub bar: [u8; 3],
+    pub text: [u8; 3],
+    /// The title of a window that is not in use.
+    pub faint: [u8; 3],
+    pub hover: [u8; 3],
+    pub danger: [u8; 3],
+    pub border: [u8; 3],
+    pub accent: [u8; 3],
+}
+
+impl Default for Colors {
+    fn default() -> Self {
+        Self {
+            bar: [0x1b, 0x1c, 0x21],
+            text: [0xec, 0xed, 0xf1],
+            faint: [0xa0, 0xa3, 0xae],
+            hover: [0x2b, 0x2d, 0x35],
+            danger: [0xd8, 0x3b, 0x4b],
+            border: [0x3b, 0x3e, 0x48],
+            accent: [0x5b, 0x63, 0xe6],
+        }
+    }
+}
+
+/// More than this is not a message.
+const MOST_TEXT: usize = 1 << 20;
+const MOST_PIXELS: usize = 1 << 26;
+
+pub fn write(to: &mut impl Write, message: &impl Serialize, pixels: &[u8]) -> Result<()> {
+    let text = serde_json::to_vec(message)?;
+    let long = |part: &[u8]| u32::try_from(part.len()).map_err(|_| wrong("it is too long"));
+    let mut all = Vec::with_capacity(8 + text.len() + pixels.len());
+    all.extend(long(&text)?.to_le_bytes());
+    all.extend(long(pixels)?.to_le_bytes());
+    all.extend(text);
+    all.extend(pixels);
+    to.write_all(&all)?;
+    to.flush()
+}
+
+/// Waits for the next one.
+pub fn read<T: DeserializeOwned>(from: &mut impl Read) -> Result<(T, Vec<u8>)> {
+    let mut length = || -> Result<usize> {
+        let mut bytes = [0; 4];
+        from.read_exact(&mut bytes)?;
+        Ok(u32::from_le_bytes(bytes) as usize)
+    };
+    let (text, pixels) = (length()?, length()?);
+    if text > MOST_TEXT || pixels > MOST_PIXELS {
+        return Err(wrong("it is too long"));
+    }
+    let mut part = |length| -> Result<Vec<u8>> {
+        let mut bytes = vec![0; length];
+        from.read_exact(&mut bytes)?;
+        Ok(bytes)
+    };
+    let text = part(text)?;
+    Ok((serde_json::from_slice(&text)?, part(pixels)?))
+}
+
+fn wrong(why: &str) -> Error {
+    Error::new(ErrorKind::InvalidData, why)
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn what_is_written_is_read() -> Result<()> {
+        let picture = Event::Picture {
+            id: 7,
+            width: 1,
+            height: 2,
+        };
+        let mut wire = Vec::new();
+        write(&mut wire, &picture, &[1, 2, 3, 4, 5, 6, 7, 8])?;
+        write(&mut wire, &Event::Choose(None), &[])?;
+        let mut from = wire.as_slice();
+        assert_eq!(read(&mut from)?, (picture, vec![1, 2, 3, 4, 5, 6, 7, 8]));
+        assert_eq!(read(&mut from)?, (Event::Choose(None), Vec::new()));
+        assert!(read::<Event>(&mut from).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_wrong_length_does_not_take_the_memory() {
+        let wire = [0xff; 64];
+        let read = read::<Request>(&mut wire.as_slice());
+        assert_eq!(
+            read.map_err(|error| error.kind()),
+            Err(ErrorKind::InvalidData)
+        );
+    }
+}
