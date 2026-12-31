@@ -111,3 +111,13 @@ bar.percent:
   es: "%{percent} %"
   gl: "%{percent} %"
   it: "%{percent}%"
+bar.windows.one:
+  en: "%{count} window"
+  es: "%{count} ventana"
+  gl: "%{count} xanela"
+  it: "%{count} finestra"
+bar.windows.other:
+  en: "%{count} windows"
+  es: "%{count} ventanas"
+  gl: "%{count} xanelas"
+  it: "%{count} finestre"

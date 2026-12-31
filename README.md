@@ -6,12 +6,17 @@ A Wayland desktop for Linux, written in Rust with [gpui-kit](https://crates.io/c
 It is at its very beginning. Today it is only a bar, `vesper-shell`, that runs on a desktop with
 wlr-layer-shell, such as KDE Plasma or Sway.
 
+The bar shows the pinned applications and the ones with windows, with a mark for each window. A click
+starts an application, switches to its window or minimizes it, and goes to the next one when there are
+several. A middle click starts it again.
+
 ## Building from source
 
 Rust stable and the Wayland, xkbcommon, fontconfig and Vulkan development packages are needed.
 
 ```
-make run
+make run       # try it, Ctrl+C closes it
+make install   # to ~/.local/bin/vesper-shell
 ```
 
 ## Settings

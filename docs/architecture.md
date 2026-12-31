@@ -1,15 +1,16 @@
 # Architecture
 
 ```
-vesper-shell (gpui)  ──> vesper-system ──> vesper-core
-      │
+vesper-shell (gpui)  ──> vesper-system  ──> vesper-core
+      │              ──> vesper-windows ──> vesper-core
       └──> vesper-cli
 ```
 
 | Crate | What it has | IO |
 | --- | --- | --- |
-| `vesper-core` | The model: position and shape of the bar, the minutes of the clock, the battery | No |
+| `vesper-core` | The model: position and shape of the bar, the minutes of the clock, the battery, what a click does | No |
 | `vesper-system` | The desktop entries, starting an application, the battery of `/sys` | Yes |
+| `vesper-windows` | The open windows, and bringing one to the front or minimizing it | Wayland |
 | `vesper-cli` | `--help`, `--version` and who Vesper is (`IDENTITY`) | Output only |
 | `vesper-shell` | The windows. `state/` has the settings and the texts, `views/` the bar | Settings |
 
@@ -24,9 +25,28 @@ Each screen has a window of the kind `WindowKind::LayerShell` of gpui, in the `T
 
 The view does not use the `Root` of gpui-kit, which is for windows with dialogs and draws a frame.
 
+## The windows
+
+`vesper-windows` has a Wayland connection of its own, apart from gpui's, and a thread that sleeps on it.
+Wayland has no common protocol for this, so there are two, and the first one that the compositor offers is
+used:
+
+- `org_kde_plasma_window_management`, from its version 13: KWin 6.8 says nothing of the windows to the
+  older ones.
+- `zwlr_foreign_toplevel_manager_v1`, of Sway and the compositors of wlroots. Vesper's own compositor will
+  have it.
+
+Without any of them the bar only starts applications. The bars of all the screens share one `Tasks`, with the
+windows. A window belongs to the application whose id or `StartupWMClass` is its `app_id`. The entry of one
+that is not pinned is looked up once, in the background.
+
+The titles are not kept: a terminal may change its own many times a second, and each change would draw the
+bar.
+
 ## What wakes the shell
 
-One timer, at each change of minute: it updates the time and reads the battery again.
+- One timer, at each change of minute: it updates the time and reads the battery again.
+- A window that opens, closes or changes its state.
 
 ## Files
 

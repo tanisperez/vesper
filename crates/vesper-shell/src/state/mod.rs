@@ -3,3 +3,4 @@
 pub mod date;
 pub mod locale;
 pub mod settings;
+pub mod taskbar;

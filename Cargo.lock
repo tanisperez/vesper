@@ -7283,6 +7283,7 @@ dependencies = [
 name = "vesper-shell"
 version = "0.1.0-dev"
 dependencies = [
+ "async-channel",
  "chrono",
  "gpui-kit",
  "log",
@@ -7294,6 +7295,7 @@ dependencies = [
  "vesper-cli",
  "vesper-core",
  "vesper-system",
+ "vesper-windows",
 ]
 
 [[package]]
@@ -7305,6 +7307,17 @@ dependencies = [
  "pretty_assertions",
  "tempfile",
  "vesper-core",
+]
+
+[[package]]
+name = "vesper-windows"
+version = "0.1.0-dev"
+dependencies = [
+ "log",
+ "vesper-core",
+ "wayland-client",
+ "wayland-protocols-plasma",
+ "wayland-protocols-wlr",
 ]
 
 [[package]]

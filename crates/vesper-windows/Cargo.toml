@@ -1,0 +1,18 @@
+[package]
+name = "vesper-windows"
+description = "The open windows of the session, from the compositor, and what can be asked of them. No gpui."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+vesper-core = { path = "../vesper-core" }
+wayland-client = { workspace = true }
+wayland-protocols-plasma = { workspace = true }
+wayland-protocols-wlr = { workspace = true }
+log = { workspace = true }
+
+[lints]
+workspace = true

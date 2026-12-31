@@ -1,11 +1,17 @@
 //! The UI language: `telaio-app` has the languages, the system detection and the `language`
-//! setting; this adds the tests of Vesper's own tables. The
+//! setting; this adds the plural helper, which reads Vesper's own tables. The
 //! translations live in `crates/vesper-shell/locales/` and are looked up with `t!`.
 //!
 //! The locale is process wide (`rust_i18n::set_locale`), so no test may call [`apply`]: tests
 //! that need a language pass `locale = "xx"` to `t!` instead.
 
 pub use telaio_app::language::*;
+
+/// The translation of the plural keys `<key>.one` and `<key>.other` for `count`, with `count`
+/// available in the text as `%{count}`, formatted for the current language.
+pub fn plural(key: &str, count: usize) -> String {
+    telaio_app::plural!(key, count)
+}
 
 #[cfg(test)]
 #[allow(clippy::expect_used)]

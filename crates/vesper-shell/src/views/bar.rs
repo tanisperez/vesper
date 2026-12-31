@@ -1,7 +1,5 @@
 //! The bar: the applications, the battery and the clock.
 
-use std::sync::Arc;
-
 use chrono::{DateTime, Local, Timelike as _};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, h_flex};
@@ -13,23 +11,16 @@ use telaio_ui::PaletteExt as _;
 use vesper_core::bar::{HEIGHT, Position, Shape};
 use vesper_core::battery::{Battery, Level};
 use vesper_core::clock;
-use vesper_system::applications::Application;
 use vesper_system::power;
 
-use crate::state::date;
+use super::Tasks;
 use crate::state::settings::Settings;
+use crate::state::taskbar::Item;
+use crate::state::{date, locale};
 use crate::theme::metrics;
 
 /// The name the compositor sees, for its own rules.
 const NAMESPACE: &str = "vesper-bar";
-
-/// An application of the bar with its icon.
-#[derive(Clone)]
-pub struct Shortcut {
-    pub application: Application,
-    /// `None` when the icon theme has none for it.
-    pub icon: Option<Arc<RenderImage>>,
-}
 
 /// The window of the bar on a screen. The compositor keeps the other windows out of its place.
 pub fn window_options(
@@ -79,7 +70,7 @@ pub fn window_options(
 pub struct Bar {
     position: Position,
     shape: Shape,
-    shortcuts: Vec<Shortcut>,
+    tasks: Entity<Tasks>,
     battery: Option<Battery>,
     now: DateTime<Local>,
     _minutes: Task<()>,
@@ -88,24 +79,41 @@ pub struct Bar {
 impl Bar {
     pub fn new(
         settings: &Settings,
-        shortcuts: Vec<Shortcut>,
+        tasks: Entity<Tasks>,
         battery: Option<Battery>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        cx.observe_in(&tasks, window, |bar, _, window, cx| {
+            bar.fit(window, cx);
+            cx.notify();
+        })
+        .detach();
         Self {
             position: settings.position,
             shape: settings.shape,
-            shortcuts,
+            tasks,
             battery,
             now: Local::now(),
             _minutes: every_minute(cx),
         }
     }
 
-    fn app(&self, index: usize, shortcut: &Shortcut, cx: &App) -> impl IntoElement + use<> {
+    /// Gives a floating bar the width of what it shows. The compositor decides the one of a full bar.
+    fn fit(&self, window: &mut Window, cx: &App) {
+        if self.shape == Shape::Full {
+            return;
+        }
+        let apps = self.tasks.read(cx).bar.len();
+        let width = px(metrics::floating_width(apps, self.battery.is_some()));
+        if window.viewport_size().width != width {
+            window.resize(size(width, px(HEIGHT)));
+        }
+    }
+
+    fn app(&self, index: usize, item: &Item, hovered: bool, cx: &App) -> impl IntoElement + use<> {
         let palette = cx.palette();
-        let application = shortcut.application.clone();
-        let picture = match &shortcut.icon {
+        let picture = match &item.shortcut.icon {
             Some(icon) => img(icon.clone())
                 .size(px(metrics::APP_ICON))
                 .into_any_element(),
@@ -114,10 +122,17 @@ impl Bar {
                 .text_color(palette.fg_muted)
                 .into_any_element(),
         };
+        let name = &item.shortcut.application.name;
+        let label = match item.windows {
+            0 => name.clone(),
+            count => format!("{name}, {}", locale::plural("bar.windows", count)),
+        };
+        let (click, another) = (self.tasks.clone(), self.tasks.clone());
         div()
             .id(("app", index))
             .role(Role::Button)
-            .aria_label(application.name.clone())
+            .aria_label(label)
+            .relative()
             .flex_none()
             .w(px(metrics::APP_BUTTON_WIDTH))
             .h(px(metrics::APP_BUTTON_HEIGHT))
@@ -125,10 +140,19 @@ impl Bar {
             .items_center()
             .justify_center()
             .rounded(px(metrics::RADIUS_MD))
-            .hover(|style| style.bg(palette.hover))
+            .when(item.active, |button| button.bg(palette.pressed))
+            .when(hovered && !item.active, |button| {
+                button.hover(|style| style.bg(palette.hover))
+            })
             .active(|style| style.bg(palette.pressed))
-            .child(picture)
-            .on_click(move |_, _, cx| start(application.clone(), cx))
+            .child(div().mb(px(metrics::APP_ICON_LIFT)).child(picture))
+            .children((item.windows > 0).then(|| marks(item, cx)))
+            .on_click(move |_, _, cx| click.read(cx).click(index, cx))
+            .on_aux_click(move |event, _, cx| {
+                if event.is_middle_click() {
+                    another.read(cx).start_another(index, cx);
+                }
+            })
     }
 
     fn battery(&self, battery: Battery, cx: &App) -> impl IntoElement + use<> {
@@ -179,12 +203,16 @@ impl Bar {
 }
 
 impl Render for Bar {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         log::trace!("render of the bar");
         let palette = cx.palette();
         let fonts = telaio_ui::Fonts::default();
         let border = px(metrics::BAR_BORDER);
-        let apps = self.shortcuts.iter().enumerate();
+        // gpui keeps the last place of the pointer when it leaves a window, and what was under it would
+        // stay lit.
+        let hovered = window.is_window_hovered();
+        let tasks = self.tasks.read(cx);
+        let apps = tasks.bar.items().enumerate();
         h_flex()
             .size_full()
             .px(px(metrics::BAR_PADDING))
@@ -203,23 +231,41 @@ impl Render for Bar {
                     bar.border_t(border).border_color(palette.border)
                 }
             })
-            .children(apps.map(|(index, shortcut)| self.app(index, shortcut, cx)))
+            .children(apps.map(|(index, item)| self.app(index, &item, hovered, cx)))
             .child(div().flex_1())
             .children(self.battery.map(|battery| self.battery(battery, cx)))
             .child(self.clock(cx))
     }
 }
 
-/// Starts an application without stopping the bar.
-fn start(application: Application, cx: &App) {
-    log::info!("start {}", application.id);
-    cx.background_executor()
-        .spawn(async move {
-            if let Err(error) = application.launch() {
-                log::warn!("could not start {}: {error}", application.id);
-            }
-        })
-        .detach();
+/// A mark for each window of an application. The first one is longer in the active one.
+fn marks(item: &Item, cx: &App) -> impl IntoElement + use<> {
+    let palette = cx.palette();
+    let active = item.active;
+    let color = if active {
+        palette.accent
+    } else {
+        palette.fg_muted
+    };
+    h_flex()
+        .absolute()
+        .left_0()
+        .right_0()
+        .bottom(px(metrics::DOT_BOTTOM))
+        .justify_center()
+        .gap(px(metrics::DOT_GAP))
+        .children((0..item.windows.min(metrics::DOTS_MAX)).map(move |place| {
+            let width = if active && place == 0 {
+                metrics::DOT_ACTIVE
+            } else {
+                metrics::DOT
+            };
+            div()
+                .w(px(width))
+                .h(px(metrics::DOT))
+                .rounded(px(metrics::DOT / 2.0))
+                .bg(color)
+        }))
 }
 
 /// Updates the time and the battery once a minute. In between the bar does nothing.

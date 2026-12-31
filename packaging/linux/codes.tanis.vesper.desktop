@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vesper
+Comment=The bar of the Vesper desktop
+Comment[es]=La barra del escritorio Vesper
+Comment[gl]=A barra do escritorio Vesper
+Comment[it]=La barra del desktop Vesper
+Exec=vesper-shell
+Terminal=false
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management

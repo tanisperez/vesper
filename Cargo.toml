@@ -22,6 +22,12 @@ dirs = "6"
 # Already built by gpui-component (translations); same version.
 rust-i18n = "4.2"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# The list of windows, over a Wayland connection of its own. The versions gpui already builds.
+wayland-client = "0.31"
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# From the thread of the windows to the bar. Already built by gpui.
+async-channel = "2.5"
 pretty_assertions = "1.4"
 tempfile = "3"
 

@@ -10,9 +10,10 @@ rust_i18n::i18n!("locales", fallback = "en");
 use std::cell::Cell;
 use std::process::ExitCode;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui_kit::*;
-use telaio_app::program_icons::{Program, ProgramIcons};
+use telaio_app::program_icons::ProgramIcons;
 use telaio_app::{logging, window};
 use telaio_ui::ThemeChoice;
 use vesper_cli::IDENTITY;
@@ -21,7 +22,8 @@ use vesper_system::{applications, power};
 
 use state::locale as language;
 use state::settings::{self, Settings};
-use views::{Bar, Shortcut};
+use state::taskbar::Shortcut;
+use views::{Bar, Tasks};
 
 /// The icons are drawn at twice their size, for the screens with a scale.
 const ICON_PIXELS: u32 = 2 * theme::metrics::APP_ICON as u32;
@@ -64,23 +66,24 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let renderer = cx.update(|cx| cx.svg_renderer());
     let ids = settings.pinned.clone();
     let language = language::resolve(settings.language).code();
-    let (shortcuts, battery) = cx
+    let (icons, pinned, battery) = cx
         .background_executor()
-        .spawn(async move { (shortcuts(&ids, language, renderer), power::battery()) })
+        .spawn(async move {
+            let icons = Arc::new(ProgramIcons::load(renderer, ICON_PIXELS));
+            let pinned = pinned(&ids, language, &icons);
+            (icons, pinned, power::battery())
+        })
         .await;
     let screens: Vec<DisplayId> =
         cx.update(|cx| cx.displays().iter().map(|screen| screen.id()).collect());
-    log::info!(
-        "{} screens, {} applications",
-        screens.len(),
-        shortcuts.len()
-    );
+    log::info!("{} screens, {} applications", screens.len(), pinned.len());
+    let tasks = cx.new(|cx| Tasks::new(pinned, icons, language, cx));
     // Before the compositor names the screens, it chooses where the only bar goes.
     if screens.is_empty() {
-        return open_bar(&settings, None, shortcuts, battery, cx).await;
+        return open_bar(&settings, None, tasks, battery, cx).await;
     }
     for screen in screens {
-        open_bar(&settings, Some(screen), shortcuts.clone(), battery, cx).await?;
+        open_bar(&settings, Some(screen), tasks.clone(), battery, cx).await?;
     }
     Ok(())
 }
@@ -88,36 +91,26 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
 async fn open_bar(
     settings: &Settings,
     screen: Option<DisplayId>,
-    shortcuts: Vec<Shortcut>,
+    tasks: Entity<Tasks>,
     battery: Option<Battery>,
     cx: &mut AsyncApp,
 ) -> Result<()> {
-    let options = views::window_options(settings, screen, shortcuts.len(), battery.is_some());
+    let apps = tasks.read_with(cx, |tasks, _| tasks.bar.len());
+    let options = views::window_options(settings, screen, apps, battery.is_some());
     let settings = settings.clone();
     let opened = cx.open_window(options, move |window, cx| {
         settings.theme.apply(Some(window), cx);
         let follows = settings.theme == ThemeChoice::System;
         window::follow_system_appearance(window, move |_| follows);
-        cx.new(|cx| Bar::new(&settings, shortcuts, battery, cx))
+        cx.new(|cx| Bar::new(&settings, tasks, battery, window, cx))
     });
     opened.await?;
     Ok(())
 }
 
-fn shortcuts(ids: &[String], language: &str, renderer: SvgRenderer) -> Vec<Shortcut> {
-    let icons = ProgramIcons::load(renderer, ICON_PIXELS);
+fn pinned(ids: &[String], language: &str, icons: &ProgramIcons) -> Vec<Shortcut> {
     applications::find(ids, language)
         .into_iter()
-        .map(|application| {
-            let program = Program {
-                name: application.program().to_string(),
-                path: application.command.first().map(|path| path.as_str().into()),
-                command: None,
-            };
-            Shortcut {
-                icon: icons.find(&program),
-                application,
-            }
-        })
+        .map(|application| views::shortcut(application, icons))
         .collect()
 }

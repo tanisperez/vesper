@@ -18,9 +18,27 @@ pub struct Application {
     pub name: String,
     /// The program and its arguments.
     pub command: Vec<String>,
+    /// What its windows call themselves, when it is not the id.
+    pub window_class: Option<String>,
 }
 
 impl Application {
+    /// One that is only known by its windows, without an entry in the menus. It cannot be started.
+    pub fn unknown(app_id: &str) -> Self {
+        Self {
+            id: app_id.to_string(),
+            name: app_id.to_string(),
+            command: Vec::new(),
+            window_class: None,
+        }
+    }
+
+    /// Whether a window is of this application, by what the window calls itself.
+    pub fn owns(&self, app_id: &str) -> bool {
+        let is = |name: &str| name.eq_ignore_ascii_case(app_id);
+        is(&self.id) || self.window_class.as_deref().is_some_and(is)
+    }
+
     /// The name of the file of its program.
     pub fn program(&self) -> &str {
         let program = self.command.first().map_or("", String::as_str);
@@ -64,6 +82,29 @@ pub fn find(ids: &[String], language: &str) -> Vec<Application> {
         .collect()
 }
 
+/// The application of a window, [`Application::unknown`] when no entry has it. It may read every entry,
+/// so ask only once for each application.
+pub fn of_window(app_id: &str, language: &str) -> Application {
+    of_window_in(&folders(), app_id, language).unwrap_or_else(|| Application::unknown(app_id))
+}
+
+fn of_window_in(folders: &[PathBuf], app_id: &str, language: &str) -> Option<Application> {
+    find_in(folders, app_id, language).or_else(|| {
+        let files = folders
+            .iter()
+            .filter_map(|folder| fs::read_dir(folder).ok());
+        files
+            .flatten()
+            .flatten()
+            .filter_map(|file| {
+                let name = file.file_name().into_string().ok()?;
+                // Through its id, so an entry of the user still hides the one of the system.
+                find_in(folders, name.strip_suffix(".desktop")?, language)
+            })
+            .find(|application| application.owns(app_id))
+    })
+}
+
 /// Where the entries are, the ones of the user first.
 fn folders() -> Vec<PathBuf> {
     let system = env::var("XDG_DATA_DIRS").unwrap_or_default();
@@ -104,6 +145,9 @@ fn parse(id: &str, text: &str, language: &str, path: &Path) -> Option<Applicatio
         id: id.to_string(),
         name: name.to_string(),
         command,
+        window_class: value("StartupWMClass")
+            .filter(|class| !class.is_empty())
+            .map(str::to_string),
     })
 }
 
@@ -241,6 +285,34 @@ Exec=horreo --new
     }
 
     #[test]
+    fn a_window_finds_its_application() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let folders = [folder.path().to_path_buf()];
+        let write = |name: &str, text: &str| {
+            fs::write(folder.path().join(name), text).expect("a file");
+        };
+        write("codes.tanis.horreo.desktop", HORREO);
+        write(
+            "editor.desktop",
+            "[Desktop Entry]\nName=Editor\nExec=ed\nStartupWMClass=Editor-Window\n",
+        );
+        let id = |app_id| of_window_in(&folders, app_id, "en").map(|found| found.id);
+        assert_eq!(
+            id("codes.tanis.horreo").as_deref(),
+            Some("codes.tanis.horreo")
+        );
+        assert_eq!(id("editor-window").as_deref(), Some("editor"));
+        assert_eq!(
+            id("Codes.Tanis.Horreo").as_deref(),
+            Some("codes.tanis.horreo")
+        );
+        assert_eq!(id("other"), None);
+        let unknown = Application::unknown("other");
+        assert!(unknown.owns("other") && !unknown.owns(""));
+        assert!(unknown.launch().is_err());
+    }
+
+    #[test]
     fn an_application_starts() {
         let folder = tempfile::tempdir().expect("a folder");
         let made = folder.path().join("made");
@@ -248,6 +320,7 @@ Exec=horreo --new
             id: String::new(),
             name: String::new(),
             command: vec!["touch".to_string(), made.to_string_lossy().into_owned()],
+            window_class: None,
         };
         application.launch().expect("touch starts");
         for _ in 0..200 {

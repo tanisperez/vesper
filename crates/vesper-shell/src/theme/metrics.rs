@@ -12,6 +12,15 @@ pub const BAR_BORDER: f32 = 1.0;
 pub const APP_BUTTON_WIDTH: f32 = 36.0;
 pub const APP_BUTTON_HEIGHT: f32 = 40.0;
 pub const APP_ICON: f32 = 24.0;
+/// The mark of each window under the icon, the one of the active application longer.
+pub const DOT: f32 = 4.0;
+pub const DOT_ACTIVE: f32 = 14.0;
+pub const DOT_GAP: f32 = 3.0;
+pub const DOT_BOTTOM: f32 = 2.0;
+/// The ones that fit under an icon. More windows show no more marks.
+pub const DOTS_MAX: usize = 4;
+/// How much higher than the center the icon is, to leave room for them.
+pub const APP_ICON_LIFT: f32 = 4.0;
 /// The parts on the right.
 pub const STATUS_HEIGHT: f32 = 36.0;
 pub const STATUS_ICON: f32 = 18.0;
@@ -38,6 +47,12 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    #[test]
+    fn the_marks_fit_under_an_icon() {
+        let others = (DOTS_MAX - 1) as f32 * (DOT_GAP + DOT);
+        assert!(DOT_ACTIVE + others <= APP_BUTTON_WIDTH);
+    }
 
     #[test]
     fn a_floating_bar_grows_with_what_it_shows() {
