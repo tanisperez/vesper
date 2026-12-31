@@ -36,6 +36,9 @@ pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
 pub const FLOATING_GAP: f32 = 24.0;
 
+/// The button of a desktop, and the space at both sides of all of them.
+pub const DESKTOP: f32 = 24.0;
+pub const DESKTOPS_PADDING: f32 = 4.0;
 /// The button of the start menu and the line after it.
 pub const START_BUTTON: f32 = 40.0;
 pub const START_STAR: f32 = 18.0;
@@ -125,6 +128,17 @@ pub fn floating_width(apps: usize, status: f32) -> f32 {
     2.0 * (BAR_PADDING + BAR_BORDER) + start + apps + FLOATING_GAP + BAR_GAP + status + CLOCK_WIDTH
 }
 
+/// The width of the desktops, with the line after them.
+pub fn desktops_width(count: usize) -> f32 {
+    match count {
+        0 => 0.0,
+        _ => {
+            let buttons = count as f32 * (DESKTOP + BAR_GAP) - BAR_GAP;
+            buttons + 2.0 * DESKTOPS_PADDING + START_LINE_SPACE + 2.0 * BAR_GAP
+        }
+    }
+}
+
 /// The width of what is between the applications and the clock.
 pub fn status_width(icons: usize, battery: bool) -> f32 {
     let battery = if battery {
@@ -153,6 +167,12 @@ mod tests {
         assert_eq!(panel_left(1600.0, 1524.0, 300.0, 8.0), 1292.0);
         assert_eq!(panel_left(1600.0, 20.0, 300.0, 8.0), 8.0);
         assert_eq!(panel_left(200.0, 100.0, 300.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn the_desktops_only_take_room_when_they_are_there() {
+        assert_eq!(desktops_width(0), 0.0);
+        assert_eq!(desktops_width(3), 3.0 * 24.0 + 2.0 * 2.0 + 8.0 + 13.0 + 4.0);
     }
 
     #[test]

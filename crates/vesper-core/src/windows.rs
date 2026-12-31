@@ -12,6 +12,42 @@ pub struct Window {
     pub minimized: bool,
 }
 
+/// A virtual desktop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Desktop {
+    /// Given by Vesper, never used twice.
+    pub id: u64,
+    pub name: String,
+    pub active: bool,
+}
+
+/// What the compositor tells of the session.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Session {
+    pub windows: Vec<Window>,
+    /// In their order. Empty when the compositor does not tell them.
+    pub desktops: Vec<Desktop>,
+}
+
+/// What each desktop shows in the bar: its number. When the names already are numbers, as in Sway, those
+/// are the ones that count, and the other names show their first letters.
+pub fn marks(desktops: &[Desktop]) -> Vec<String> {
+    let numbered = desktops
+        .iter()
+        .any(|desktop| desktop.name.parse::<u32>().is_ok());
+    let marks = desktops.iter().enumerate().map(|(place, desktop)| {
+        let name = &desktop.name;
+        if !numbered || name.is_empty() {
+            (place + 1).to_string()
+        } else if name.parse::<u32>().is_ok() {
+            name.clone()
+        } else {
+            name.chars().take(2).collect()
+        }
+    });
+    marks.collect()
+}
+
 /// What a click asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Click {
@@ -112,5 +148,20 @@ mod tests {
         recents.update(&windows(&[1, 3, 9], 9));
         let own = windows(&[1, 3], 0);
         assert_eq!(click_on(&own, &recents), Click::Activate(3));
+    }
+
+    #[test]
+    fn the_desktops_show_their_numbers() {
+        let shown = |names: &[&str]| {
+            let desktops = names.iter().map(|name| Desktop {
+                id: 0,
+                name: name.to_string(),
+                active: false,
+            });
+            marks(&desktops.collect::<Vec<_>>())
+        };
+        assert_eq!(shown(&["Desktop 1", "Mail", ""]), ["1", "2", "3"]);
+        assert_eq!(shown(&["2", "10", "web"]), ["2", "10", "we"]);
+        assert!(shown(&[]).is_empty());
     }
 }

@@ -166,3 +166,8 @@ bar.start:
   es: "Menú de inicio"
   gl: "Menú de inicio"
   it: "Menu di avvio"
+bar.desktop:
+  en: "Desktop %{number}"
+  es: "Escritorio %{number}"
+  gl: "Escritorio %{number}"
+  it: "Desktop %{number}"

@@ -16,6 +16,7 @@ use vesper_core::battery::{Battery, Level};
 use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
 use vesper_core::sound::Volume;
+use vesper_core::windows::{Desktop, marks};
 use vesper_system::sound::{Request, Target};
 
 use super::Shared;
@@ -130,6 +131,14 @@ impl Bar {
         Some(output.volume)
     }
 
+    /// The desktops to show: a single one says nothing.
+    fn desktops<'a>(&self, cx: &'a App) -> &'a [Desktop] {
+        match self.shared.tasks.read(cx).desktops.as_slice() {
+            [_] => &[],
+            desktops => desktops,
+        }
+    }
+
     /// Gives a floating bar the width of what it shows. The compositor decides the one of a full bar.
     fn fit(&self, window: &mut Window, cx: &App) {
         if self.shape == Shape::Full {
@@ -144,7 +153,8 @@ impl Bar {
         let icons = icons.into_iter().filter(|shown| *shown).count();
         let width = px(metrics::floating_width(
             apps,
-            metrics::status_width(icons, self.battery(cx).is_some()),
+            metrics::desktops_width(self.desktops(cx).len())
+                + metrics::status_width(icons, self.battery(cx).is_some()),
         ));
         if window.viewport_size().width != width {
             window.resize(size(width, px(HEIGHT)));
@@ -186,7 +196,7 @@ impl Bar {
             })
             .active(|style| style.bg(palette.pressed))
             .child(div().mb(px(metrics::APP_ICON_LIFT)).child(picture))
-            .children((item.windows > 0).then(|| marks(item, cx)))
+            .children((item.windows > 0).then(|| dots(item, cx)))
             .on_click(move |_, _, cx| click.read(cx).click(index, cx))
             .on_aux_click(move |event, _, cx| {
                 if event.is_middle_click() {
@@ -312,6 +322,53 @@ impl Bar {
             .w(px(metrics::START_BUTTON))
             .when(open, |button| button.bg(palette.accent_subtle))
             .child(star(metrics::START_STAR, palette.accent_text))
+    }
+
+    fn pager(&self, hovered: bool, cx: &App) -> Option<impl IntoElement + use<>> {
+        let palette = cx.palette();
+        let desktops = self.desktops(cx);
+        let named = desktops.iter().zip(marks(desktops)).enumerate();
+        let buttons = named.map(|(place, (desktop, mark))| {
+            let (tasks, id) = (self.shared.tasks.clone(), desktop.id);
+            let color = match desktop.active {
+                true => palette.accent_text,
+                false => palette.fg_muted,
+            };
+            h_flex()
+                .id(("desktop", place))
+                .role(Role::Button)
+                .aria_label(match desktop.name.is_empty() {
+                    true => t!("bar.desktop", number = place + 1).into_owned(),
+                    false => desktop.name.clone(),
+                })
+                .aria_selected(desktop.active)
+                .flex_none()
+                .size(px(metrics::DESKTOP))
+                .justify_center()
+                .rounded(px(metrics::RADIUS_SM))
+                .text_size(px(metrics::STATUS_TEXT))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(color)
+                .when(desktop.active, |button| button.bg(palette.accent_subtle))
+                .when(hovered && !desktop.active, |button| {
+                    button.hover(|style| style.bg(palette.hover))
+                })
+                .child(mark)
+                .on_click(move |_, _, cx| tasks.read(cx).show(id))
+        });
+        let buttons: Vec<_> = buttons.collect();
+        (!buttons.is_empty()).then(|| {
+            h_flex()
+                .flex_none()
+                .gap(px(metrics::BAR_GAP))
+                .child(
+                    h_flex()
+                        .px(px(metrics::DESKTOPS_PADDING))
+                        .gap(px(metrics::BAR_GAP))
+                        .children(buttons),
+                )
+                .child(line(cx))
+        })
     }
 
     /// `None` in a computer without Wi-Fi.
@@ -485,20 +542,10 @@ impl Render for Bar {
                 }
             })
             .child(self.start(hovered, window, cx))
-            .child(
-                h_flex()
-                    .flex_none()
-                    .w(px(metrics::START_LINE_SPACE))
-                    .justify_center()
-                    .child(
-                        div()
-                            .w(px(1.0))
-                            .h(px(metrics::START_LINE_HEIGHT))
-                            .bg(palette.border_strong),
-                    ),
-            )
+            .child(line(cx))
             .children(apps.map(|(index, item)| self.app(index, &item, hovered, cx)))
             .child(div().flex_1())
+            .children(self.pager(hovered, cx))
             .children(self.wifi(hovered, window, cx))
             .children(self.bluetooth(hovered, window, cx))
             .children(
@@ -513,8 +560,22 @@ impl Render for Bar {
     }
 }
 
+/// What separates the parts of the bar.
+fn line(cx: &App) -> Div {
+    h_flex()
+        .flex_none()
+        .w(px(metrics::START_LINE_SPACE))
+        .justify_center()
+        .child(
+            div()
+                .w(px(1.0))
+                .h(px(metrics::START_LINE_HEIGHT))
+                .bg(cx.palette().border_strong),
+        )
+}
+
 /// A mark for each window of an application. The first one is longer in the active one.
-fn marks(item: &Item, cx: &App) -> impl IntoElement + use<> {
+fn dots(item: &Item, cx: &App) -> impl IntoElement + use<> {
     let palette = cx.palette();
     let active = item.active;
     let color = if active {

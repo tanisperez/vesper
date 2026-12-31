@@ -62,6 +62,7 @@ impl Dispatch<OrgKdePlasmaWindow, u64> for State {
     ) {
         use org_kde_plasma_window::Event;
         match event {
+            Event::TitleChanged { title } => state.name(*id, title),
             Event::AppIdChanged { app_id } => state.change(*id, |entry| entry.app_id = app_id),
             Event::StateChanged { flags } => state.change(*id, |entry| {
                 entry.active = flags & ACTIVE != 0;

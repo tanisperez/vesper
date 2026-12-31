@@ -73,6 +73,10 @@ bars. The services wait for the changes to be told and never ask from time to ti
 - **Session**: lock, suspend, restart and turn off, through logind. The start menu asks before the last two,
   because they close everything.
 
+The virtual desktops come over the same connection as the windows: `org_kde_plasma_virtual_desktop` in KWin and
+`ext_workspace_v1` in Sway. The bar shows them when there are two or more. The titles of the windows are apart,
+and the bar asks for them only when it shows them, because some programs change them many times a second.
+
 The start menu reads the applications and the recent files (`recently-used.xbel`, the list that all the
 applications share) each time it opens. The search looks into both, and never walks the disk.
 

@@ -93,9 +93,10 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for State {
             return;
         };
         match event {
+            Event::Title { title } => state.name(id, title),
             Event::AppId { app_id } => state.change(id, |entry| entry.app_id = app_id),
             Event::State { state: values } => state.change(id, |entry| {
-                let values = states(&values);
+                let values = crate::numbers(&values);
                 entry.active = values.contains(&ACTIVATED);
                 entry.minimized = values.contains(&MINIMIZED);
             }),
@@ -108,26 +109,5 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for State {
             }
             _ => {}
         }
-    }
-}
-
-/// The state comes as numbers of four bytes.
-fn states(bytes: &[u8]) -> Vec<u32> {
-    let (numbers, _) = bytes.as_chunks::<4>();
-    numbers
-        .iter()
-        .map(|bytes| u32::from_ne_bytes(*bytes))
-        .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_states_are_numbers_of_four_bytes() {
-        let bytes = [ACTIVATED.to_ne_bytes(), 3_u32.to_ne_bytes()].concat();
-        assert_eq!(states(&bytes), [ACTIVATED, 3]);
-        assert!(states(&bytes[..3]).is_empty());
     }
 }

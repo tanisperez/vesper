@@ -12,6 +12,7 @@ and the radii are telaio's, with Indigo as the default theme.
 | Application | 36 x 40 px, icon of 24 px, radius 8 | `hover`, and `pressed` in the active one |
 | Mark of a window | 4 x 4 px, 3 px between them, 4 at most | `fg_muted`. In the active application `accent`, and the first is 14 px wide |
 | Start | 40 px, star of 18 px, and a line of 1 x 20 px after it | `accent_text`, over `accent_subtle` when open |
+| Desktops | 24 px each, and a line after them. Only with two or more | `fg_muted`. The current one, `accent_text` over `accent_subtle` |
 | Wi-Fi | 34 px, icon of 18 px | The waves that the signal does not reach at 28 %. Without a network, all at 45 % |
 | Bluetooth | 34 px, icon of 18 px | `fg` |
 | Sound | 34 px, icon of 18 px | `fg`. The wheel changes the volume 5 % each step |
@@ -44,5 +45,5 @@ The mockup of each panel ends in a link to its settings. It is left out until th
 
 ## Not built yet
 
-The desktops, the notices, the window
+The notices, the window
 switcher, snapping, the lock and the login.

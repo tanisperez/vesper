@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui_kit::*;
 use telaio_app::program_icons::{Program, ProgramIcons};
-use vesper_core::windows::{Click, Window};
+use vesper_core::windows::{Click, Desktop, Session};
 use vesper_system::applications::{self, Application};
 use vesper_windows::Windows;
 
@@ -12,6 +12,8 @@ use crate::state::taskbar::{Shortcut, Taskbar};
 
 pub struct Tasks {
     pub bar: Taskbar,
+    /// The virtual desktops, in their order.
+    pub desktops: Vec<Desktop>,
     pub icons: Arc<ProgramIcons>,
     /// The code of the language of the names.
     language: &'static str,
@@ -28,7 +30,7 @@ impl Tasks {
         cx: &mut Context<Self>,
     ) -> Self {
         let (sender, changes) = async_channel::unbounded();
-        let watched = vesper_windows::watch(move |windows| sender.send_blocking(windows).is_ok());
+        let watched = vesper_windows::watch(move |session| sender.send_blocking(session).is_ok());
         let windows = match watched {
             Ok(windows) => Some(windows),
             Err(error) => {
@@ -38,13 +40,13 @@ impl Tasks {
         };
         let changes = windows.is_some().then(|| {
             cx.spawn(async move |tasks, cx| {
-                while let Ok(mut windows) = changes.recv().await {
+                while let Ok(mut session) = changes.recv().await {
                     // Only the last of several changes matters.
                     while let Ok(newer) = changes.try_recv() {
-                        windows = newer;
+                        session = newer;
                     }
                     if tasks
-                        .update(cx, |tasks, cx| tasks.update(windows, cx))
+                        .update(cx, |tasks, cx| tasks.update(session, cx))
                         .is_err()
                     {
                         break;
@@ -54,6 +56,7 @@ impl Tasks {
         });
         Self {
             bar: Taskbar::new(pinned),
+            desktops: Vec::new(),
             icons,
             language,
             windows,
@@ -61,9 +64,14 @@ impl Tasks {
         }
     }
 
-    fn update(&mut self, windows: Vec<Window>, cx: &mut Context<Self>) {
-        log::debug!("{} windows", windows.len());
-        for app_id in self.bar.update(windows) {
+    fn update(&mut self, session: Session, cx: &mut Context<Self>) {
+        log::debug!(
+            "{} windows, {} desktops",
+            session.windows.len(),
+            session.desktops.len()
+        );
+        self.desktops = session.desktops;
+        for app_id in self.bar.update(session.windows) {
             let (icons, language) = (self.icons.clone(), self.language);
             let found = cx.background_executor().spawn(async move {
                 let application = applications::of_window(&app_id, language);
@@ -79,6 +87,13 @@ impl Tasks {
             .detach();
         }
         cx.notify();
+    }
+
+    /// Changes to a desktop.
+    pub fn show(&self, desktop: u64) {
+        if let Some(windows) = &self.windows {
+            windows.show(desktop);
+        }
     }
 
     /// A click on the application in that place.

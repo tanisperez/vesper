@@ -24,6 +24,7 @@ rust-i18n = "4.2"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # The list of windows, over a Wayland connection of its own. The versions gpui already builds.
 wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # Between the bar and what listens to the computer. Already built by gpui.

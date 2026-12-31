@@ -7354,6 +7354,7 @@ dependencies = [
  "log",
  "vesper-core",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-plasma",
  "wayland-protocols-wlr",
 ]

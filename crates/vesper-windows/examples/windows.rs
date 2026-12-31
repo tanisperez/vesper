@@ -1,5 +1,5 @@
-//! Prints the windows of the session each time they change. With `activate ID` or `minimize ID` it
-//! asks that of a window first.
+//! Prints the windows and the desktops of the session each time they change. With `activate ID`,
+//! `minimize ID` or `show ID` it asks that of a window or of a desktop first.
 
 use std::time::Duration;
 
@@ -13,11 +13,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match action.as_str() {
             "activate" => control.activate(id.parse()?),
             "minimize" => control.minimize(id.parse()?),
-            _ => return Err("activate or minimize".into()),
+            "show" => control.show(id.parse()?),
+            _ => return Err("activate, minimize or show".into()),
         }
     }
-    while let Ok(windows) = windows.recv() {
-        println!("{windows:?}");
+    while let Ok(session) = windows.recv() {
+        println!("{:?}", session.desktops);
+        for window in session.windows {
+            println!("{window:?} {:?}", control.title(window.id));
+        }
     }
     Ok(())
 }
