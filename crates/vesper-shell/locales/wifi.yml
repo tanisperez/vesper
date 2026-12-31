@@ -61,3 +61,33 @@ wifi.none:
   es: "No hay redes cerca"
   gl: "Non hai redes preto"
   it: "Nessuna rete nelle vicinanze"
+wifi.password:
+  en: "Password"
+  es: "Contraseña"
+  gl: "Contrasinal"
+  it: "Password"
+wifi.show:
+  en: "Show the password"
+  es: "Mostrar la contraseña"
+  gl: "Amosar o contrasinal"
+  it: "Mostra la password"
+wifi.hide:
+  en: "Hide the password"
+  es: "Ocultar la contraseña"
+  gl: "Ocultar o contrasinal"
+  it: "Nascondi la password"
+wifi.wrong:
+  en: "The password is not right"
+  es: "La contraseña no es correcta"
+  gl: "O contrasinal non é correcto"
+  it: "La password non è corretta"
+wifi.connect:
+  en: "Connect"
+  es: "Conectar"
+  gl: "Conectar"
+  it: "Connetti"
+wifi.cancel:
+  en: "Cancel"
+  es: "Cancelar"
+  gl: "Cancelar"
+  it: "Annulla"

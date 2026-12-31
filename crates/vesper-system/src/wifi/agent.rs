@@ -65,8 +65,10 @@ struct Pending {
 struct Keys {
     /// The network that the user chose last.
     wanted: Vec<u8>,
-    /// Whether a password was already given for it.
-    tried: bool,
+    /// The password that the user gave with it.
+    given: Option<Password>,
+    /// How many passwords were given for it.
+    tried: u32,
     pending: Option<Pending>,
 }
 
@@ -94,10 +96,11 @@ impl Agent {
         let _ = self.changed.try_send(());
     }
 
-    /// The user chose that network: it may only ask for it.
-    pub fn want(&self, ssid: &[u8]) {
+    /// The user chose that network, maybe with its password: it may only ask for that one.
+    pub fn want(&self, ssid: &[u8], given: Option<Password>) {
         *self.lock() = Keys {
             wanted: ssid.to_vec(),
+            given,
             ..Keys::default()
         };
         self.tell();
@@ -114,7 +117,7 @@ impl Agent {
     /// Gives the password, or `None` to give up. It says whether something was asked.
     pub fn answer(&self, password: Option<Password>) -> bool {
         let mut keys = self.lock();
-        keys.tried = password.is_some();
+        keys.tried += u32::from(password.is_some());
         let pending = keys.pending.take();
         drop(keys);
         self.tell();
@@ -181,10 +184,18 @@ impl Server {
             let Some(ssid) = ssid.filter(|ssid| *ssid == keys.wanted) else {
                 return none("it was not chosen here");
             };
-            let again = keys.tried && flags & WAS_WRONG != 0;
+            if let Some(given) = keys.given.take() {
+                keys.tried += 1;
+                return secrets(&settings, given);
+            }
+            let wrong = if flags & WAS_WRONG != 0 {
+                keys.tried
+            } else {
+                0
+            };
             keys.pending = Some(Pending {
                 connection: path,
-                ask: Ask { ssid, again },
+                ask: Ask { ssid, wrong },
                 answer: sender,
             });
         }
@@ -300,12 +311,12 @@ mod tests {
     fn an_answer_ends_the_question() {
         let (changed, changes) = async_channel::unbounded();
         let agent = Agent::new(changed);
-        agent.want(b"home");
+        agent.want(b"home", None);
         assert!(!agent.answer(None), "nothing was asked");
         let (sender, answer) = async_channel::bounded(1);
         let ask = Ask {
             ssid: b"home".to_vec(),
-            again: false,
+            wrong: 0,
         };
         agent.lock().pending = Some(Pending {
             connection: OwnedObjectPath::try_from("/1").expect("a path"),
@@ -315,10 +326,10 @@ mod tests {
         assert_eq!(agent.asks(), Some(ask));
         assert!(agent.answer(Some(Password("secret".to_string()))));
         assert_eq!(agent.asks(), None);
-        assert!(agent.lock().tried);
+        assert_eq!(agent.lock().tried, 1);
         assert!(answer.try_recv().is_ok_and(|password| password.is_some()));
         assert!(changes.len() >= 2);
-        agent.want(b"other");
-        assert!(!agent.lock().tried);
+        agent.want(b"other", None);
+        assert_eq!(agent.lock().tried, 0);
     }
 }

@@ -45,14 +45,25 @@ pub enum Link {
     Connected,
 }
 
+/// What a network wants from who enters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Security {
+    Open,
+    /// A password of at least that many characters.
+    Password(usize),
+    /// A name and more, as the ones of companies.
+    Account,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Network {
     /// Any bytes, not always text.
     pub ssid: Vec<u8>,
     pub signal: Signal,
     pub band: Band,
-    /// Whether it asks for a password.
-    pub secured: bool,
+    pub security: Security,
+    /// Whether the computer already knows how to enter.
+    pub saved: bool,
     pub link: Link,
 }
 
@@ -60,14 +71,27 @@ impl Network {
     pub fn name(&self) -> String {
         String::from_utf8_lossy(&self.ssid).into_owned()
     }
+
+    /// Whether its password is needed before anything else.
+    pub fn needs_password(&self) -> bool {
+        !self.saved && matches!(self.security, Security::Password(_))
+    }
+
+    /// Whether that may be its password.
+    pub fn may_be(&self, password: &str) -> bool {
+        match self.security {
+            Security::Password(least) => password.chars().count() >= least,
+            Security::Open | Security::Account => true,
+        }
+    }
 }
 
 /// The password of a network is needed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
     pub ssid: Vec<u8>,
-    /// The one that was given is not right.
-    pub again: bool,
+    /// How many were given that are not right.
+    pub wrong: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -129,7 +153,8 @@ mod tests {
             ssid: name.as_bytes().to_vec(),
             signal: Signal::of(strength),
             band: Band::Ghz5,
-            secured: true,
+            security: Security::Password(8),
+            saved: false,
             link,
         }
     }
@@ -157,6 +182,19 @@ mod tests {
         assert!(wifi(Link::None).current().is_none());
         assert!(wifi(Link::Connecting).current().is_some());
         assert!(Wifi::default().current().is_none());
+    }
+
+    #[test]
+    fn a_password_is_only_needed_when_nobody_knows_it() {
+        let mut network = point("home", 80, Link::None);
+        assert!(network.needs_password());
+        assert!(network.may_be("12345678") && !network.may_be("1234567"));
+        assert!(network.may_be("ñandúñan"), "characters, not bytes");
+        network.saved = true;
+        assert!(!network.needs_password());
+        network.saved = false;
+        network.security = Security::Account;
+        assert!(!network.needs_password());
     }
 
     #[test]

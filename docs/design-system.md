@@ -40,6 +40,7 @@ Each icon opens its own panel, never one for everything. Only one is open at a t
 | Notice on the screen | 372 px, icon of 36 px, three together at most, for 6 s | The first action is the primary button |
 | Start | 620 px. Cells of 88 px with an icon of 44 px, six in each row | The chosen one in `pressed`, or in `accent_subtle` in a search |
 | Wi-Fi, Bluetooth | 320 px, a switch in the header | What is in use first, then the rest |
+| Password of a network | In the row of the network, field of 34 px. `raised` with `border` | `danger` when it was wrong |
 | Sound | 320 px. Its content scrolls from 560 px, as in all of them | What is silenced, at 45 % |
 | Battery | 320 px, charge of 26 px over a bar of 6 px | Bar in `success`, `warning` from 30 %, `danger` from 10 % |
 | Calendar | 300 px, days of 34 px, 2 px between them | Today in `accent`, the days of other months in `fg_muted` |

@@ -3,11 +3,12 @@
 mod agent;
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use async_channel::{Receiver, Sender};
 use futures_util::FutureExt as _;
 use futures_util::future::{Either, select};
-use vesper_core::wifi::{Band, Link, Network, Signal, Wifi, sorted};
+use vesper_core::wifi::{Band, Link, Network, Security, Signal, Wifi, sorted};
 use zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
 
 use agent::Agent;
@@ -37,8 +38,9 @@ pub enum Request {
     Enable(bool),
     /// Looks again for the networks around.
     Scan,
-    /// The network with that name. If its password is not saved, the state asks for it.
-    Connect(Vec<u8>),
+    /// The network with that name. The state asks for its password when none is given nor saved, or when it is
+    /// not right.
+    Connect(Vec<u8>, Option<Password>),
     /// What the state asks for.
     Give(Password),
     /// Gives up the network whose password is asked for.
@@ -54,12 +56,17 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Wifi>) {
     let (changed, changes) = async_channel::unbounded();
     let agent = Agent::new(changed);
     let (own, asking) = (bus.clone(), agent.clone());
+    let saved = Arc::new(Mutex::new(Saved::new()));
     let follow = async move {
         let rules = [bus::changes(ROOT), bus::objects(OBJECTS)];
         let read = |bus: Bus| {
-            let agent = asking.clone();
+            let (agent, saved) = (asking.clone(), saved.clone());
             let read = async move {
-                let mut wifi = state(&bus.objects(SERVICE, OBJECTS).await);
+                let objects = bus.objects(SERVICE, OBJECTS).await;
+                let known = std::mem::take(&mut *lock(&saved));
+                let known = read_saved(&bus, &objects, known).await;
+                let mut wifi = state(&objects, &known);
+                *lock(&saved) = known;
                 wifi.asks = agent.asks().filter(|_| wifi.enabled);
                 wifi
             };
@@ -130,14 +137,14 @@ async fn answer(
             return bus.call(made, "Delete", &()).await.map(drop);
         }
         Request::Scan => None,
-        Request::Connect(ssid) => Some(ssid),
+        Request::Connect(ssid, password) => Some((ssid, password)),
     };
     let objects = bus.objects(SERVICE, OBJECTS).await;
     let Some(card) = card(&objects) else {
         return Ok(());
     };
     let nothing = HashMap::<String, OwnedVariant>::new();
-    let Some(ssid) = ssid else {
+    let Some((ssid, password)) = ssid else {
         let card = Object {
             service: SERVICE,
             path: card.as_str(),
@@ -146,9 +153,11 @@ async fn answer(
         return bus.call(card, "RequestScan", &(nothing)).await.map(drop);
     };
     *made = None;
-    agent.want(&ssid);
+    agent.want(&ssid, password);
     let any = ObjectPath::try_from("/")?;
-    if let Some(saved) = saved(bus, &objects, card, &ssid).await {
+    let saved = read_saved(bus, &objects, Saved::new()).await;
+    let saved = saved.into_iter().find(|(_, name)| *name == ssid);
+    if let Some((saved, _)) = saved {
         let body = (saved, card, any);
         return bus
             .call(MANAGER, "ActivateConnection", &body)
@@ -205,15 +214,24 @@ fn best(objects: &Objects, card: &OwnedObjectPath, ssid: &[u8]) -> Option<OwnedO
         .map(|(path, _)| path)
 }
 
-/// The saved connection for a network, if there is one.
-async fn saved(
-    bus: &Bus,
-    objects: &Objects,
-    card: &OwnedObjectPath,
-    ssid: &[u8],
-) -> Option<OwnedObjectPath> {
-    let device = objects.get(card)?.get(DEVICE)?;
-    for path in get::<Vec<OwnedObjectPath>>(device, "AvailableConnections")? {
+/// The connections that the card can use now, with the names of their networks.
+type Saved = HashMap<OwnedObjectPath, Vec<u8>>;
+
+fn lock(saved: &Mutex<Saved>) -> MutexGuard<'_, Saved> {
+    saved.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// It only asks for the ones that are not `known`: the signals of the networks change all the time.
+async fn read_saved(bus: &Bus, objects: &Objects, mut known: Saved) -> Saved {
+    let device = card(objects).and_then(|card| objects.get(card)?.get(DEVICE));
+    let paths =
+        device.and_then(|device| get::<Vec<OwnedObjectPath>>(device, "AvailableConnections"));
+    let mut saved = Saved::new();
+    for path in paths.unwrap_or_default() {
+        if let Some(name) = known.remove(&path) {
+            saved.insert(path, name);
+            continue;
+        }
         let connection = Object {
             service: SERVICE,
             path: path.as_str(),
@@ -225,18 +243,18 @@ async fn saved(
         let settings = answer
             .body()
             .deserialize::<HashMap<String, bus::Properties>>();
-        let own = settings.ok().and_then(|settings| {
+        let name = settings.ok().and_then(|settings| {
             let wireless = settings.get("802-11-wireless")?;
             get::<Vec<u8>>(wireless, "ssid")
         });
-        if own.as_deref() == Some(ssid) {
-            return Some(path);
+        if let Some(name) = name {
+            saved.insert(path, name);
         }
     }
-    None
+    saved
 }
 
-fn state(objects: &Objects) -> Wifi {
+fn state(objects: &Objects, saved: &Saved) -> Wifi {
     let none = bus::Properties::new();
     let manager = objects.iter().find(|(path, _)| path.as_str() == ROOT);
     let manager = manager.and_then(|(_, manager)| manager.get(SERVICE));
@@ -268,7 +286,9 @@ fn state(objects: &Objects) -> Wifi {
             } else {
                 Link::None
             };
-            network(&point, own)
+            let mut network = network(&point, own)?;
+            network.saved = saved.values().any(|name| *name == network.ssid);
+            Some(network)
         });
     let enabled = get(manager, "WirelessEnabled").unwrap_or_default();
     Wifi {
@@ -287,14 +307,24 @@ fn network(point: &bus::Properties, link: Link) -> Option<Network> {
     /// It is WEP when it says nothing else.
     const PRIVACY: u32 = 0x1;
     /// The ways to know who enters. The other ones cipher without a password.
-    const PASSWORD: u32 = 0x100 | 0x200 | 0x400 | 0x2000;
+    const SHARED: u32 = 0x100;
+    const SAE: u32 = 0x400;
+    const ACCOUNT: u32 = 0x200 | 0x2000;
     let flags = |name| get::<u32>(point, name).unwrap_or_default();
-    let security = flags("WpaFlags") | flags("RsnFlags");
+    let ways = flags("WpaFlags") | flags("RsnFlags");
+    let security = match ways {
+        _ if ways & SHARED != 0 => Security::Password(8),
+        _ if ways & SAE != 0 => Security::Password(1),
+        _ if ways & ACCOUNT != 0 => Security::Account,
+        0 if flags("Flags") & PRIVACY != 0 => Security::Password(5),
+        _ => Security::Open,
+    };
     Some(Network {
         ssid: get(point, "Ssid")?,
         signal: Signal::of(get(point, "Strength")?),
         band: Band::of(flags("Frequency")),
-        secured: security & PASSWORD != 0 || (security == 0 && flags("Flags") & PRIVACY != 0),
+        security,
+        saved: false,
         link,
     })
 }
@@ -367,39 +397,47 @@ mod tests {
 
     #[test]
     fn the_network_on_its_way_is_the_current_one() {
-        let wifi = state(&objects(50, true));
+        let saved = Saved::from([(path("/s").into(), b"home".to_vec())]);
+        let wifi = state(&objects(50, true), &saved);
         let current = wifi.current().expect("a network");
         assert_eq!(
             (current.name().as_str(), current.link),
             ("home", Link::Connecting)
         );
-        assert_eq!((current.band, current.secured), (Band::Ghz5, true));
+        assert_eq!(
+            (current.band, current.security),
+            (Band::Ghz5, Security::Password(8))
+        );
         assert_eq!(wifi.networks.len(), 2);
-        assert!(!wifi.networks[1].secured);
-        assert!(state(&objects(30, true)).current().is_none());
+        assert!(current.saved);
+        let other = &wifi.networks[1];
+        assert!(other.security == Security::Open && !other.saved);
+        assert!(state(&objects(30, true), &Saved::new()).current().is_none());
     }
 
     #[test]
     fn without_a_card_or_turned_off_there_are_no_networks() {
-        assert_eq!(state(&Objects::new()), Wifi::default());
-        let off = state(&objects(20, false));
+        assert_eq!(state(&Objects::new(), &Saved::new()), Wifi::default());
+        let off = state(&objects(20, false), &Saved::new());
         assert!(off.present && !off.enabled && off.networks.is_empty());
     }
 
     #[test]
     fn a_ciphered_network_may_have_no_password() {
-        let secured = |flags: u32, rsn: u32| {
+        let security = |flags: u32, rsn: u32| {
             let point = properties(vec![
                 ("Ssid", Variant::from(b"x".to_vec())),
                 ("Strength", 50_u8.into()),
                 ("Flags", flags.into()),
                 ("RsnFlags", rsn.into()),
             ]);
-            network(&point, Link::None).expect("a network").secured
+            network(&point, Link::None).expect("a network").security
         };
-        assert!(secured(1, 0), "WEP");
-        assert!(secured(1, 0x400), "WPA3");
-        assert!(!secured(1, 0x800), "enhanced open");
-        assert!(!secured(0, 0), "open");
+        assert_eq!(security(1, 0), Security::Password(5), "WEP");
+        assert_eq!(security(1, 0x100 | 0x400), Security::Password(8), "WPA2");
+        assert_eq!(security(1, 0x400), Security::Password(1), "WPA3");
+        assert_eq!(security(1, 0x200), Security::Account);
+        assert_eq!(security(1, 0x800), Security::Open, "enhanced open");
+        assert_eq!(security(0, 0), Security::Open);
     }
 }

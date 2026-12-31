@@ -36,6 +36,8 @@ pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
 pub const FLOATING_GAP: f32 = 24.0;
 
+/// The field for the password of a network.
+pub const PASSWORD_FIELD: f32 = 34.0;
 /// The bell, and the mark of what was not seen yet.
 pub const BELL: f32 = 36.0;
 pub const BELL_ICON: f32 = 17.0;
