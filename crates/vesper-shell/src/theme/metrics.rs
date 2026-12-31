@@ -31,6 +31,36 @@ pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
 pub const FLOATING_GAP: f32 = 24.0;
 
+/// What separates a panel from the bar, and from the end of a bar that reaches the edge.
+pub const PANEL_GAP: f32 = 8.0;
+/// The transparent space around a panel, for its shadow: at the sides and away from the bar.
+pub const PANEL_SHADOW_SIDE: f32 = 32.0;
+pub const PANEL_SHADOW_FAR: f32 = 44.0;
+pub const PANEL_BORDER: f32 = 1.0;
+pub const PANEL_HEADER: f32 = 44.0;
+pub const PANEL_TEXT: f32 = 13.0;
+/// The space around what is under the header.
+pub const PANEL_PADDING: f32 = 8.0;
+pub const PANEL_PADDING_BOTTOM: f32 = 10.0;
+/// The panel of the calendar.
+pub const CALENDAR_WIDTH: f32 = 300.0;
+pub const CALENDAR_WEEKDAY_HEIGHT: f32 = 26.0;
+pub const CALENDAR_DAY_HEIGHT: f32 = 34.0;
+pub const CALENDAR_GAP: f32 = 2.0;
+
+/// The height of the calendar panel with that many weeks.
+pub fn calendar_height(weeks: usize) -> f32 {
+    let weeks = weeks as f32 * (CALENDAR_GAP + CALENDAR_DAY_HEIGHT);
+    2.0 * PANEL_BORDER + PANEL_HEADER + CALENDAR_WEEKDAY_HEIGHT + weeks + PANEL_PADDING_BOTTOM
+}
+
+/// Where the left side of a panel goes, in a bar of `bar` px: under the middle of its button, and never
+/// closer than `inset` to the ends of the bar.
+pub fn panel_left(bar: f32, button_center: f32, width: f32, inset: f32) -> f32 {
+    let last = (bar - inset - width).max(inset);
+    (button_center - width / 2.0).clamp(inset, last)
+}
+
 /// How wide a floating bar has to be to show everything.
 pub fn floating_width(apps: usize, battery: bool) -> f32 {
     let apps = apps as f32 * (APP_BUTTON_WIDTH + BAR_GAP);
@@ -52,6 +82,14 @@ mod tests {
     fn the_marks_fit_under_an_icon() {
         let others = (DOTS_MAX - 1) as f32 * (DOT_GAP + DOT);
         assert!(DOT_ACTIVE + others <= APP_BUTTON_WIDTH);
+    }
+
+    #[test]
+    fn a_panel_stays_inside_the_bar() {
+        assert_eq!(panel_left(1600.0, 800.0, 300.0, 8.0), 650.0);
+        assert_eq!(panel_left(1600.0, 1524.0, 300.0, 8.0), 1292.0);
+        assert_eq!(panel_left(1600.0, 20.0, 300.0, 8.0), 8.0);
+        assert_eq!(panel_left(200.0, 100.0, 300.0, 0.0), 0.0);
     }
 
     #[test]

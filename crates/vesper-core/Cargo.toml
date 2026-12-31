@@ -7,6 +7,9 @@ publish.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[dependencies]
+chrono = { workspace = true }
+
 [dev-dependencies]
 pretty_assertions = { workspace = true }
 

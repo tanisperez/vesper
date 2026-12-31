@@ -1,0 +1,208 @@
+//! What the panels of the bar share: each one is a popup window next to its button, with only one open
+//! at a time. The compositor closes it with a click on any other program.
+
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions};
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use telaio_ui::PaletteExt as _;
+use vesper_core::bar::{Position, Shape};
+
+use crate::theme::metrics;
+
+/// The panels there are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Calendar,
+}
+
+struct Open {
+    kind: Kind,
+    /// The bar it belongs to.
+    bar: WindowId,
+    /// `None` until its window exists.
+    window: Option<AnyWindowHandle>,
+    _opening: Task<()>,
+}
+
+/// The open panel, of all the bars.
+#[derive(Default)]
+pub struct Panels(Option<Open>);
+
+impl Global for Panels {}
+
+/// Where a panel goes.
+pub struct Place {
+    pub button: Bounds<Pixels>,
+    pub position: Position,
+    pub shape: Shape,
+}
+
+/// Whether the bar of `window` has that panel open.
+pub fn is_open(kind: Kind, window: &Window, cx: &App) -> bool {
+    let open = cx
+        .try_global::<Panels>()
+        .and_then(|panels| panels.0.as_ref());
+    open.is_some_and(|open| open.kind == kind && open.bar == window.window_handle().window_id())
+}
+
+/// Closes the open panel.
+pub fn close(cx: &mut App) {
+    let open = cx.default_global::<Panels>().0.take();
+    if let Some(window) = open.and_then(|open| open.window) {
+        // Later, because a window cannot be reached while it answers its own key or click.
+        cx.defer(move |cx| {
+            // It fails when the compositor closed it before.
+            let _ = window.update(cx, |_, window, _| window.remove_window());
+        });
+    }
+}
+
+/// Closes that panel, or opens it in place of the open one. `size` is the one of the panel, without its
+/// shadow.
+pub fn toggle<V: Render>(
+    kind: Kind,
+    place: &Place,
+    size: Size<Pixels>,
+    window: &Window,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static,
+) {
+    let was_open = is_open(kind, window, cx);
+    close(cx);
+    if was_open {
+        return;
+    }
+    let bar = window.window_handle();
+    let opened = cx.open_window(options(place, size, window), move |window, cx| {
+        let view = build(window, cx);
+        let own = window.window_handle();
+        if let Some(open) = &mut cx.default_global::<Panels>().0 {
+            open.window = Some(own);
+        }
+        cx.observe_release(&view, move |_, cx| {
+            let open = cx.default_global::<Panels>().0.as_ref();
+            if open.is_some_and(|open| open.window == Some(own)) {
+                cx.global_mut::<Panels>().0 = None;
+            }
+        })
+        .detach();
+        view
+    });
+    let opening = cx.spawn(async move |cx| {
+        if let Err(error) = opened.await {
+            log::warn!("could not open the panel: {error}");
+            cx.update(close);
+        }
+    });
+    cx.default_global::<Panels>().0 = Some(Open {
+        kind,
+        bar: bar.window_id(),
+        window: None,
+        _opening: opening,
+    });
+}
+
+fn options(place: &Place, panel: Size<Pixels>, bar: &Window) -> WindowOptions {
+    // The ends of a floating bar are already away from the edge.
+    let inset = match place.shape {
+        Shape::Full => metrics::PANEL_GAP,
+        Shape::Floating => 0.0,
+    };
+    let left = metrics::panel_left(
+        bar.viewport_size().width.into(),
+        place.button.center().x.into(),
+        panel.width.into(),
+        inset,
+    );
+    let (anchor, gravity) = match place.position {
+        Position::Top => (PopupAnchor::BottomLeft, PopupGravity::BottomRight),
+        Position::Bottom => (PopupAnchor::TopLeft, PopupGravity::TopRight),
+    };
+    let window = size(
+        panel.width + px(2.0 * metrics::PANEL_SHADOW_SIDE),
+        panel.height + px(metrics::PANEL_GAP + metrics::PANEL_SHADOW_FAR),
+    );
+    WindowOptions {
+        titlebar: None,
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+            Point::default(),
+            window,
+        ))),
+        app_id: Some(vesper_cli::IDENTITY.app_id.to_string()),
+        window_background: WindowBackgroundAppearance::Transparent,
+        kind: WindowKind::AnchoredPopup(PopupOptions {
+            parent: bar.window_handle(),
+            anchor_rect: Bounds::new(
+                point(px(left), px(0.0)),
+                size(px(1.0), bar.viewport_size().height),
+            ),
+            anchor,
+            gravity,
+            // The shadow may leave the screen; the panel never does.
+            constraint_adjustment: PopupConstraintAdjustment::empty(),
+            offset: point(px(-metrics::PANEL_SHADOW_SIDE), px(0.0)),
+            grab: true,
+        }),
+        ..Default::default()
+    }
+}
+
+/// The window of a panel: `content` under its title, next to the bar. What the panel does not fill is
+/// transparent, and a click there closes it, as Escape does.
+pub fn frame(
+    title: String,
+    actions: impl IntoElement,
+    content: impl IntoElement,
+    position: Position,
+    focus: &FocusHandle,
+    cx: &App,
+) -> Div {
+    let palette = cx.palette();
+    let fonts = telaio_ui::Fonts::default();
+    let near = px(metrics::PANEL_GAP);
+    let far = px(metrics::PANEL_SHADOW_FAR);
+    let panel = v_flex()
+        .w_full()
+        .bg(palette.overlay)
+        .border(px(metrics::PANEL_BORDER))
+        .border_color(palette.border_strong)
+        .rounded(px(metrics::RADIUS_LG))
+        .shadow(palette.shadow.clone())
+        .overflow_hidden()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(
+            h_flex()
+                .flex_none()
+                .h(px(metrics::PANEL_HEADER))
+                .pl(px(2.0 * metrics::PANEL_PADDING))
+                .pr(px(14.0))
+                .justify_between()
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                .child(actions),
+        )
+        .child(
+            div()
+                .px(px(metrics::PANEL_PADDING))
+                .pb(px(metrics::PANEL_PADDING_BOTTOM))
+                .child(content),
+        );
+    v_flex()
+        .track_focus(focus)
+        .size_full()
+        .px(px(metrics::PANEL_SHADOW_SIDE))
+        .map(|space| match position {
+            Position::Top => space.pt(near).pb(far).justify_start(),
+            Position::Bottom => space.pt(far).pb(near).justify_end(),
+        })
+        .font_family(fonts.ui_family)
+        .text_size(px(metrics::PANEL_TEXT))
+        .text_color(palette.fg)
+        .on_mouse_down(MouseButton::Left, |_, _, cx| close(cx))
+        .on_key_down(|event, _, cx| {
+            if event.keystroke.key == "escape" {
+                close(cx);
+            }
+        })
+        .child(panel)
+}

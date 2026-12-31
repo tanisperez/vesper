@@ -2,5 +2,6 @@
 
 pub mod bar;
 pub mod battery;
+pub mod calendar;
 pub mod clock;
 pub mod windows;

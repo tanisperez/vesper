@@ -1,5 +1,8 @@
 //! The bar: the applications, the battery and the clock.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use chrono::{DateTime, Local, Timelike as _};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, h_flex};
@@ -10,10 +13,13 @@ use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
 use vesper_core::bar::{HEIGHT, Position, Shape};
 use vesper_core::battery::{Battery, Level};
+use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
 use vesper_system::power;
 
 use super::Tasks;
+use super::calendar::Calendar;
+use super::panel::{self, Kind, Panels};
 use crate::state::settings::Settings;
 use crate::state::taskbar::Item;
 use crate::state::{date, locale};
@@ -73,6 +79,8 @@ pub struct Bar {
     tasks: Entity<Tasks>,
     battery: Option<Battery>,
     now: DateTime<Local>,
+    /// Where the clock was drawn, for its panel.
+    clock: Rc<Cell<Bounds<Pixels>>>,
     _minutes: Task<()>,
 }
 
@@ -89,12 +97,15 @@ impl Bar {
             cx.notify();
         })
         .detach();
+        // The button of the open panel stays lit.
+        cx.observe_global::<Panels>(|_, cx| cx.notify()).detach();
         Self {
             position: settings.position,
             shape: settings.shape,
             tasks,
             battery,
             now: Local::now(),
+            clock: Rc::default(),
             _minutes: every_minute(cx),
         }
     }
@@ -155,6 +166,27 @@ impl Bar {
             })
     }
 
+    fn toggle_calendar(&self, window: &Window, cx: &mut App) {
+        let place = panel::Place {
+            button: self.clock.get(),
+            position: self.position,
+            shape: self.shape,
+        };
+        let size = size(
+            px(metrics::CALENDAR_WIDTH),
+            px(metrics::calendar_height(MAX_WEEKS)),
+        );
+        let position = self.position;
+        panel::toggle(
+            Kind::Calendar,
+            &place,
+            size,
+            window,
+            cx,
+            move |window, cx| cx.new(|cx| Calendar::new(position, window, cx)),
+        );
+    }
+
     fn battery(&self, battery: Battery, cx: &App) -> impl IntoElement + use<> {
         let palette = cx.palette();
         let (icon, color) = match battery.level() {
@@ -181,9 +213,45 @@ impl Bar {
             .child(t!("bar.percent", percent = battery.percent).into_owned())
     }
 
-    fn clock(&self, cx: &App) -> impl IntoElement + use<> {
+    fn clock(
+        &self,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let palette = cx.palette();
+        let open = panel::is_open(Kind::Calendar, window, cx);
+        let bounds = self.clock.clone();
         h_flex()
+            .id("clock")
+            .role(Role::Button)
+            .aria_label(
+                t!(
+                    "calendar.open",
+                    date = date::date(&self.now, &rust_i18n::locale())
+                )
+                .into_owned(),
+            )
+            .relative()
             .flex_none()
+            .rounded(px(metrics::RADIUS_MD))
+            .when(open, |button| button.bg(palette.pressed))
+            .when(hovered && !open, |button| {
+                button.hover(|style| style.bg(palette.hover))
+            })
+            .child(
+                canvas(move |at, _, _| bounds.set(at), |_, (), _, _| {})
+                    .absolute()
+                    .size_full(),
+            )
+            // With the press and not the click: the compositor wants it to give the panel the keyboard.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|bar, _, window, cx| {
+                    cx.stop_propagation();
+                    bar.toggle_calendar(window, cx);
+                }),
+            )
             .w(px(metrics::CLOCK_WIDTH))
             .h(px(metrics::STATUS_HEIGHT))
             .justify_center()
@@ -221,6 +289,8 @@ impl Render for Bar {
             .text_size(px(fonts.ui_size))
             .text_color(palette.fg)
             .bg(palette.surface)
+            // The compositor only closes a panel with the clicks on other programs.
+            .on_any_mouse_down(|_, _, cx| panel::close(cx))
             .map(|bar| match (self.shape, self.position) {
                 (Shape::Floating, _) => bar
                     .border(border)
@@ -234,7 +304,7 @@ impl Render for Bar {
             .children(apps.map(|(index, item)| self.app(index, &item, hovered, cx)))
             .child(div().flex_1())
             .children(self.battery.map(|battery| self.battery(battery, cx)))
-            .child(self.clock(cx))
+            .child(self.clock(hovered, window, cx))
     }
 }
 

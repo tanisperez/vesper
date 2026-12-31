@@ -1,7 +1,8 @@
-//! The date and the time as the bar writes them.
+//! The date and the time as the bar and the calendar write them.
 
 use chrono::{DateTime, Datelike as _, Local, Timelike as _};
 use rust_i18n::t;
+use vesper_core::calendar::Month;
 
 /// `jue, 31 dic`, in `locale`.
 pub fn date(now: &DateTime<Local>, locale: &str) -> String {
@@ -20,6 +21,24 @@ pub fn date(now: &DateTime<Local>, locale: &str) -> String {
 /// `18:42`.
 pub fn time(now: &DateTime<Local>) -> String {
     format!("{:02}:{:02}", now.hour(), now.minute())
+}
+
+/// `Diciembre de 2026`, in `locale`.
+pub fn month(month: Month, locale: &str) -> String {
+    let name = format!("calendar.month.{}", month.number());
+    t!(
+        "calendar.title",
+        locale = locale,
+        month = t!(&name, locale = locale),
+        year = month.year()
+    )
+    .into_owned()
+}
+
+/// The letter over a column of the calendar. The first day is Monday.
+pub fn initial(weekday: usize, locale: &str) -> String {
+    let key = format!("calendar.initial.{weekday}");
+    t!(&key, locale = locale).into_owned()
 }
 
 #[cfg(test)]
@@ -41,5 +60,19 @@ mod tests {
         assert_eq!(date(&now, "gl"), "xov, 31 dec");
         assert_eq!(date(&now, "it"), "gio, 31 dic");
         assert_eq!(time(&now), "09:05");
+    }
+
+    #[test]
+    fn the_month_follows_the_language() {
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).expect("a day");
+        let name = |locale| month(Month::of(day), locale);
+        assert_eq!(name("en"), "December 2026");
+        assert_eq!(name("es"), "Diciembre de 2026");
+        assert_eq!(name("gl"), "Decembro de 2026");
+        assert_eq!(name("it"), "Dicembre 2026");
+        assert_eq!(
+            (initial(3, "es"), initial(4, "gl")),
+            ("X".into(), "X".into())
+        );
     }
 }

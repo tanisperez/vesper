@@ -7276,6 +7276,7 @@ dependencies = [
 name = "vesper-core"
 version = "0.1.0-dev"
 dependencies = [
+ "chrono",
  "pretty_assertions",
 ]
 

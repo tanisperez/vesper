@@ -43,6 +43,16 @@ that is not pinned is looked up once, in the background.
 The titles are not kept: a terminal may change its own many times a second, and each change would draw the
 bar.
 
+## The panels
+
+A panel is a popup of the window of the bar (`views/panel.rs`), because a layer window cannot draw out of
+itself. The popup takes the keyboard and the compositor closes it with a click on another program, but only
+if it opens with the press of the button, not with the release. The clicks on the bar still reach the bar,
+which closes the panel itself. The window is bigger than the panel, for its shadow, and has the height of the
+longest month, so it never changes its size.
+
+Sway gives no keyboard to the popups of a bar that does not ask for it. KWin does.
+
 ## What wakes the shell
 
 - One timer, at each change of minute: it updates the time and reads the battery again.
