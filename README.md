@@ -6,9 +6,16 @@ A Wayland desktop for Linux, written in Rust with [gpui-kit](https://crates.io/c
 It is at its very beginning. Today it is only a bar, `vesper-shell`, that runs on a desktop with
 wlr-layer-shell, such as KDE Plasma or Sway.
 
-The bar shows the pinned applications and the ones with windows, with a mark for each window. A click
-starts an application, switches to its window or minimizes it, and goes to the next one when there are
-several. A middle click starts it again.
+The bar has, on every screen:
+
+- **Start menu**, with the pinned applications, a search of applications and recent files, and the session.
+- **Applications**: the pinned ones and the ones with windows, with a mark for each window. A click starts an
+  application, switches to its window or minimizes it, and goes to the next one when there are several. A
+  middle click starts it again. Resting the pointer shows its name, or the list of its windows.
+- **Virtual desktops**, when there are two or more.
+- **Wi-Fi, Bluetooth, sound, battery, calendar and notifications**, each one with its own panel.
+
+In KDE Plasma the notifications are still the ones of Plasma, and the bell does not show.
 
 ## Building from source
 
