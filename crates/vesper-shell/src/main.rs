@@ -17,7 +17,7 @@ use telaio_app::program_icons::ProgramIcons;
 use telaio_app::{logging, window};
 use telaio_ui::ThemeChoice;
 use vesper_cli::IDENTITY;
-use vesper_system::{applications, power};
+use vesper_system::{applications, power, sound};
 
 use state::locale as language;
 use state::settings::{self, Settings};
@@ -79,6 +79,7 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let shared = Shared {
         tasks: cx.new(|cx| Tasks::new(pinned, icons, language, cx)),
         power: cx.new(|cx| Service::new(power::run, cx)),
+        sound: cx.new(|cx| Service::new(sound::run, cx)),
     };
     // Before the compositor names the screens, it chooses where the only bar goes.
     if screens.is_empty() {

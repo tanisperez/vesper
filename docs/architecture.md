@@ -57,13 +57,17 @@ Sway gives no keyboard to the popups of a bar that does not ask for it. KWin doe
 
 What changes by itself in the computer is a service of `vesper-system`, with one function, `run`: it sends its
 state each time it is another and receives requests. The views see it as a `Service` entity, shared by all the
-bars. The services wait for the signals of D-Bus and never ask from time to time.
+bars. The services wait for the changes to be told and never ask from time to time.
 
 - **Power**: the battery from UPower, the energy modes from power-profiles-daemon and the light of the screen
   from `/sys/class/backlight`, changed through logind.
+- **Sound**: the volume, the outputs, the applications and the microphone, from PulseAudio or PipeWire, which
+  speaks the same. The messages are from the crate `pulseaudio`, without the C library, over a connection of our
+  own, because its client does not follow the changes. When the server goes away, it looks for it again, each
+  time later.
 
-The connection follows `DBUS_SYSTEM_BUS_ADDRESS`, so everything can be tried against services that are not real,
-on a private bus. **Never test a request on the real ones**: they change the computer of whoever runs the test.
+`DBUS_SYSTEM_BUS_ADDRESS` and `PULSE_SERVER` say where the services are, so everything can be tried against
+others that are not real. **Never test a request on the real ones**: they change the computer of whoever runs the test.
 
 ## What wakes the shell
 

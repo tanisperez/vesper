@@ -121,3 +121,13 @@ bar.windows.other:
   es: "%{count} ventanas"
   gl: "%{count} xanelas"
   it: "%{count} finestre"
+bar.volume:
+  en: "Sound: %{percent}%"
+  es: "Sonido: %{percent} %"
+  gl: "Son: %{percent} %"
+  it: "Audio: %{percent}%"
+bar.muted:
+  en: "Sound: muted"
+  es: "Sonido: silenciado"
+  gl: "Son: silenciado"
+  it: "Audio: silenziato"

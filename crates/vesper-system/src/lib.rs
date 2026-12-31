@@ -8,3 +8,4 @@ pub mod applications;
 pub mod brightness;
 mod bus;
 pub mod power;
+pub mod sound;

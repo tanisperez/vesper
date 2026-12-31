@@ -12,7 +12,7 @@ use crate::state::taskbar::{Shortcut, Taskbar};
 
 pub struct Tasks {
     pub bar: Taskbar,
-    icons: Arc<ProgramIcons>,
+    pub icons: Arc<ProgramIcons>,
     /// The code of the language of the names.
     language: &'static str,
     /// `None` when the compositor does not tell the windows: the bar then only starts applications.

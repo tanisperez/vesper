@@ -31,6 +31,8 @@ async-channel = "2.5"
 async-io = "2.6"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 serde = "1"
+# The volume, from PulseAudio or PipeWire. Without their C library.
+pulseaudio = "0.3"
 # The services of the computer, over D-Bus. The version gpui-kit already builds.
 zbus = "6.11"
 pretty_assertions = "1.4"

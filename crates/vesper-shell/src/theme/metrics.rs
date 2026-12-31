@@ -26,6 +26,11 @@ pub const STATUS_HEIGHT: f32 = 36.0;
 pub const STATUS_ICON: f32 = 18.0;
 pub const STATUS_TEXT: f32 = 12.0;
 pub const BATTERY_WIDTH: f32 = 76.0;
+/// The lines that gpui counts for each step of a wheel, and what a touchpad moves for the same.
+pub const WHEEL_LINES: f32 = 3.0;
+pub const WHEEL_STEP: f32 = 20.0;
+/// The button of the parts that only have an icon.
+pub const STATUS_BUTTON: f32 = 34.0;
 /// Fixed, so nothing moves when the hour changes. The longest date of the four languages fits.
 pub const CLOCK_WIDTH: f32 = 140.0;
 /// What separates the applications from the rest in a floating bar.
@@ -42,11 +47,24 @@ pub const PANEL_TEXT: f32 = 13.0;
 /// The space around what is under the header.
 pub const PANEL_PADDING: f32 = 8.0;
 pub const PANEL_PADDING_BOTTOM: f32 = 10.0;
+/// What a panel shows before it scrolls.
+pub const PANEL_MAX_CONTENT: f32 = 560.0;
+/// A line of a list, and one with a second line under its name.
+pub const PANEL_ROW: f32 = 34.0;
+pub const PANEL_ROW_TALL: f32 = 44.0;
+pub const PANEL_ROW_GAP: f32 = 2.0;
+pub const PANEL_ICON: f32 = 17.0;
+pub const PANEL_DETAIL_TEXT: f32 = 11.5;
+/// The icon of an application.
+pub const PANEL_PICTURE: f32 = 20.0;
+/// The picture of something silenced.
+pub const MUTED_OPACITY: f32 = 0.45;
+/// The panel of the sound. The height is the most it may have, as in the others.
+pub const SOUND_PANEL: (f32, f32) = (320.0, 616.0);
 /// The name of a part of a panel.
 pub const PANEL_SECTION_TEXT: f32 = 12.0;
 /// A slider of a panel, with its icon and its number.
 pub const PANEL_SLIDER_HEIGHT: f32 = 32.0;
-pub const PANEL_SLIDER_ICON: f32 = 17.0;
 pub const PANEL_SLIDER_NUMBER: f32 = 34.0;
 /// The panel of the battery. The height is the most it may have.
 pub const BATTERY_PANEL: (f32, f32) = (320.0, 300.0);
@@ -80,12 +98,13 @@ pub fn floating_width(apps: usize, status: f32) -> f32 {
 }
 
 /// The width of what is between the applications and the clock.
-pub fn status_width(battery: bool) -> f32 {
-    if battery {
+pub fn status_width(icons: usize, battery: bool) -> f32 {
+    let battery = if battery {
         BATTERY_WIDTH + BAR_GAP
     } else {
         0.0
-    }
+    };
+    icons as f32 * (STATUS_BUTTON + BAR_GAP) + battery
 }
 
 #[cfg(test)]
@@ -110,10 +129,10 @@ mod tests {
 
     #[test]
     fn a_floating_bar_grows_with_what_it_shows() {
-        assert_eq!(floating_width(0, status_width(false)), 180.0);
+        assert_eq!(floating_width(0, status_width(0, false)), 180.0);
         assert_eq!(
-            floating_width(8, status_width(true)),
-            180.0 + 8.0 * 38.0 + 78.0
+            floating_width(8, status_width(2, true)),
+            180.0 + 8.0 * 38.0 + 78.0 + 72.0
         );
     }
 }

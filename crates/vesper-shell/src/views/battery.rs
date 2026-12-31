@@ -1,7 +1,7 @@
 //! The panel of the battery: the charge, the energy mode and the light of the screen.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -145,9 +145,10 @@ impl Render for BatteryPanel {
             })
             .when_some(self.brightness.as_ref(), |content, slider| {
                 let label = t!("battery.brightness");
+                let icon = Icon::new(IconName::Sun).with_size(px(metrics::PANEL_ICON));
                 content
                     .child(panel::section(label.clone(), cx))
-                    .child(panel::slider(IconName::Sun, label, slider, cx))
+                    .child(panel::slider(icon, label, slider, cx))
             });
         let title = t!("battery.title").into_owned();
         panel::frame(title, div(), content, self.position, &self.focus, cx)

@@ -1,0 +1,38 @@
+_version: 2
+
+# The panel of the sound.
+sound.title:
+  en: "Sound"
+  es: "Sonido"
+  gl: "Son"
+  it: "Audio"
+sound.volume:
+  en: "Volume"
+  es: "Volumen"
+  gl: "Volume"
+  it: "Volume"
+sound.output:
+  en: "Output"
+  es: "Salida"
+  gl: "Saída"
+  it: "Uscita"
+sound.applications:
+  en: "Applications"
+  es: "Aplicaciones"
+  gl: "Aplicacións"
+  it: "Applicazioni"
+sound.input:
+  en: "Microphone"
+  es: "Micrófono"
+  gl: "Micrófono"
+  it: "Microfono"
+sound.mute:
+  en: "Mute: %{name}"
+  es: "Silenciar: %{name}"
+  gl: "Silenciar: %{name}"
+  it: "Silenzia: %{name}"
+sound.unmute:
+  en: "Unmute: %{name}"
+  es: "Activar el sonido: %{name}"
+  gl: "Activar o son: %{name}"
+  it: "Riattiva: %{name}"

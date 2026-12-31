@@ -15,11 +15,14 @@ use vesper_core::bar::{HEIGHT, Position, Shape};
 use vesper_core::battery::{Battery, Level};
 use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
+use vesper_core::sound::Volume;
+use vesper_system::sound::{Request, Target};
 
 use super::Shared;
 use super::battery::BatteryPanel;
 use super::calendar::Calendar;
 use super::panel::{self, Kind, Panels};
+use super::sound::{SoundPanel, volume_icon};
 use crate::state::settings::Settings;
 use crate::state::taskbar::Item;
 use crate::state::{date, locale};
@@ -79,6 +82,8 @@ pub struct Bar {
     now: DateTime<Local>,
     /// Where the button of each panel was drawn.
     buttons: [Rc<Cell<Bounds<Pixels>>>; Kind::COUNT],
+    /// What the wheel moved over the sound, still less than a step.
+    wheel: f32,
     _minutes: Task<()>,
 }
 
@@ -91,6 +96,7 @@ impl Bar {
     ) -> Self {
         cx.observe_in(&shared.tasks, window, Self::refresh).detach();
         cx.observe_in(&shared.power, window, Self::refresh).detach();
+        cx.observe_in(&shared.sound, window, Self::refresh).detach();
         // The button of the open panel stays lit.
         cx.observe_global::<Panels>(|_, cx| cx.notify()).detach();
         Self {
@@ -99,6 +105,7 @@ impl Bar {
             shared,
             now: Local::now(),
             buttons: Default::default(),
+            wheel: 0.0,
             _minutes: every_minute(cx),
         }
     }
@@ -112,15 +119,21 @@ impl Bar {
         self.shared.power.read(cx).state.battery
     }
 
+    fn volume(&self, cx: &App) -> Option<Volume> {
+        let output = self.shared.sound.read(cx).state.output.as_ref()?;
+        Some(output.volume)
+    }
+
     /// Gives a floating bar the width of what it shows. The compositor decides the one of a full bar.
     fn fit(&self, window: &mut Window, cx: &App) {
         if self.shape == Shape::Full {
             return;
         }
         let apps = self.shared.tasks.read(cx).bar.len();
+        let icons = usize::from(self.volume(cx).is_some());
         let width = px(metrics::floating_width(
             apps,
-            metrics::status_width(self.battery(cx).is_some()),
+            metrics::status_width(icons, self.battery(cx).is_some()),
         ));
         if window.viewport_size().width != width {
             window.resize(size(width, px(HEIGHT)));
@@ -181,6 +194,14 @@ impl Bar {
         };
         let room = |(width, height): (f32, f32)| size(px(width), px(height));
         match kind {
+            Kind::Sound => {
+                let sound = self.shared.sound.clone();
+                let icons = self.shared.tasks.read(cx).icons.clone();
+                let build = move |window: &mut Window, cx: &mut App| {
+                    cx.new(|cx| SoundPanel::new(position, sound, icons, window, cx))
+                };
+                panel::toggle(kind, &place, room(metrics::SOUND_PANEL), window, cx, build);
+            }
             Kind::Battery => {
                 let power = self.shared.power.clone();
                 let build = move |window: &mut Window, cx: &mut App| {
@@ -244,6 +265,50 @@ impl Bar {
                     bar.toggle(kind, window, cx);
                 }),
             )
+    }
+
+    fn sound(
+        &self,
+        volume: Volume,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let label = match volume.muted {
+            true => t!("bar.muted"),
+            false => t!("bar.volume", percent = volume.percent),
+        };
+        self.button(Kind::Sound, label.into_owned(), hovered, window, cx)
+            .w(px(metrics::STATUS_BUTTON))
+            .child(Icon::new(volume_icon(volume)).with_size(px(metrics::STATUS_ICON)))
+            .on_scroll(cx.listener(|bar, event: &ScrollEvent, _, cx| {
+                bar.wheel += match event.delta {
+                    ScrollDelta::Lines(lines) => lines.y / metrics::WHEEL_LINES,
+                    ScrollDelta::Pixels(pixels) => f32::from(pixels.y) / metrics::WHEEL_STEP,
+                };
+                let steps = bar.wheel.trunc();
+                bar.wheel -= steps;
+                for _ in 0..steps.abs() as usize {
+                    bar.step_volume(steps > 0.0, cx);
+                }
+            }))
+    }
+
+    fn step_volume(&self, up: bool, cx: &mut App) {
+        self.shared.sound.update(cx, |sound, cx| {
+            let Some(output) = &mut sound.state.output else {
+                return;
+            };
+            // Already here, because the next step may come before the answer.
+            let was_muted = std::mem::take(&mut output.volume.muted);
+            output.volume.percent = output.volume.step(up);
+            let (target, percent) = (Target::Output(output.id.clone()), output.volume.percent);
+            sound.ask(Request::Volume(target.clone(), percent));
+            if was_muted {
+                sound.ask(Request::Mute(target, false));
+            }
+            cx.notify();
+        });
     }
 
     fn charge(
@@ -327,6 +392,10 @@ impl Render for Bar {
             })
             .children(apps.map(|(index, item)| self.app(index, &item, hovered, cx)))
             .child(div().flex_1())
+            .children(
+                self.volume(cx)
+                    .map(|volume| self.sound(volume, hovered, window, cx)),
+            )
             .children(
                 self.battery(cx)
                     .map(|battery| self.charge(battery, hovered, window, cx)),

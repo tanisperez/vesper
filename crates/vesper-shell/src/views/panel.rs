@@ -16,6 +16,7 @@ use crate::theme::metrics;
 /// The panels there are, in the order of their buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    Sound,
     Battery,
     Calendar,
 }
@@ -191,6 +192,9 @@ pub fn frame(
         )
         .child(
             div()
+                .id("content")
+                .max_h(px(metrics::PANEL_MAX_CONTENT))
+                .overflow_y_scroll()
                 .px(px(metrics::PANEL_PADDING))
                 .pb(px(metrics::PANEL_PADDING_BOTTOM))
                 .child(content),
@@ -227,20 +231,74 @@ pub fn section(name: impl Into<SharedString>, cx: &App) -> Div {
         .child(name.into())
 }
 
-/// A slider from 0 to 100, with its icon and its number.
+/// A line of a list. The one in use is marked.
+pub fn row(
+    id: impl Into<ElementId>,
+    icon: impl IntoElement,
+    name: &str,
+    detail: Option<String>,
+    selected: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let palette = cx.palette();
+    let color = if selected {
+        palette.accent_text
+    } else {
+        palette.fg_muted
+    };
+    h_flex()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(name.to_string())
+        .aria_selected(selected)
+        .flex_none()
+        .h(px(match detail {
+            Some(_) => metrics::PANEL_ROW_TALL,
+            None => metrics::PANEL_ROW,
+        }))
+        .px(px(metrics::PANEL_PADDING))
+        .gap(px(10.0))
+        .rounded(px(metrics::RADIUS_SM))
+        .when(selected, |row| row.bg(palette.accent_subtle))
+        .when(!selected, |row| row.hover(|style| style.bg(palette.hover)))
+        .child(div().flex_none().text_color(color).child(icon))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().child(name.to_string()))
+                .children(detail.map(|detail| {
+                    div()
+                        .truncate()
+                        .text_size(px(metrics::PANEL_DETAIL_TEXT))
+                        .text_color(palette.fg_muted)
+                        .child(detail)
+                })),
+        )
+        .when(selected, |row| {
+            row.child(
+                Icon::new(IconName::Check)
+                    .with_size(px(16.0))
+                    .text_color(palette.accent_text),
+            )
+        })
+}
+
+/// A slider from 0 to 100, after its icon and with its number.
 pub fn slider(
-    icon: IconName,
+    icon: impl IntoElement,
     label: impl Into<SharedString>,
     state: &Entity<SliderState>,
     cx: &App,
 ) -> Div {
     let percent = state.read(cx).value().end().round();
     h_flex()
+        .flex_none()
         .h(px(metrics::PANEL_SLIDER_HEIGHT))
         .px(px(metrics::PANEL_PADDING))
         .gap(px(12.0))
         .text_color(cx.palette().fg_muted)
-        .child(Icon::new(icon).with_size(px(metrics::PANEL_SLIDER_ICON)))
+        .child(icon)
         .child(
             div()
                 .flex_1()
