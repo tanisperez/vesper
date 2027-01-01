@@ -2,6 +2,7 @@
 
 use std::ffi::{CStr, CString};
 use std::path::Path;
+use std::process::Command;
 
 use pam_client2::{Context, ConversationHandler, ErrorCode, Flag};
 use vesper_core::entry::Refused;
@@ -45,6 +46,24 @@ pub fn check(login: &str, password: &str) -> Result<(), Refused> {
     })
 }
 
+/// Whether the user of this session enters without a password. Asking PAM with an empty one is not a way to know it:
+/// it would count as a wrong one.
+pub fn is_missing() -> bool {
+    let status = Command::new("passwd").arg("--status").output();
+    match status {
+        Ok(status) => says_missing(&String::from_utf8_lossy(&status.stdout)),
+        Err(error) => {
+            log::debug!("whether there is a password is not known: {error}");
+            false
+        }
+    }
+}
+
+/// From a line like `ana NP 2027-01-01 0 99999 7 -1`.
+fn says_missing(status: &str) -> bool {
+    status.split_whitespace().nth(1) == Some("NP")
+}
+
 /// What PAM is answered.
 struct Answers {
     /// Only once: a second question is for something else.
@@ -76,5 +95,18 @@ impl ConversationHandler for Answers {
 
     fn error_msg(&mut self, text: &CStr) {
         self.say(text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_user_without_a_password_is_told_so() {
+        assert!(says_missing("ana NP 2027-01-01 0 99999 7 -1\n"));
+        for status in ["ana P 2027-01-01 0", "ana L 2027-01-01", "NP", ""] {
+            assert!(!says_missing(status), "{status:?}");
+        }
     }
 }

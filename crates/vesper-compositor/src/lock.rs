@@ -17,6 +17,8 @@ use vesper_core::link::{Event, Request, UNLOCKED, Waiting};
 use crate::link::Link;
 use crate::state::Vesper;
 
+/// Where the services of a session are.
+const SERVICES_OF_USER: &str = "DBUS_SESSION_BUS_ADDRESS";
 /// Before it starts again when it fails.
 const AGAIN: Duration = Duration::from_secs(1);
 
@@ -128,6 +130,10 @@ impl Vesper {
             Kind::Login => "--login",
         });
         self.environment(&mut command);
+        if self.lock.kind == Kind::Login {
+            // gpui asks the portals for the colors, and they cannot start before somebody enters.
+            command.env(SERVICES_OF_USER, "unix:path=/dev/null");
+        }
         match self.open_link(|state| &mut state.lock.link) {
             Some(end) => drop(command.stdin(end)),
             None => return self.start_locker_later(),

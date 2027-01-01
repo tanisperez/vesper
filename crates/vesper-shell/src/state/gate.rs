@@ -29,11 +29,15 @@ pub struct Gate {
     pub sessions: Vec<Session>,
     pub session: usize,
     pub refused: Option<Refused>,
+    /// Nothing typed may be enough. With a password it would count as a wrong one, and the login asks first.
+    open: bool,
 }
 
 impl Gate {
-    pub fn lock(user: User) -> Self {
+    /// `open` is for a user without a password.
+    pub fn lock(user: User, open: bool) -> Self {
         Self {
+            open,
             kind: Kind::Lock,
             step: Step::Resting,
             users: vec![user],
@@ -53,6 +57,7 @@ impl Gate {
         let place = |id: &str| sessions.iter().position(|session| session.id == id);
         let session = session.as_deref().and_then(place);
         Self {
+            open: true,
             kind: Kind::Login,
             step: Step::Asking,
             user: users
@@ -89,8 +94,7 @@ impl Gate {
     pub fn check(&mut self, password: &str) -> bool {
         let login = self.kind == Kind::Login;
         let entered = !login || !self.sessions.is_empty();
-        // Who has no password enters without typing. For the lock it would count as a wrong one.
-        let typed = login || !password.is_empty();
+        let typed = self.open || !password.is_empty();
         let ready = self.step == Step::Asking && typed && !self.users.is_empty() && entered;
         if ready {
             self.step = Step::Checking;
@@ -159,7 +163,7 @@ mod tests {
 
     #[test]
     fn the_lock_asks_when_somebody_comes() {
-        let mut gate = Gate::lock(user("ana"));
+        let mut gate = Gate::lock(user("ana"), false);
         assert!(!gate.check("early"), "nobody asked yet");
         assert!(gate.wake());
         assert!(!gate.wake());
@@ -171,6 +175,14 @@ mod tests {
         assert_eq!(gate.problem("es").as_deref(), Some("Contraseña incorrecta"));
         assert!(gate.rest());
         assert_eq!(gate.problem("es"), None);
+    }
+
+    #[test]
+    fn a_user_without_a_password_types_nothing() {
+        let mut gate = Gate::lock(user("ana"), true);
+        assert!(!gate.check(""), "nobody is there");
+        gate.wake();
+        assert!(gate.check(""));
     }
 
     #[test]
@@ -195,7 +207,7 @@ mod tests {
 
     #[test]
     fn what_the_computer_says_is_shown() {
-        let mut gate = Gate::lock(user("ana"));
+        let mut gate = Gate::lock(user("ana"), false);
         gate.refuse(Refused::Password(Some(
             "Closed.\n(10 minutes left)".to_string(),
         )));

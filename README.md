@@ -57,8 +57,8 @@ make install-session   # the whole desktop, to /usr/local, with sudo
 After `make install-session`, Vesper is in the list of sessions of the login of the computer, as SDDM.
 `make uninstall-session` takes it away.
 
-On a computer without another desktop some packages are missing. These are the ones of Arch Linux, tried on a CachyOS
-without a desktop:
+On a computer without another desktop some packages are missing, and `make install-session` says which ones at its end.
+These are the ones of Arch Linux, tried on a CachyOS without a desktop:
 
 | Package | What it is for |
 | --- | --- |

@@ -117,10 +117,13 @@ They are the same screen, `vesper-shell --lock` and `vesper-shell --login`, in a
   screen.
 - **The password** goes to PAM (`vesper-system/src/password.rs`), with the rules `vesper` when they exist, or `login`.
   It is never logged. It goes away from the field after 30 seconds without a key.
+  Nothing typed goes to PAM only when `passwd --status` says that the user has no password, because for the others it
+  would count as a wrong one.
 - **The notices** on the lock are only the name of the application and how many. What they say does not leave the
   shell.
 - **The login** (`vesper --login`) starts in greetd, with nothing behind it. It gives the user, the password and the
   session to greetd, and ends. The last user and session are in `/var/lib/vesper/last`.
+  Its screen does not reach the services of a session, because the portals cannot start before somebody enters.
 
 To try them, `/etc/pam.d` is covered with other rules (`bwrap --ro-bind`) and `GREETD_SOCK` is of a greetd that is
 not real. **Never try a wrong password against the real rules**: they close the account after some of them.
