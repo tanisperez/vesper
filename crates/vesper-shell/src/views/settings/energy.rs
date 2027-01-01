@@ -15,7 +15,7 @@ use telaio_ui::components::{LabeledRow, SecondaryButton};
 use vesper_core::energy::{Energy, Field, Source, Value};
 use vesper_system::power::Request;
 
-use super::rows;
+use super::part;
 use crate::energy::Keeper;
 use crate::live;
 use crate::state::energy as words;
@@ -274,24 +274,6 @@ fn change(source: Source, field: Field, value: Value, window: &mut Window, cx: &
     live::change(window, cx, |settings| {
         settings.energy.set(source, field, value);
     });
-}
-
-fn part(
-    title: impl Into<SharedString>,
-    lines: impl IntoIterator<Item = LabeledRow>,
-    cx: &App,
-) -> AnyElement {
-    v_flex()
-        .gap(px(6.0))
-        .child(
-            div()
-                .text_size(px(metrics::PANEL_SECTION_TEXT))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(cx.palette().fg_muted)
-                .child(title.into()),
-        )
-        .child(rows(lines, cx))
-        .into_any_element()
 }
 
 impl Render for Page {

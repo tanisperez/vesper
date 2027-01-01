@@ -19,6 +19,7 @@ mod log;
 mod motion;
 mod render;
 mod rest;
+mod scales;
 mod session;
 mod state;
 mod windows;

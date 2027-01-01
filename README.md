@@ -104,6 +104,9 @@ height = 44              # 36 to 72 pixels
 icon_size = 24           # 16 to 56. The bar grows when they do not fit
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
 
+[screens."DEL DELL U2723 ABC"]   # the page of the screens writes the name of each one
+scale = 125              # 100, 125, 150, 175, 200, as long as enough fits
+
 [power]
 low_level = 20           # the percentage where the battery is low
 critical_level = 5

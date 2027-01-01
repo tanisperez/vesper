@@ -8,7 +8,7 @@ use telaio_app::window;
 use telaio_ui::ThemeChoice;
 use vesper_core::bar::{Position, Shape};
 
-use crate::screens::{Screen, wanted};
+use crate::screens::{self, Screen, wanted};
 use crate::state::settings::Settings;
 use crate::views::{self, Bar, Shared};
 
@@ -98,9 +98,11 @@ pub fn toggle_start(at: Point<Pixels>, cx: &mut App) {
     };
     let bars = bars.0.clone();
     let there = bars.iter().find(|bar| {
-        let screen = bar.update(cx, |_, window, cx| window.display(cx));
+        let screen = bar.update(cx, |_, window, cx| {
+            window.display(cx).map(|screen| screens::area(&*screen, cx))
+        });
         let screen = screen.ok().flatten();
-        screen.is_some_and(|screen| screen.bounds().contains(&at))
+        screen.is_some_and(|screen| screen.contains(&at))
     });
     if let Some(bar) = there.or(bars.first()) {
         let toggled = bar.update(cx, |bar, window, cx| bar.toggle_start(window, cx));

@@ -119,6 +119,7 @@ impl Vesper {
             Request::LogOut => self.signal.stop(),
             Request::Unlock => self.unlock(),
             Request::Rest(times) => self.set_rest(times),
+            Request::Scales(scales) => self.set_scales(scales),
             Request::KeepOn(on) => self.keep_on(on),
             Request::Screens(true) => self.in_use(),
             Request::Screens(false) => self.turn_screens_off(),

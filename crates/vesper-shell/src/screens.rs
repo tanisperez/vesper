@@ -5,8 +5,38 @@ use std::rc::Rc;
 use gpui_kit::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
 use gpui_kit::*;
 use telaio_ui::ThemeChoice;
+use uuid::Uuid;
 
 use crate::state::settings::Settings;
+
+/// The screens that are on, as the compositor of Vesper knows them.
+pub struct Known(pub Vec<vesper_core::screens::Screen>);
+
+impl Global for Known {}
+
+/// What the compositor knows of a screen. Nothing over another one.
+pub fn known<'a>(
+    screen: &dyn PlatformDisplay,
+    cx: &'a App,
+) -> Option<&'a vesper_core::screens::Screen> {
+    let id = screen.uuid().ok()?;
+    // As gpui makes it, from the plug of the screen.
+    let own = |plug: &str| Uuid::new_v5(&Uuid::NAMESPACE_DNS, plug.as_bytes());
+    let known = cx.try_global::<Known>()?;
+    known.0.iter().find(|known| own(&known.plug) == id)
+}
+
+/// Where a screen is among the others. gpui only understands whole scales, and would say that one of 125 % is
+/// half as big as it is.
+pub fn area(screen: &dyn PlatformDisplay, cx: &App) -> Bounds<Pixels> {
+    known(screen, cx).map_or(screen.bounds(), |known| {
+        let area = known.area;
+        Bounds::new(
+            point(px(area.x as f32), px(area.y as f32)),
+            size(px(area.width as f32), px(area.height as f32)),
+        )
+    })
+}
 
 /// `None` is the screen that the compositor chooses.
 pub type Screen = Option<DisplayId>;

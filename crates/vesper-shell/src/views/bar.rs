@@ -35,11 +35,11 @@ use super::start::{StartPanel, star};
 use super::tasks::MONITOR;
 use super::wifi::{WifiPanel, status_icon};
 use super::{Shared, Tasks, settings};
-use crate::desktop;
 use crate::state::settings::Settings;
 use crate::state::taskbar::Item;
 use crate::state::{date, keys, locale};
 use crate::theme::metrics;
+use crate::{desktop, screens};
 
 /// The window of the bar on a screen. The compositor keeps the other windows out of its place.
 pub fn window_options(
@@ -561,7 +561,9 @@ impl Bar {
         let app_ids = self.shared.tasks.read(cx).bar.app_ids();
         let width = metrics::app_button(self.sizes).0;
         let tell = move |at: Bounds<Pixels>, (), window: &mut Window, cx: &mut App| {
-            let corner = window.display(cx).map(|screen| screen.bounds().origin);
+            let corner = window
+                .display(cx)
+                .map(|screen| screens::area(&*screen, cx).origin);
             let corner = corner.unwrap_or_default();
             let step = width + metrics::BAR_GAP;
             let middle = f32::from(first.get()) + width / 2.0;

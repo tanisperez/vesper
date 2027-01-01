@@ -160,6 +160,27 @@ impl Managed {
         !self.loose && (most.0 == 0 || most.1 == 0 || least != most)
     }
 
+    /// Its size, or a smaller one when it does not fit in what is free of a screen.
+    fn fitting(&self, free: Area) -> Size<i32, Logical> {
+        let size = self.window.geometry().size;
+        if !self.resizable() || free.width <= 0 || free.height <= 0 {
+            return size;
+        }
+        let (least, _) = self.limits();
+        let side = |own: i32, free: i32, least: i32| own.min(free.max(least));
+        let height = free.height - self.title_bar();
+        Size::from((
+            side(size.w, free.width, least.0),
+            side(size.h, height, least.1),
+        ))
+    }
+
+    fn tell_size(&self, size: Size<i32, Logical>) {
+        let (x, y) = self.location.into();
+        let inner = Area::new(x, y, size.w, size.h);
+        tell_place(&self.window, Place::Free, Some(inner));
+    }
+
     /// The window that this one is a dialog of.
     pub fn parent(&self) -> Option<WlSurface> {
         self.window
@@ -265,8 +286,9 @@ impl Vesper {
         let Some(managed) = self.managed(id) else {
             return;
         };
-        let size = managed.window.geometry().size;
+        let drawn = managed.window.geometry().size;
         let bar = managed.title_bar();
+        let size = managed.fitting(free);
         // A dialog is in the middle of its window.
         let parent = managed.parent().and_then(|parent| self.by_surface(&parent));
         let around = parent.map(|parent| self.outer_area(parent));
@@ -290,7 +312,14 @@ impl Vesper {
             }
         }
         match place {
-            Place::Free => self.map(id),
+            Place::Free => {
+                self.map(id);
+                if size != drawn
+                    && let Some(managed) = self.managed(id)
+                {
+                    managed.tell_size(size);
+                }
+            }
             place => {
                 self.map(id);
                 self.fill(id, place, &output);
@@ -676,6 +705,30 @@ impl Vesper {
             if (x, y) != (outer.x, outer.y) {
                 self.move_window(id, (x, y + bar).into());
             }
+        }
+    }
+
+    /// The screens have less room than before: the windows that do not fit anymore get smaller.
+    pub fn fit_windows(&mut self) {
+        let mut moved = Vec::new();
+        for managed in &self.windows {
+            let free = self
+                .output_of(managed)
+                .map(|output| self.free_area(&output));
+            let Some(free) = free.filter(|_| managed.ready && managed.place == Place::Free) else {
+                continue;
+            };
+            let size = managed.fitting(free);
+            if managed.loose || size == managed.window.geometry().size {
+                continue;
+            }
+            managed.tell_size(size);
+            let bar = managed.title_bar();
+            let (x, y) = layout::place(free, size.w, size.h + bar, &[]);
+            moved.push((managed.id, (x, y + bar)));
+        }
+        for (id, location) in moved {
+            self.move_window(id, location.into());
         }
     }
 

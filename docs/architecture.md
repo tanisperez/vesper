@@ -264,10 +264,22 @@ nothing changes.
 They are a global of gpui, `Settings`. `live::change` is the only thing that changes them: it applies the
 language and the colors, writes the file and lets what depends on them know. The bars open again when their place
 or their shape is another, because a layer window cannot change them. Their height does change while they are open.
-The sliders of the sizes use `live::try_out`, which applies them and writes nothing until the user lets go. The window of the settings is a normal
-window of the same process, with an `app_id` of its own, so the bar shows it as an application.
+The sliders of the sizes use `live::try_out`, which applies them and writes nothing until the user lets go.
+
+The window of the settings is a normal window of the same process, with an `app_id` of its own, so the bar shows it
+as an application.
 
 What the compositor needs of them is sent with `desktop::tell`, when the shell starts and each time it is another.
+
+### How big everything is
+
+The shell sends the size of each screen that the user chose, and `scales.rs` gives it to its `Output`. The compositor
+tells each program the scale of its screen, when it changes and when a window goes to another screen. A screen without
+a choice is at 100 %, or at 200 % when it is dense. It is known by what its EDID says, so it keeps its size in another
+plug.
+
+gpui only understands the whole scales of a screen, and would say that one at 125 % is half as big as it is. The place
+and the size of a screen come from `screens::area`, which has what the compositor told.
 
 ## What wakes the shell
 
@@ -287,7 +299,7 @@ What the compositor needs of them is sent with `desktop::tell`, when the shell s
 ## Known limits
 
 - The screens of a second graphics card stay off.
-- A screen is one or two times its size, by its pixels in each inch. There is no setting for it yet.
+- The X11 programs are drawn at 100 % and made bigger, so they look a bit blurry on a screen with another size.
 - An X11 program cannot keep the screen on.
 - The lock does not change to another user.
 - To share the screen, the portal `xdg-desktop-portal-wlr` has to be installed. The dialogs come from the one of

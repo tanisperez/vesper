@@ -21,8 +21,8 @@ use smithay::backend::session::{Event as SessionEvent, Session as _};
 use smithay::backend::udev::{UdevBackend, UdevEvent, all_gpus, primary_gpu};
 use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::input::keyboard::LedState;
-use smithay::output::{Mode, Output, PhysicalProperties, Scale};
-use smithay::reexports::drm::control::{ModeTypeFlags, connector, crtc};
+use smithay::output::{Mode, Output, PhysicalProperties};
+use smithay::reexports::drm::control::{Device as _, ModeTypeFlags, connector, crtc};
 use smithay::reexports::input::event::gesture::GestureEventCoordinates as _;
 use smithay::reexports::input::{Device, DeviceCapability, Libinput};
 use smithay::reexports::rustix::fs::OFlags;
@@ -32,7 +32,9 @@ use smithay::utils::{DeviceFd, Monotonic, Time};
 use smithay::wayland::presentation::Refresh;
 use smithay_drm_extras::drm_scanner::{DrmScanEvent, DrmScanner};
 use vesper_core::energy::Lid;
+use vesper_core::layout::Area;
 use vesper_core::link::Event as Told;
+use vesper_core::screens::{self, Identity};
 
 use super::{Backend, Drawn};
 use crate::Failure;
@@ -50,8 +52,6 @@ const FORMATS: [Fourcc; 4] = [
     Fourcc::Abgr8888,
     Fourcc::Argb8888,
 ];
-/// From this many pixels in each inch, everything is twice as big.
-const DENSE: f64 = 170.0;
 
 struct Shown {
     output: Output,
@@ -273,6 +273,7 @@ impl Vesper {
             .or(modes.first())
             .ok_or("it has no size")?;
         let (width, height) = connector.size().unwrap_or_default();
+        let identity = identity(screens.manager.device(), connector.handle());
         let output = Output::new(
             name.clone(),
             PhysicalProperties {
@@ -283,9 +284,24 @@ impl Vesper {
             },
         );
         let shown = Mode::from(*mode);
-        let scale = Scale::Integer(scale(shown.size.w, width));
+        let pixels = (shown.size.w, shown.size.h);
+        let usual = screens::usual(pixels, width);
+        let about = screens::Screen {
+            plug: name.clone(),
+            key: identity
+                .as_ref()
+                .map_or(name.clone(), |known| known.key.clone()),
+            name: identity
+                .and_then(|known| known.name)
+                .unwrap_or(name.clone()),
+            own: is_own(connector),
+            pixels,
+            area: Area::new(0, 0, pixels.0, pixels.1),
+            usual,
+            scale: 100,
+        };
         output.set_preferred(shown);
-        output.change_current_state(Some(shown), None, Some(scale), None);
+        output.change_current_state(Some(shown), None, None, None);
         let drm = screens.manager.initialize_output::<_, Element>(
             crtc,
             *mode,
@@ -311,7 +327,7 @@ impl Vesper {
                 drm,
             },
         );
-        self.add_screen(output);
+        self.add_screen(output, about);
         if is_own(connector) {
             // At the left, where it was before its lid was closed.
             self.screens.rotate_right(1);
@@ -506,27 +522,13 @@ fn is_own(screen: &connector::Info) -> bool {
     )
 }
 
-/// How big everything is on a screen of that many pixels and millimeters. The projectors and some televisions
-/// say any size.
-fn scale(pixels: i32, millimeters: u32) -> i32 {
-    if !(100..3000).contains(&millimeters) {
-        return 1;
-    }
-    let density = f64::from(pixels) * 25.4 / f64::from(millimeters);
-    if density >= DENSE { 2 } else { 1 }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_dense_screen_is_bigger() {
-        assert_eq!(scale(1920, 344), 1);
-        assert_eq!(scale(2880, 302), 2);
-        assert_eq!(scale(3840, 700), 1);
-        assert_eq!(scale(3840, 160), 2);
-        assert_eq!(scale(1920, 0), 1);
-        assert_eq!(scale(1920, 16), 1, "a television that says its shape");
-    }
+/// What a screen says of itself, which the ones of a virtual machine may not.
+fn identity(device: &DrmDevice, screen: connector::Handle) -> Option<Identity> {
+    let properties = device.get_properties(screen).ok()?;
+    let edid = properties.into_iter().find_map(|(property, value)| {
+        let about = device.get_property(property).ok()?;
+        let own = about.name().to_bytes() == b"EDID";
+        own.then(|| about.value_type().convert_value(value).as_blob())?
+    })?;
+    screens::identity(&device.get_property_blob(edid).ok()?)
 }

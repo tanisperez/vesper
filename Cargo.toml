@@ -59,6 +59,8 @@ smithay-drm-extras = { version = "0.1.0", default-features = false }
 # The pointer and the titles that the compositor draws. Already built by gpui.
 xcursor = "0.3"
 cosmic-text = "0.19"
+# How gpui names the screens. Already built by it.
+uuid = { version = "1", features = ["v5"] }
 # Smithay says its problems with it, and this makes them reach the log.
 tracing = { version = "0.1", default-features = false, features = ["log"] }
 pretty_assertions = "1.4"

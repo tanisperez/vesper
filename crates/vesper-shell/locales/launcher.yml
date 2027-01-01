@@ -136,3 +136,8 @@ launcher.about_power:
   es: "Pantalla, suspensión y batería"
   gl: "Pantalla, suspensión e batería"
   it: "Schermo, sospensione e batteria"
+launcher.about_screens:
+  en: "How big everything is on each one"
+  es: "El tamaño de las cosas en cada una"
+  gl: "O tamaño das cousas en cada unha"
+  it: "La dimensione degli elementi su ognuno"

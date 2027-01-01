@@ -86,7 +86,7 @@ pub fn button_at(width: i32, x: i32, resizable: bool) -> Option<Button> {
 #[derive(Debug, Clone, PartialEq)]
 struct Look {
     width: i32,
-    scale: i32,
+    scale: f32,
     title: String,
     active: bool,
     hovered: Option<Button>,
@@ -198,7 +198,8 @@ impl Painter {
     /// The title bar of a window, as wide as it. The pixels are BGRA with the alpha already in them.
     fn title_bar(&mut self, look: &Look) -> MemoryRenderBuffer {
         let scale = look.scale;
-        let (width, height) = (look.width * scale, TITLE_BAR * scale);
+        let pixels = |length: i32| (length as f32 * scale).round() as i32;
+        let (width, height) = (pixels(look.width), pixels(TITLE_BAR));
         let mut canvas = Canvas::new(width, height);
         let colors = look.colors;
         canvas.fill(colors.bar);
@@ -217,39 +218,33 @@ impl Painter {
                 } else {
                     colors.hover
                 };
-                canvas.rectangle(left * scale, 0, BUTTON * scale, height, back);
+                canvas.rectangle(pixels(left), 0, pixels(BUTTON), height, back);
             }
             let middle = (
-                (left as f32 + BUTTON as f32 / 2.0) * scale as f32,
+                (left as f32 + BUTTON as f32 / 2.0) * scale,
                 height as f32 / 2.0,
             );
-            canvas.button(
-                *button,
-                middle,
-                PICTURE / 2.0 * scale as f32,
-                0.6 * scale as f32,
-                line,
-            );
+            canvas.button(*button, middle, PICTURE / 2.0 * scale, 0.6 * scale, line);
         }
         let room = look.width - BUTTON * buttons(resizable).len() as i32 - 28;
         if room > 0 {
-            self.text(&mut canvas, look, room * scale);
+            self.text(&mut canvas, look, pixels(room));
         }
         if !look.square {
-            canvas.round_top(RADIUS * scale as f32);
+            canvas.round_top(RADIUS * scale);
         }
         MemoryRenderBuffer::from_slice(
             &canvas.pixels,
             Fourcc::Argb8888,
             (width, height),
-            scale,
+            1,
             Transform::Normal,
             None,
         )
     }
 
     fn text(&mut self, canvas: &mut Canvas, look: &Look, room: i32) {
-        let size = TITLE_SIZE * look.scale as f32;
+        let size = TITLE_SIZE * look.scale;
         let mut buffer = Buffer::new(&mut self.fonts, Metrics::new(size, size * 1.4));
         buffer.set_wrap(cosmic_text::Wrap::None);
         buffer.set_ellipsize(cosmic_text::Ellipsize::End(
@@ -267,7 +262,7 @@ impl Painter {
             look.colors.faint
         };
         let (left, top) = (
-            14 * look.scale,
+            (14.0 * look.scale).round() as i32,
             ((canvas.height as f32 - size * 1.4) / 2.0) as i32,
         );
         buffer.draw(
@@ -691,7 +686,7 @@ impl Vesper {
         let managed = &mut self.windows[place];
         let look = Look {
             width: outer.width.max(1),
-            scale: view.scale.x.ceil() as i32,
+            scale: view.scale.x as f32,
             title: managed.title(),
             active: active == Some(managed.id),
             hovered: managed.frame.hovered,
@@ -708,15 +703,19 @@ impl Vesper {
             let picture = painter.title_bar(&look);
             managed.frame.drawn = Some((look, picture));
         }
-        if let Some((_, picture)) = &managed.frame.drawn {
+        if let Some((look, picture)) = &managed.frame.drawn {
             let at = view.at((outer.x, outer.y).into()).to_f64();
+            // Its pixels are the ones of the screen, also between two whole scales.
+            let size = Size::<i32, Logical>::from((look.width, TITLE_BAR));
+            let pixels = size.to_f64().upscale(f64::from(look.scale));
+            let pixels = Rectangle::from_size(Size::from((pixels.w.round(), pixels.h.round())));
             let element = MemoryRenderBufferRenderElement::from_buffer(
                 renderer,
                 at,
                 picture,
                 None,
-                None,
-                None,
+                Some(pixels),
+                Some(size),
                 Kind::Unspecified,
             );
             match element {

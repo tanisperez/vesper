@@ -16,6 +16,7 @@ use vesper_system::pictures;
 
 use super::Tasks;
 use super::panel::{self, Place};
+use crate::screens;
 use crate::theme::metrics;
 
 /// How long the pointer rests before the first one opens. The next ones open at once.
@@ -157,7 +158,9 @@ type Picture = Option<Arc<RenderImage>>;
 /// Asks for the pictures of the windows of an application. `None` when they are not going to show.
 fn ask(target: Target, tasks: &Tasks, bar: &Window, cx: &App) -> Option<Task<Vec<Picture>>> {
     let windows = target.windows(tasks);
-    let screen = bar.display(cx).map(|screen| screen.bounds().size.width);
+    let screen = bar
+        .display(cx)
+        .map(|screen| screens::area(&*screen, cx).size.width);
     let room = screen.unwrap_or(bar.viewport_size().width);
     if windows.len() < 2 || cards_size(windows.len()).width > room {
         return None;

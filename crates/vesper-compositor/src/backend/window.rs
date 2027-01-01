@@ -14,6 +14,9 @@ use smithay::utils::Transform;
 use smithay::wayland::presentation::Refresh;
 
 use super::{Backend, Drawn};
+use vesper_core::layout::Area;
+use vesper_core::screens;
+
 use crate::Failure;
 use crate::render::{BACKGROUND, BLACK};
 use crate::state::{Vesper, frame};
@@ -56,7 +59,17 @@ pub fn start(state: &mut Vesper) -> Result<(), Failure> {
     state.prepare(window.renderer(), node.map(|node| node.dev_id()))?;
     let damage = OutputDamageTracker::from_output(&output);
     state.backend = Some(Backend::Window(Box::new(Inside { window, damage })));
-    state.add_screen(output.clone());
+    let about = screens::Screen {
+        plug: output.name(),
+        key: output.name(),
+        name: output.name(),
+        own: false,
+        pixels: (mode.size.w, mode.size.h),
+        area: Area::new(0, 0, mode.size.w, mode.size.h),
+        usual: 100,
+        scale: 100,
+    };
+    state.add_screen(output.clone(), about);
     state
         .handle
         .insert_source(events, move |event, (), state| match event {
@@ -67,6 +80,10 @@ pub fn start(state: &mut Vesper) -> Result<(), Failure> {
                 };
                 output.change_current_state(Some(mode), None, None, None);
                 output.set_preferred(mode);
+                for place in 0..state.screens.len() {
+                    state.screens[place].about.pixels = (size.w, size.h);
+                    state.scale_screen(place);
+                }
                 state.arrange_screens();
             }
             WinitEvent::Input(event) => state.input(event),

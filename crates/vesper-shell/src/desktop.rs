@@ -50,6 +50,10 @@ pub fn keep(shared: &Shared, cx: &mut App) {
         |settings| Request::Shortcuts(settings.shortcuts.clone()),
         cx,
     );
+    tell(
+        |settings| Request::Scales(settings.scales.clone().into_iter().collect()),
+        cx,
+    );
     tell(|settings| Request::Motions(settings.motions), cx);
     tell(|settings| Request::Gesture(settings.gesture), cx);
     ask(
@@ -95,6 +99,10 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                 }
                 // They are for the lock.
                 Event::Waiting(_) | Event::Keyboard(_) => {}
+                Event::Screens(known) => {
+                    cx.set_global(screens::Known(known));
+                    cx.refresh_windows();
+                }
                 Event::AboveTab(key) => cx.set_global(AboveTab(key)),
                 Event::Heard(keys) => heard(keys, cx),
                 Event::App { place, another } => {

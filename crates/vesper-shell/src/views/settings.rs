@@ -3,6 +3,7 @@
 mod desktops;
 mod energy;
 mod motions;
+mod scales;
 mod shortcuts;
 mod sizes;
 
@@ -46,6 +47,7 @@ impl Global for Opened {}
 pub enum Page {
     Appearance,
     Bar,
+    Screens,
     Desktops,
     Motions,
     Shortcuts,
@@ -53,9 +55,10 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 6] = [
+    pub const ALL: [Page; 7] = [
         Page::Appearance,
         Page::Bar,
+        Page::Screens,
         Page::Desktops,
         Page::Motions,
         Page::Shortcuts,
@@ -71,6 +74,7 @@ impl Page {
         match self {
             Page::Appearance => t!("settings.appearance"),
             Page::Bar => t!("settings.bar"),
+            Page::Screens => t!("settings.screens"),
             Page::Desktops => t!("settings.desktops"),
             Page::Motions => t!("motions.title"),
             Page::Shortcuts => t!("shortcuts.title"),
@@ -84,6 +88,7 @@ impl Page {
         match self {
             Page::Appearance => t!("launcher.about_appearance"),
             Page::Bar => t!("launcher.about_bar"),
+            Page::Screens => t!("launcher.about_screens"),
             Page::Desktops => t!("launcher.about_desktops"),
             Page::Motions => t!("launcher.about_motions"),
             Page::Shortcuts => t!("launcher.about_shortcuts"),
@@ -96,6 +101,7 @@ impl Page {
         match self {
             Page::Appearance => IconName::Sun,
             Page::Bar => IconName::Minus,
+            Page::Screens => IconName::Monitor,
             Page::Desktops => IconName::LayoutGrid,
             Page::Motions => IconName::ChevronsRight,
             Page::Shortcuts => IconName::Keyboard,
@@ -359,6 +365,7 @@ impl Render for SettingsView {
         let parts = match self.page {
             Page::Appearance => self.appearance(&settings, cx),
             Page::Bar => self.bar(&settings, cx),
+            Page::Screens => scales::page(window, cx),
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
             Page::Motions => motions::page(&settings, cx),
             Page::Shortcuts => vec![self.keyboard.clone().into_any_element()],
@@ -375,7 +382,7 @@ impl Render for SettingsView {
             Page::Motions => Some(motions::initial_button(cx)),
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),
             Page::Power => Some(energy::initial_button(cx)),
-            _ => None,
+            Page::Appearance | Page::Screens => None,
         };
         let icon = self.icon.clone();
         let title = window::title_bar(window, cx)
@@ -476,6 +483,25 @@ fn section(
         .gap(px(10.0))
         .child(SectionHeading::new(title).description(about))
         .child(content)
+        .into_any_element()
+}
+
+/// Some settings under a small title.
+fn part(
+    title: impl Into<SharedString>,
+    lines: impl IntoIterator<Item = LabeledRow>,
+    cx: &App,
+) -> AnyElement {
+    v_flex()
+        .gap(px(6.0))
+        .child(
+            div()
+                .text_size(px(metrics::PANEL_SECTION_TEXT))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(cx.palette().fg_muted)
+                .child(title.into()),
+        )
+        .child(rows(lines, cx))
         .into_any_element()
 }
 

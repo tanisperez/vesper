@@ -1,6 +1,7 @@
 //! The settings, from `<OS config dir>/vesper/settings.toml`. They are read when the shell starts, and written
 //! when they change in their window.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::{fs, io};
 
@@ -47,6 +48,8 @@ pub struct Settings {
     pub position: Position,
     pub shape: Shape,
     pub bar_sizes: Sizes,
+    /// How big everything is on a screen, as a percentage, by its key. The others have the usual one.
+    pub scales: BTreeMap<String, u16>,
     /// The ids of the applications of the bar, in order.
     pub pinned: Vec<String>,
     /// The ones of the start menu, in order.
@@ -73,6 +76,7 @@ impl Default for Settings {
             position: Position::default(),
             shape: Shape::default(),
             bar_sizes: Sizes::default(),
+            scales: BTreeMap::new(),
             pinned: PINNED.map(str::to_string).to_vec(),
             start: PINNED
                 .iter()
@@ -165,6 +169,17 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         }
         if old.pinned != settings.pinned {
             set(bar, "pinned", list(settings.pinned.iter()));
+        }
+    }
+    if old.scales != settings.scales
+        && let Some(screens) = table(root, "screens")
+    {
+        for (key, scale) in &settings.scales {
+            if old.scales.get(key) != Some(scale)
+                && let Some(screen) = table(screens, key)
+            {
+                set(screen, "scale", i64::from(*scale));
+            }
         }
     }
     if old.energy != settings.energy
@@ -356,6 +371,10 @@ fn parse(text: &str) -> Settings {
             .and_then(Shape::parse)
             .unwrap_or(defaults.shape),
         bar_sizes: bar.map_or(defaults.bar_sizes, sizes),
+        scales: table
+            .get("screens")
+            .and_then(toml::Value::as_table)
+            .map_or(defaults.scales, scales),
         pinned: pinned.unwrap_or(defaults.pinned),
         start: start.unwrap_or(defaults.start),
         shortcuts: table
@@ -374,6 +393,14 @@ fn parse(text: &str) -> Settings {
             .and_then(toml::Value::as_table)
             .map_or(defaults.motions, motions),
     }
+}
+
+fn scales(table: &toml::Table) -> BTreeMap<String, u16> {
+    let scale = |screen: &toml::Value| u16::try_from(screen.get("scale")?.as_integer()?).ok();
+    let scales = table.iter();
+    scales
+        .filter_map(|(key, screen)| Some((key.clone(), scale(screen)?)))
+        .collect()
 }
 
 fn sizes(table: &toml::Table) -> Sizes {
@@ -484,6 +511,10 @@ shape = "round"
 height = 50
 icon_size = "big"
 pinned = ["a", 1, "b"]
+[screens]
+old = 3
+"DEL U2723" = { scale = 125 }
+eDP-1 = { scale = "big" }
 [start]
 pinned = ["c"]
 [power]
@@ -506,6 +537,7 @@ mode = "saver"
             theme: ThemeChoice::Dark,
             position: Position::Bottom,
             bar_sizes: Sizes::default().with_height(50),
+            scales: BTreeMap::from([("DEL U2723".to_string(), 125)]),
             pinned: vec!["a".to_string(), "b".to_string()],
             start: vec!["c".to_string()],
             energy,
@@ -535,6 +567,7 @@ mode = "saver"
             color_theme: ColorTheme::BlueMoon,
             applications_theme: LooksChoice::Off,
             bar_sizes: Sizes::default().with_icon(40).with_height(70),
+            scales: BTreeMap::from([("A \"b\" 1".to_string(), 150), ("c.d".to_string(), 100)]),
             energy: {
                 let mut energy = Energy::default();
                 let fields = Field::OF_SOURCE.into_iter().chain(Field::ALWAYS);

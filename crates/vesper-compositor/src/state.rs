@@ -47,6 +47,7 @@ use smithay::wayland::xwayland_shell::XWaylandShellState;
 use smithay::xwayland::X11Wm;
 use vesper_core::energy::Lid;
 use vesper_core::layout::{Area, Split, Zone};
+use vesper_core::screens;
 
 use crate::Failure;
 use crate::backend::{Backend, Drawn};
@@ -60,6 +61,7 @@ use crate::lock::Lock;
 use crate::motion::Stage;
 use crate::render::Painter;
 use crate::rest::Rest;
+use crate::scales::Scales;
 use crate::session::Session;
 use crate::windows::{Desktop, Managed};
 
@@ -85,6 +87,7 @@ pub fn trusted(client: &Client) -> bool {
 /// A screen, and whether it has to be drawn.
 pub struct Screen {
     pub output: Output,
+    pub about: screens::Screen,
     /// Something changed since it was drawn.
     pub dirty: bool,
     /// The last picture is not shown yet.
@@ -121,6 +124,7 @@ pub struct Vesper {
     pub session: Session,
 
     pub screens: Vec<Screen>,
+    pub scales: Scales,
     /// The windows of the desktop in use that are not minimized, from the back to the front.
     pub space: Space<Window>,
     /// All of them, in the order they opened.
@@ -252,6 +256,7 @@ impl Vesper {
             painter: None,
             session: Session::default(),
             screens: Vec::new(),
+            scales: Scales::default(),
             space: Space::default(),
             windows: Vec::new(),
             last_window: 0,
@@ -317,6 +322,7 @@ impl Vesper {
         let kept_on = self.is_kept_on();
         self.idle.set_is_inhibited(kept_on);
         self.end_motions();
+        self.tell_scales();
         self.draw();
         self.give_captures(None);
         self.tell_lists();
@@ -403,12 +409,14 @@ impl Vesper {
     }
 
     /// Adds a screen at the right of the others.
-    pub fn add_screen(&mut self, output: Output) {
+    pub fn add_screen(&mut self, output: Output, about: screens::Screen) {
         self.screens.push(Screen {
             output,
+            about,
             dirty: true,
             waiting: false,
         });
+        self.scale_screen(self.screens.len() - 1);
         self.arrange_screens();
     }
 
@@ -434,6 +442,7 @@ impl Vesper {
                 .w;
         }
         self.rearrange_windows();
+        self.tell_screens(false);
         self.changed();
     }
 

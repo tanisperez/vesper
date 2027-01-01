@@ -67,6 +67,7 @@ keys says. The pointer marks nothing until it moves. What closes the application
 | Window | 960 x 700 px, title bar of 40 px | `bg`, telaio's title bar |
 | Pages | 216 px, rows of 30 px | `surface`. The open one, `accent_text` over `accent_subtle` |
 | Theme and mode | Three cards side by side | telaio's `ThemePicker` and `ThemeCard`, as in the other applications |
+| Size of a screen | A title of 12 px with its name and its pixels, and a row with the sizes as segments. Only the ones where 1024 x 600 still fit | The description says how much fits |
 | Sizes of the bar | Sliders of 210 px with their number. What is not an application grows with the height, and is never smaller than in a bar of 44 px | As the other rows |
 | Shape of the bar | Cards with a small screen of 124 px, which follows the position | 2 px of `accent` around the chosen one |
 | Row | 56 px at least, together in a box of radius 10 | `raised` with `border` |
