@@ -18,7 +18,7 @@ use vesper_system::session::{self, Told};
 use vesper_system::{brightness, players, power};
 
 use crate::state::settings::Settings;
-use crate::views::{Choices, FILES, MONITOR, Notices, Power, Shared, Sound, Wallpaper};
+use crate::views::{Choices, FILES, Launcher, MONITOR, Notices, Power, Shared, Sound, Wallpaper};
 use crate::{bars, live, screens, views};
 
 /// The name of the wallpaper for the compositor.
@@ -60,6 +60,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
         cx,
     );
     let choices = cx.new(|_| Choices::new(shared.faces.clone()));
+    let launcher = cx.new(|cx| Launcher::new(shared.clone(), cx));
     tell_notices(&shared.notices, cx);
     let sound = shared.sound.clone();
     let power = shared.power.clone();
@@ -85,7 +86,10 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                 }
                 Event::Press(press) => pressed(press, &sound, &power, cx),
                 Event::Captured { width, height } => captured((width, height), pixels, cx),
-                Event::Locked(locked) => locked_now(locked, cx),
+                Event::Locked(locked) => {
+                    launcher.update(cx, Launcher::close);
+                    locked_now(locked, cx);
+                }
                 // They are for the lock.
                 Event::Waiting(_) | Event::Keyboard(_) => {}
                 Event::AboveTab(key) => cx.set_global(AboveTab(key)),
@@ -97,6 +101,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                         false => tasks.click(place, cx),
                     }
                 }
+                Event::Launcher => launcher.update(cx, Launcher::toggle),
                 Event::Monitor => tasks.read(cx).open(MONITOR, cx),
                 Event::Files => tasks.read(cx).open(FILES, cx),
                 Event::Menu { x, y } => bars::toggle_start(point(px(x as f32), px(y as f32)), cx),

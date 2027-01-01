@@ -156,6 +156,21 @@ pub const START_LINE: f32 = 40.0;
 pub const START_FOOTER: f32 = 50.0;
 pub const START_HINTS: f32 = 34.0;
 
+/// The launcher, and the part of the free height that is over it.
+pub const LAUNCHER: (f32, f32) = (770.0, 500.0);
+pub const LAUNCHER_TOP: f32 = 0.407;
+pub const LAUNCHER_FIELD: f32 = 58.0;
+pub const LAUNCHER_FIELD_TEXT: f32 = 16.0;
+pub const LAUNCHER_FOOTER: f32 = 40.0;
+/// What is left for the list, without the borders.
+pub const LAUNCHER_LIST: f32 = LAUNCHER.1 - LAUNCHER_FIELD - LAUNCHER_FOOTER - 2.0 * PANEL_BORDER;
+pub const LAUNCHER_TITLE: f32 = 30.0;
+pub const LAUNCHER_LINE: f32 = 42.0;
+pub const LAUNCHER_ICON: f32 = 28.0;
+pub const LAUNCHER_SIGN: f32 = 19.0;
+pub const LAUNCHER_SUM: f32 = 112.0;
+pub const LAUNCHER_MENU: f32 = 320.0;
+
 /// What separates a panel from the bar, and from the end of a bar that reaches the edge.
 pub const PANEL_GAP: f32 = 8.0;
 /// The transparent space around a panel, for its shadow: at the sides and away from the bar.

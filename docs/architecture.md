@@ -180,6 +180,20 @@ applications share) each time it opens. The search looks into both, and never wa
 `DBUS_SYSTEM_BUS_ADDRESS` and `PULSE_SERVER` say where the services are, so everything can be tried against
 others that are not real. **Never test a request on the real ones**: they change the computer of whoever runs the test.
 
+## The launcher
+
+It opens with its keys, over everything, and only in the session of Vesper: in another desktop nobody tells the shell
+that they were pressed.
+
+- **It opens at once.** The applications, their icons and the recent files are the ones of the start menu, and they are
+  read when the shell starts. Opening it shows what is in memory. Then everything is read again, and what is new shows
+  when it arrives.
+- **Only the rows that are seen are drawn.** They have a fixed height, so `state::launcher::List` knows where each one
+  is without asking gpui.
+- **What is used most goes first.** Each start of an application counts one, and a half after two weeks
+  (`vesper_core::uses`). It is in `uses.json`, in the folder of the state, and never leaves the computer.
+- **The sums** are of `vesper_core::sum`, without any library. A percentage is of what comes before: `100 + 10%` is 110.
+
 ## Without use
 
 `vesper-compositor/src/rest.rs` turns the screens off, and locks the session, when nobody uses the computer. The shell

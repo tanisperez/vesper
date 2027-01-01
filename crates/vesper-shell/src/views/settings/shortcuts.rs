@@ -36,6 +36,7 @@ pub struct Keyboard {
 fn name(command: Command) -> String {
     match command {
         Command::Menu => t!("shortcuts.menu"),
+        Command::Launcher => t!("launcher.title"),
         Command::App => t!("shortcuts.application"),
         Command::Another => t!("shortcuts.another_window"),
         Command::Monitor => t!("menu.monitor"),

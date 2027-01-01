@@ -21,6 +21,8 @@ pub enum Event {
     Picture { id: u32, width: u32, height: u32 },
     /// The start menu was asked for with its key, on the screen of that point.
     Menu { x: i32, y: i32 },
+    /// The keys of the launcher.
+    Launcher,
     /// The keys of an application of the bar, by its place from 0. With `another`, for one more window of it.
     App { place: usize, another: bool },
     /// The keys of the monitor of resources.

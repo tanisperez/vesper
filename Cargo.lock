@@ -8043,6 +8043,7 @@ dependencies = [
  "log",
  "pretty_assertions",
  "rust-i18n",
+ "serde_json",
  "telaio-app",
  "telaio-ui",
  "toml 1.2.3+spec-1.1.0",

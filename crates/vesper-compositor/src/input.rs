@@ -224,6 +224,7 @@ impl Vesper {
                 place,
                 another: command == Command::Another,
             }),
+            (Command::Launcher, _) => self.link.tell(Told::Launcher),
             (Command::Monitor, _) => self.link.tell(Told::Monitor),
             (Command::Files, _) => self.link.tell(Told::Files),
             (Command::Lock, _) => self.lock(),

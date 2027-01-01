@@ -25,6 +25,7 @@ In KDE Plasma the notifications are still the ones of Plasma, and the bell does 
 | Keys | What they do |
 | --- | --- |
 | Super | The start menu |
+| Alt+Space | The launcher: applications, windows, files, settings, commands and sums |
 | Alt+Tab, Alt+Shift+Tab | Change of window. Q closes the selected one |
 | Alt and the key under Escape | The same, only with the windows of the application in use |
 | Super and an arrow | Put the window in a half or a quarter of the screen, maximize it or minimize it |

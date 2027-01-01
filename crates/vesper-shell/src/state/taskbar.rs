@@ -191,6 +191,15 @@ impl Taskbar {
         windows.map(|window| (window.id, window.active)).collect()
     }
 
+    /// Every window with its application, in the order of the bar.
+    pub fn all_windows(&self) -> Vec<(u64, Shortcut)> {
+        let windows = |shortcut| {
+            let windows = self.windows_of(shortcut).into_iter();
+            windows.map(move |window| (window.id, Shortcut::clone(shortcut)))
+        };
+        self.shortcuts().flat_map(windows).collect()
+    }
+
     /// The names of the windows of each application, in the order of the bar.
     pub fn app_ids(&self) -> Vec<Vec<String>> {
         let ids = |shortcut| {

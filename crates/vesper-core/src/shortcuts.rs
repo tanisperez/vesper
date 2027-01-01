@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub enum Command {
     /// The start menu.
     Menu,
+    /// The launcher.
+    Launcher,
     /// An application of the bar, by its place.
     App,
     /// Another window of an application of the bar.
@@ -49,8 +51,9 @@ impl Group {
 
 impl Command {
     /// In the order of the settings.
-    pub const ALL: [Command; 17] = [
+    pub const ALL: [Command; 18] = [
         Command::Menu,
+        Command::Launcher,
         Command::App,
         Command::Another,
         Command::Monitor,
@@ -73,6 +76,7 @@ impl Command {
     pub fn key(self) -> &'static str {
         match self {
             Command::Menu => "menu",
+            Command::Launcher => "launcher",
             Command::App => "application",
             Command::Another => "another_window",
             Command::Monitor => "monitor",
@@ -98,9 +102,12 @@ impl Command {
 
     pub fn group(self) -> Group {
         match self {
-            Command::Menu | Command::App | Command::Another | Command::Monitor | Command::Files => {
-                Group::Bar
-            }
+            Command::Menu
+            | Command::Launcher
+            | Command::App
+            | Command::Another
+            | Command::Monitor
+            | Command::Files => Group::Bar,
             Command::Beside | Command::Desktop | Command::MoveBeside | Command::MoveToDesktop => {
                 Group::Desktops
             }
@@ -134,6 +141,7 @@ impl Command {
     fn defaults(self) -> &'static [&'static str] {
         match self {
             Command::Menu => &["Super"],
+            Command::Launcher => &["Alt+space"],
             Command::App => &["Super+Number"],
             Command::Another => &["Super+Shift+Number"],
             Command::Monitor => &["Ctrl+Shift+Escape"],

@@ -58,6 +58,17 @@ impl Application {
         program.rsplit('/').next().unwrap_or(program)
     }
 
+    /// The file of its program, looked for where the system does. It reads folders.
+    pub fn path(&self) -> Option<PathBuf> {
+        let program = Path::new(self.command.first()?);
+        if program.is_absolute() {
+            return Some(program.to_path_buf());
+        }
+        let folders = env::var_os("PATH")?;
+        let mut files = env::split_paths(&folders).map(|folder| folder.join(program));
+        files.find(|file| file.is_file())
+    }
+
     /// Starts it on its own: it stays open when the shell closes.
     pub fn launch(&self) -> io::Result<()> {
         let Some((program, arguments)) = self.command.split_first() else {

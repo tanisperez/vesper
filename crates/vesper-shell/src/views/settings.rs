@@ -52,7 +52,7 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 6] = [
+    pub const ALL: [Page; 6] = [
         Page::Appearance,
         Page::Bar,
         Page::Desktops,
@@ -62,11 +62,11 @@ impl Page {
     ];
 
     /// What only the compositor of Vesper does.
-    fn only_in_vesper(self) -> bool {
+    pub fn only_in_vesper(self) -> bool {
         !matches!(self, Page::Appearance | Page::Bar)
     }
 
-    fn name(self) -> String {
+    pub fn name(self) -> String {
         match self {
             Page::Appearance => t!("settings.appearance"),
             Page::Bar => t!("settings.bar"),
@@ -78,7 +78,20 @@ impl Page {
         .into_owned()
     }
 
-    fn icon(self) -> IconName {
+    /// What it has, in a few words.
+    pub fn about(self) -> String {
+        match self {
+            Page::Appearance => t!("launcher.about_appearance"),
+            Page::Bar => t!("launcher.about_bar"),
+            Page::Desktops => t!("launcher.about_desktops"),
+            Page::Motions => t!("launcher.about_motions"),
+            Page::Shortcuts => t!("launcher.about_shortcuts"),
+            Page::Power => t!("launcher.about_power"),
+        }
+        .into_owned()
+    }
+
+    pub fn icon(self) -> IconName {
         match self {
             Page::Appearance => IconName::Sun,
             Page::Bar => IconName::Minus,

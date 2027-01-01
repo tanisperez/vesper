@@ -54,6 +54,12 @@ right arrows change the month and Home goes back to today.
 
 The mockup of each panel ends in a link to its settings. It is left out until there is a page for each one.
 
+## Launcher
+
+770 by 500 px, a little over the middle of the screen. The field is 58 px high, each line 42, each title 30 and the
+line with the keys 40. The list has the scrollbar of telaio. The arrows go round, and Enter does what the line of the
+keys says. The pointer marks nothing until it moves. What closes the applications asks for a second Enter.
+
 ## Settings
 
 | Part | Size | Style |

@@ -1,0 +1,138 @@
+_version: 2
+
+# The launcher.
+launcher.title:
+  en: "Launcher"
+  es: "Lanzador"
+  gl: "Lanzador"
+  it: "Launcher"
+launcher.search:
+  en: "Search applications, windows, files and commands, or write a sum"
+  es: "Busca aplicaciones, ventanas, archivos y órdenes, o escribe una cuenta"
+  gl: "Busca aplicacións, xanelas, ficheiros e ordes, ou escribe unha conta"
+  it: "Cerca applicazioni, finestre, file e comandi, o scrivi un calcolo"
+launcher.suggestions:
+  en: "Suggestions"
+  es: "Sugerencias"
+  gl: "Suxestións"
+  it: "Suggerimenti"
+launcher.windows:
+  en: "Open windows"
+  es: "Ventanas abiertas"
+  gl: "Xanelas abertas"
+  it: "Finestre aperte"
+launcher.orders:
+  en: "Commands"
+  es: "Órdenes"
+  gl: "Ordes"
+  it: "Comandi"
+launcher.application:
+  en: "Application"
+  es: "Aplicación"
+  gl: "Aplicación"
+  it: "Applicazione"
+launcher.window:
+  en: "Window"
+  es: "Ventana"
+  gl: "Xanela"
+  it: "Finestra"
+launcher.file:
+  en: "File"
+  es: "Archivo"
+  gl: "Ficheiro"
+  it: "File"
+launcher.order:
+  en: "Command"
+  es: "Orden"
+  gl: "Orde"
+  it: "Comando"
+launcher.go:
+  en: "Go to the window"
+  es: "Ir a la ventana"
+  gl: "Ir á xanela"
+  it: "Vai alla finestra"
+launcher.do:
+  en: "Run"
+  es: "Ejecutar"
+  gl: "Executar"
+  it: "Esegui"
+launcher.nothing:
+  en: "There is nothing with that name"
+  es: "No hay nada con ese nombre"
+  gl: "Non hai nada con ese nome"
+  it: "Non c'è niente con quel nome"
+launcher.sum:
+  en: "Calculator"
+  es: "Calculadora"
+  gl: "Calculadora"
+  it: "Calcolatrice"
+launcher.copy_sum:
+  en: "Copy the result"
+  es: "Copiar el resultado"
+  gl: "Copiar o resultado"
+  it: "Copia il risultato"
+launcher.actions:
+  en: "Actions"
+  es: "Acciones"
+  gl: "Accións"
+  it: "Azioni"
+launcher.another:
+  en: "Open another window"
+  es: "Abrir otra ventana"
+  gl: "Abrir outra xanela"
+  it: "Apri un'altra finestra"
+launcher.pin:
+  en: "Pin to the bar"
+  es: "Fijar en la barra"
+  gl: "Fixar na barra"
+  it: "Fissa alla barra"
+launcher.unpin:
+  en: "Unpin from the bar"
+  es: "Quitar de la barra"
+  gl: "Quitar da barra"
+  it: "Togli dalla barra"
+launcher.show:
+  en: "Show in Hórreo"
+  es: "Mostrar en Hórreo"
+  gl: "Amosar en Hórreo"
+  it: "Mostra in Hórreo"
+launcher.copy_name:
+  en: "Copy the name"
+  es: "Copiar el nombre"
+  gl: "Copiar o nome"
+  it: "Copia il nome"
+launcher.forget:
+  en: "Remove from the suggestions"
+  es: "Quitar de las sugerencias"
+  gl: "Quitar das suxestións"
+  it: "Togli dai suggerimenti"
+launcher.about_appearance:
+  en: "Theme, colors and language"
+  es: "Tema, colores e idioma"
+  gl: "Tema, cores e idioma"
+  it: "Tema, colori e lingua"
+launcher.about_bar:
+  en: "Its place and its shape"
+  es: "Su sitio y su forma"
+  gl: "O seu sitio e a súa forma"
+  it: "La sua posizione e la sua forma"
+launcher.about_desktops:
+  en: "Virtual desktops and their names"
+  es: "Escritorios virtuales y sus nombres"
+  gl: "Escritorios virtuais e os seus nomes"
+  it: "Scrivanie virtuali e i loro nomi"
+launcher.about_motions:
+  en: "How the windows move"
+  es: "Cómo se mueven las ventanas"
+  gl: "Como se moven as xanelas"
+  it: "Come si muovono le finestre"
+launcher.about_shortcuts:
+  en: "The keys of the desktop"
+  es: "Las teclas del escritorio"
+  gl: "As teclas do escritorio"
+  it: "I tasti della scrivania"
+launcher.about_power:
+  en: "Screen, suspension and battery"
+  es: "Pantalla, suspensión y batería"
+  gl: "Pantalla, suspensión e batería"
+  it: "Schermo, sospensione e batteria"

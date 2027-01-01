@@ -63,6 +63,11 @@ impl Start {
         &self.applications
     }
 
+    /// The last files, the newest first.
+    pub fn files(&self) -> &[Recent] {
+        &self.files
+    }
+
     /// Reads everything again, each time that the menu opens.
     pub fn read(&mut self, cx: &mut Context<Self>) {
         let language = locale::resolve(cx.global::<Settings>().language).code();
@@ -663,7 +668,7 @@ impl Render for StartPanel {
 }
 
 /// Another desktop has its own way to end its session.
-fn session_actions(cx: &App) -> impl Iterator<Item = Request> + use<> {
+pub fn session_actions(cx: &App) -> impl Iterator<Item = Request> + use<> {
     let vesper = desktop::is_vesper(cx);
     let all = [
         Request::Lock,
@@ -676,7 +681,7 @@ fn session_actions(cx: &App) -> impl Iterator<Item = Request> + use<> {
         .filter(move |request| vesper || *request != Request::LogOut)
 }
 
-fn ask(request: Request, cx: &App) {
+pub fn ask(request: Request, cx: &App) {
     let own = match request {
         Request::Lock => Some(link::Request::Lock),
         Request::LogOut => Some(link::Request::LogOut),
@@ -690,7 +695,7 @@ fn ask(request: Request, cx: &App) {
         .detach();
 }
 
-fn action_name(request: Request) -> String {
+pub fn action_name(request: Request) -> String {
     match request {
         Request::Lock => t!("start.lock"),
         Request::LogOut => t!("start.log_out"),
@@ -701,7 +706,7 @@ fn action_name(request: Request) -> String {
     .into_owned()
 }
 
-fn action_icon(request: Request) -> IconName {
+pub fn action_icon(request: Request) -> IconName {
     match request {
         Request::Lock => IconName::Lock,
         Request::LogOut => IconName::LogOut,
@@ -718,14 +723,14 @@ pub fn picture(shortcut: Option<&Shortcut>, size: f32, cx: &App) -> AnyElement {
     }
 }
 
-fn sign(icon: IconName, size: f32, cx: &App) -> AnyElement {
+pub fn sign(icon: IconName, size: f32, cx: &App) -> AnyElement {
     Icon::new(icon)
         .with_size(px(size))
         .text_color(cx.palette().fg_muted)
         .into_any_element()
 }
 
-fn file_icon(path: &Path) -> IconName {
+pub fn file_icon(path: &Path) -> IconName {
     let extension = path.extension().unwrap_or_default().to_string_lossy();
     match extension.to_lowercase().as_str() {
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "avif" | "heic" | "bmp" | "tiff"
@@ -739,7 +744,7 @@ fn file_icon(path: &Path) -> IconName {
 }
 
 /// The end of a folder, `dev/horreo`, from the one of the user when it is inside.
-fn folder(path: &Path) -> String {
+pub fn folder(path: &Path) -> String {
     let home = dirs::home_dir().unwrap_or_default();
     let inside = path.strip_prefix(&home).unwrap_or(path);
     if inside.as_os_str().is_empty() {
@@ -751,7 +756,7 @@ fn folder(path: &Path) -> String {
 }
 
 /// A name with what was searched in another color.
-fn marked(name: SharedString, marks: &[Range<usize>], cx: &App) -> StyledText {
+pub fn marked(name: SharedString, marks: &[Range<usize>], cx: &App) -> StyledText {
     let style = HighlightStyle {
         color: Some(cx.palette().accent_text),
         font_weight: Some(FontWeight::SEMIBOLD),

@@ -53,7 +53,7 @@ impl Title {
 /// The bytes of a name that were searched.
 pub type Marks = Vec<Range<usize>>;
 /// The first ones are better. `true` is found by something else than the name.
-type Rank = (bool, Place);
+pub type Rank = (bool, Place);
 
 /// An entry with the bytes of its name that were searched.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,7 +168,7 @@ pub fn results(
 }
 
 /// How well an application answers a search: by its name before by what it is.
-fn application(shortcut: &Shortcut, search: &str) -> Option<(Rank, Marks)> {
+pub fn application(shortcut: &Shortcut, search: &str) -> Option<(Rank, Marks)> {
     let application = &shortcut.application;
     if let Some(Found { place, marks }) = find(&application.name, search) {
         return Some(((false, place), marks));

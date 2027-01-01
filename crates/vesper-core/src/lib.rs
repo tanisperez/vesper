@@ -17,5 +17,7 @@ pub mod notices;
 pub mod search;
 pub mod shortcuts;
 pub mod sound;
+pub mod sum;
+pub mod uses;
 pub mod wifi;
 pub mod windows;

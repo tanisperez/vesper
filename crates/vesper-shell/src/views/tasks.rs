@@ -14,6 +14,7 @@ use crate::live;
 use crate::state::locale;
 use crate::state::settings::Settings;
 use crate::state::taskbar::{self, Shortcut, Taskbar};
+use crate::state::uses;
 use crate::theme::metrics;
 
 /// The application of the monitor of resources.
@@ -189,14 +190,23 @@ impl Tasks {
         .detach();
     }
 
+    /// One of the applications with keys of their own, when it is installed.
+    pub fn known(&self, id: &str) -> Option<&Application> {
+        self.known.iter().find(|known| known.id == id)
+    }
+
+    pub fn knows(&self, id: &str) -> bool {
+        self.known(id).is_some()
+    }
+
     pub fn has_monitor(&self) -> bool {
-        self.known.iter().any(|known| known.id == MONITOR)
+        self.knows(MONITOR)
     }
 
     /// Opens one of the known applications, or brings it to the front.
     pub fn open(&self, id: &str, cx: &App) {
         let place = self.bar.ids().iter().position(|other| other == id);
-        let known = self.known.iter().find(|known| known.id == id);
+        let known = self.known(id);
         let windows = place.map(|place| self.bar.windows_at(place));
         let windows = windows.unwrap_or_default();
         match (place, known) {
@@ -204,6 +214,21 @@ impl Tasks {
             (Some(place), _) => self.click(place, cx),
             (None, Some(known)) => start(known.clone(), cx),
             (None, None) => log::info!("{id} is not installed"),
+        }
+    }
+
+    /// Brings the windows of an application to the front, or starts it when it has none.
+    pub fn show_or_start(&self, application: &Application, cx: &App) {
+        let id = &application.id;
+        let place = self.bar.ids().iter().position(|known| known == id);
+        let windows = place.map(|place| (place, self.bar.windows_at(place)));
+        match windows {
+            Some((_, windows)) if windows.iter().any(|(_, active)| *active) => uses::add(id, cx),
+            Some((place, windows)) if !windows.is_empty() => {
+                uses::add(id, cx);
+                self.click(place, cx);
+            }
+            _ => start(application.clone(), cx),
         }
     }
 
@@ -291,6 +316,7 @@ pub fn shortcut(application: Application, icons: &ProgramIcons) -> Shortcut {
 /// Starts an application without stopping the bar.
 pub fn start(application: Application, cx: &App) {
     log::info!("start {}", application.id);
+    uses::add(&application.id, cx);
     cx.background_executor()
         .spawn(async move {
             if let Err(error) = application.launch() {

@@ -55,6 +55,7 @@ fn main() -> ExitCode {
         Mode::Login => return gate::run(Kind::Login, settings),
     }
 
+    let uses = state::uses::load();
     let failed = Rc::new(Cell::new(false));
     let failure = failed.clone();
     window::application().run(move |cx| {
@@ -63,6 +64,7 @@ fn main() -> ExitCode {
         cx.set_quit_mode(QuitMode::Explicit);
         theme::install(cx, &settings);
         cx.set_global(settings.clone());
+        state::uses::install(uses, cx);
         cx.spawn(async move |cx| {
             if let Err(error) = open_bars(settings, cx).await {
                 log::error!("could not open the bar: {error}");
