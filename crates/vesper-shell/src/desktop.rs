@@ -8,7 +8,8 @@ use gpui_kit::layer_shell::{KeyboardInteractivity, Layer};
 use gpui_kit::*;
 use telaio_ui::PaletteExt as _;
 use vesper_core::desktops::{self, Change};
-use vesper_core::link::{Colors, Event, Press, Request};
+use vesper_core::layout::Area;
+use vesper_core::link::{self, Colors, Event, Press, Request};
 use vesper_core::shortcuts::Keys;
 use vesper_system::desktop::{self, Desktop};
 use vesper_system::session::{self, Told};
@@ -34,6 +35,19 @@ pub fn ask(request: &Request, cx: &App) {
     if let Some(link) = cx.try_global::<Link>() {
         link.0.ask(request);
     }
+}
+
+/// Where the windows are, as the compositor says.
+pub struct Lying(Vec<link::Lying>);
+
+impl Global for Lying {}
+
+/// The windows of the desktop of a place that are on that part of the screens, from the one at the back, as parts of it.
+pub fn windows_on(place: usize, screen: Area, cx: &App) -> Vec<(f32, f32, f32, f32)> {
+    let lying = cx.try_global::<Lying>().map_or(&[][..], |lying| &lying.0);
+    let own = lying.iter().filter(|window| window.desktop == place);
+    own.filter_map(|window| window.area.part_of(screen))
+        .collect()
 }
 
 pub fn is_vesper(cx: &App) -> bool {
@@ -113,6 +127,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                     keeper.update(cx, |keeper, _| keeper.set_locked(locked));
                     locked_now(locked, cx);
                 }
+                Event::Lying(windows) => cx.set_global(Lying(windows)),
                 // They are for the lock.
                 Event::Waiting(_) | Event::Keyboard(_) => {}
                 Event::Screens(known) => {

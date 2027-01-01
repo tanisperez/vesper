@@ -25,8 +25,12 @@ Each screen has a window of the kind `WindowKind::LayerShell` of gpui, in the `T
 44 px, so a maximized window does not go under it, and a full screen one covers it.
 
 - **Full:** anchored to three sides with a width of zero, and the compositor stretches it.
-- **Floating:** anchored to one side. Its width comes from `theme::metrics::floating_width`, because a
-  layer window has to say its width before it is drawn.
+- **Floating:** anchored to one side. A layer window has to say its width before it is drawn, so `Bar::fit` adds
+  the width of each part up. The window goes to the edge of the screen and past the sides of the bar, because it
+  has the shadow in it, and only the bar takes the pointer.
+
+The size of each part, in both shapes, is in `theme::metrics::Look`. The desktops are drawn in `views/pager.rs`, which
+the settings use too. Where the windows are comes from the compositor (`Event::Lying`), once the user lets go of them.
 
 `bars.rs` opens and closes them as the screens are plugged in and out. Without screens the shell stays running
 and waits.
@@ -370,5 +374,4 @@ and the size of a screen come from `screens::area`, which has what the composito
   GTK.
 - A GTK 4 dialog that uses X11 has black corners. In Wayland, which is what they use by default, it does not.
 - After the computer sleeps, the clock may take up to a minute to be right.
-- A layer window cannot draw out of itself, so a floating bar has no shadow, and the names of the
-  applications need a window of their own.
+- A layer window cannot draw out of itself, so the names of the applications need a window of their own.

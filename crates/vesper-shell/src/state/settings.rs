@@ -8,7 +8,7 @@ use std::{fs, io};
 use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
-use vesper_core::bar::{Position, Shape, Sizes};
+use vesper_core::bar::{Pager, Part, Parts, Position, Shape, Sizes};
 use vesper_core::captures::{End, Wishes};
 use vesper_core::clips::Remember;
 use vesper_core::desktops::{self, INITIAL};
@@ -51,6 +51,12 @@ pub struct Settings {
     pub position: Position,
     pub shape: Shape,
     pub bar_sizes: Sizes,
+    pub pager: Pager,
+    /// The icons of the system.
+    pub parts: Parts,
+    /// What the clock shows besides the hour and the minute.
+    pub clock_date: bool,
+    pub clock_seconds: bool,
     /// What is remembered of what is copied.
     pub clipboard: Remember,
     /// The pictures of the screen.
@@ -85,6 +91,10 @@ impl Default for Settings {
             position: Position::default(),
             shape: Shape::default(),
             bar_sizes: Sizes::default(),
+            pager: Pager::default(),
+            parts: Parts::default(),
+            clock_date: true,
+            clock_seconds: false,
             clipboard: Remember::default(),
             captures: Wishes::default(),
             scales: BTreeMap::new(),
@@ -101,6 +111,16 @@ impl Default for Settings {
             motions: Motions::default(),
             magnify: Magnify::default(),
         }
+    }
+}
+
+impl Settings {
+    /// Gives the bar another shape. When it has the usual sizes, it takes the ones of its new shape.
+    pub fn set_shape(&mut self, shape: Shape) {
+        if self.bar_sizes == Sizes::usual(self.shape) {
+            self.bar_sizes = Sizes::usual(shape);
+        }
+        self.shape = shape;
     }
 }
 
@@ -162,7 +182,11 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             settings.applications_theme.key(),
         );
     }
-    let bar = |settings: &Settings| (settings.position, settings.shape, settings.bar_sizes);
+    let bar = |settings: &Settings| {
+        let place = (settings.position, settings.shape, settings.bar_sizes);
+        let clock = (settings.clock_date, settings.clock_seconds);
+        (place, settings.pager, settings.parts, clock)
+    };
     if (bar(&old) != bar(settings) || old.pinned != settings.pinned)
         && let Some(bar) = table(root, "bar")
     {
@@ -172,12 +196,38 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         if old.shape != settings.shape {
             set(bar, "shape", settings.shape.key());
         }
-        let (sizes, before) = (settings.bar_sizes, old.bar_sizes);
-        if before.height() != sizes.height() {
+        // What is not in the file depends on the shape.
+        let (sizes, same) = (settings.bar_sizes, old.shape == settings.shape);
+        let usual = Sizes::usual(settings.shape);
+        let kept = |key: &str, now: u16, before: u16, usual: u16| match bar.get(key) {
+            Some(_) => before == now,
+            None if same => before == now,
+            None => usual == now,
+        };
+        let before = old.bar_sizes;
+        let height = kept("height", sizes.height(), before.height(), usual.height());
+        let icon = kept("icon_size", sizes.icon(), before.icon(), usual.icon());
+        if !height {
             set(bar, "height", i64::from(sizes.height()));
         }
-        if before.icon() != sizes.icon() {
+        if !icon {
             set(bar, "icon_size", i64::from(sizes.icon()));
+        }
+        if old.pager != settings.pager {
+            set(bar, "desktops", settings.pager.key());
+        }
+        let keys = |parts: &mut dyn Iterator<Item = Part>| list(parts.map(Part::key));
+        if old.parts.order() != settings.parts.order() {
+            set(bar, "icons", keys(&mut settings.parts.order().into_iter()));
+        }
+        if !old.parts.hidden().eq(settings.parts.hidden()) {
+            set(bar, "hidden_icons", keys(&mut settings.parts.hidden()));
+        }
+        if old.clock_date != settings.clock_date {
+            set(bar, "date", settings.clock_date);
+        }
+        if old.clock_seconds != settings.clock_seconds {
+            set(bar, "seconds", settings.clock_seconds);
         }
         if old.pinned != settings.pinned {
             set(bar, "pinned", list(settings.pinned.iter()));
@@ -395,6 +445,18 @@ fn parse(text: &str) -> Settings {
         Some(ids.map(str::to_string).collect::<Vec<_>>())
     };
     let pinned = ids(of_bar("pinned"));
+    let parts = |key: &str| {
+        let parts = ids(of_bar(key)).unwrap_or_default().into_iter();
+        parts.filter_map(|part| Part::parse(&part))
+    };
+    let parts = Parts::new(
+        &parts("icons").collect::<Vec<_>>(),
+        &parts("hidden_icons").collect::<Vec<_>>(),
+    );
+    let bar_switch = |key: &str| of_bar(key).and_then(toml::Value::as_bool);
+    let shape = bar_text("shape")
+        .and_then(Shape::parse)
+        .unwrap_or(defaults.shape);
     let start = ids(table.get("start").and_then(|start| start.get("pinned")));
     let desktops = table.get("desktops").and_then(toml::Value::as_table);
     let of_desktops = |key: &str| desktops.and_then(|desktops| desktops.get(key));
@@ -423,10 +485,14 @@ fn parse(text: &str) -> Settings {
         position: bar_text("position")
             .and_then(Position::parse)
             .unwrap_or(defaults.position),
-        shape: bar_text("shape")
-            .and_then(Shape::parse)
-            .unwrap_or(defaults.shape),
-        bar_sizes: bar.map_or(defaults.bar_sizes, sizes),
+        shape,
+        bar_sizes: bar.map_or(defaults.bar_sizes, |bar| sizes(bar, shape)),
+        pager: bar_text("desktops")
+            .and_then(Pager::parse)
+            .unwrap_or(defaults.pager),
+        parts,
+        clock_date: bar_switch("date").unwrap_or(defaults.clock_date),
+        clock_seconds: bar_switch("seconds").unwrap_or(defaults.clock_seconds),
         clipboard: table
             .get("clipboard")
             .and_then(toml::Value::as_table)
@@ -498,12 +564,12 @@ fn scales(table: &toml::Table) -> BTreeMap<String, u16> {
         .collect()
 }
 
-fn sizes(table: &toml::Table) -> Sizes {
+fn sizes(table: &toml::Table, shape: Shape) -> Sizes {
     let pixels = |key: &str| {
         let pixels = table.get(key)?.as_integer()?;
         u16::try_from(pixels.max(0)).ok()
     };
-    let mut sizes = Sizes::default();
+    let mut sizes = Sizes::usual(shape);
     if let Some(icon) = pixels("icon_size") {
         sizes = sizes.with_icon(icon);
     }
@@ -684,9 +750,29 @@ mode = "saver"
         settings.theme = ThemeChoice::Dark;
         settings.color_theme = ColorTheme::Graphite;
         settings.position = Position::Bottom;
-        settings.shape = Shape::Floating;
+        settings.set_shape(Shape::Floating);
         let expected = "# Mine\ntheme = \"dark\"  # by day\nother = 1\ncolor_theme = \"graphite\"\n\n[bar]\npinned = [\"a\"]\nposition = \"bottom\" # up\nshape = \"floating\"\n";
         assert_eq!(edit(text, &settings).as_deref(), Ok(expected));
+        assert_eq!(parse(expected), settings);
+    }
+
+    #[test]
+    fn each_shape_of_the_bar_has_its_sizes() {
+        let text = "[bar]\nshape = \"floating\"\n";
+        assert_eq!(parse(text).bar_sizes, Sizes::usual(Shape::Floating));
+        let mut settings = parse("[bar]\nheight = 55\nicon_size = 28\n");
+        settings.set_shape(Shape::Floating);
+        assert_eq!(settings.bar_sizes.height(), 55, "the ones of the user stay");
+        for old in [text, "[bar]\nheight = 50\n", "[bar]\nicon_size = 42\n"] {
+            let written = edit(old, &settings).unwrap_or_default();
+            assert_eq!(parse(&written), settings, "{old}");
+            let usual = Settings {
+                bar_sizes: Sizes::usual(Shape::Floating),
+                ..settings.clone()
+            };
+            let written = edit(old, &usual).unwrap_or_default();
+            assert_eq!(parse(&written), usual, "{old}");
+        }
     }
 
     #[test]
@@ -697,6 +783,10 @@ mode = "saver"
             color_theme: ColorTheme::BlueMoon,
             applications_theme: LooksChoice::Off,
             bar_sizes: Sizes::default().with_icon(40).with_height(70),
+            pager: Pager::Dots,
+            parts: Parts::new(&[Part::Notices, Part::Sound], &[Part::Wifi]),
+            clock_date: false,
+            clock_seconds: true,
             clipboard: Remember {
                 on: false,
                 pictures: false,

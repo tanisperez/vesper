@@ -39,11 +39,25 @@ pub fn until_next_minute(second: u32, nanosecond: u32) -> Duration {
     Duration::from_secs(60).saturating_sub(passed) + AFTER
 }
 
+/// The same until the next second, for a clock that shows them.
+pub fn until_next_second(nanosecond: u32) -> Duration {
+    let passed = Duration::from_nanos(nanosecond.into());
+    Duration::from_secs(1).saturating_sub(passed) + AFTER
+}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    #[test]
+    fn it_wakes_just_after_the_second() {
+        assert_eq!(until_next_second(0), Duration::from_millis(1_020));
+        assert_eq!(until_next_second(900_000_000), Duration::from_millis(120));
+        // A leap second.
+        assert_eq!(until_next_second(1_500_000_000), Duration::from_millis(20));
+    }
 
     #[test]
     fn it_wakes_just_after_the_minute() {

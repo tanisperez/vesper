@@ -32,6 +32,23 @@ impl Area {
     pub fn contains(self, x: i32, y: i32) -> bool {
         (self.x..self.right()).contains(&x) && (self.y..self.bottom()).contains(&y)
     }
+
+    /// The part of `whole` that it takes: from its left, from its top, its width and its height, from 0 to 1. `None`
+    /// out of it.
+    pub fn part_of(self, whole: Area) -> Option<(f32, f32, f32, f32)> {
+        let (left, top) = (self.x.max(whole.x), self.y.max(whole.y));
+        let width = self.right().min(whole.right()) - left;
+        let height = self.bottom().min(whole.bottom()) - top;
+        let part = |length: i32, all: i32| length as f32 / all as f32;
+        (width > 0 && height > 0).then(|| {
+            (
+                part(left - whole.x, whole.width),
+                part(top - whole.y, whole.height),
+                part(width, whole.width),
+                part(height, whole.height),
+            )
+        })
+    }
 }
 
 /// The part of the screen that a window fills.
@@ -324,6 +341,15 @@ impl Edges {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_is_a_part_of_its_screen() {
+        let screen = Area::new(1000, 0, 1000, 500);
+        let part = |x, y, width, height| Area::new(x, y, width, height).part_of(screen);
+        assert_eq!(part(1500, 250, 250, 125), Some((0.5, 0.5, 0.25, 0.25)));
+        assert_eq!(part(900, -100, 600, 350), Some((0.0, 0.0, 0.5, 0.5)));
+        assert_eq!(part(0, 0, 1000, 500), None, "it is in the one beside");
+    }
 
     const SCREEN: Area = Area {
         x: 100,

@@ -8,21 +8,33 @@ and the radii are telaio's, with Indigo as the default theme.
 | Part | Size | Style |
 | --- | --- | --- |
 | Bar | 44 px high, or from 36 to 72 in the settings. 6 px at both ends, 2 px between parts | `surface`, `border` on the inner edge |
-| Floating bar | 8 px away from the edge, radius 10 | `border_strong` around it |
-| Application | 12 px wider than its icon and 4 px lower than the bar: 36 x 40 px. Icon of 24 px, or from 16 to 56 in the settings. Radius 8 | `hover`, and `pressed` in the active one |
+| Floating bar | A dock of 64 px, 10 px away from the edge, radius 18, 8 px at both ends | `surface` at 90 %, or 92 % in light. A line of light inside, a dark one outside and telaio's `shadow` |
+| Line between two parts | 1 x 20 px, 3 px at its sides. In the dock, 32 px high with 5 | `border_strong` |
+| Start | 30 x 34 px, star of 20 px. In the dock, 48 x 50 px and 30 | `accent_text`, over `accent_subtle` when open |
+| Application | 12 px wider than its icon and 4 px lower than the bar: 36 x 40 px. Icon of 24 px, or from 16 to 56 in the settings. Radius 8. In the dock, 52 x 58 px, icon of 42 and radius 12 | `hover`, and `pressed` in the active one. In the dock only its mark says it |
 | Mark of a window | 4 x 4 px, 3 px between them, 4 at most | `fg_muted`. In the active application `accent`, and the first is 14 px wide |
-| Start | 40 px, star of 18 px, and a line of 1 x 20 px after it | `accent_text`, over `accent_subtle` when open |
 | Application under the pointer | Its icon grows to 48 px, or from 28 to 64 in the settings, and two neighbours on each side grow less. At the top the marks go under the icon | `pressed` goes away as it grows. A small shadow under it |
 | Application while it is moved | 40 px, icon of 24 px, under the pointer | `overlay`. A dashed gap of `accent` where it would go |
-| Desktops | 24 px each, or as wide as their names, and a line after them. Only with two or more | `fg_muted`. The current one, `accent_text` over `accent_subtle` |
-| Wi-Fi | 34 px, icon of 18 px | The waves that the signal does not reach at 28 %. Without a network, all at 45 % |
-| Bluetooth | 34 px, icon of 18 px | `fg` |
-| Sound | 34 px, icon of 18 px | `fg`. The wheel changes the volume 5 % each step |
-| Battery | 76 px, icon of 18 px, text of 12 px | `warning` from 30 %, `danger` from 10 %. A button, as the clock |
-| Clock | 140 px | Date in `fg_muted`, time in `fg` and medium. `hover`, and `pressed` with its panel open |
-| Bell | 36 px, icon of 17 px | A mark of 8 px in `accent` with something new |
+| Icon of the system | 32 x 34 px, icon of 17 px. In the dock, 38 x 46 px and 19 | `fg`. While it is moved, `accent_subtle` with 1.5 px of `accent`, already in its new place |
+| Wi-Fi | | The waves that the signal does not reach at 28 %. Without a network, all at 45 % |
+| Sound | | The wheel changes the volume 5 % each step |
+| Battery | 66 px, text of 12 px. In the dock, 72 px | `warning` from 30 %, `danger` from 10 %. A button, as the clock |
+| Bell | | A mark of 8 px in `accent` with something new |
+| Clock | 10 px at its sides, and the last one. In the dock the time goes over the date | Date in `fg_muted`, time in `fg` and medium. `hover`, and `pressed` with its panel open |
 
-The width of the clock is fixed, so nothing moves when the hour changes.
+The place of the time is always the one of the widest hour, so nothing moves when it changes.
+
+The desktops, only with two or more, in the way that the user chooses. In the dock they are 1.3 times bigger:
+
+| Way | Size of each one | Style |
+| --- | --- | --- |
+| Miniatures | 24 x 14 px, in two rows | `fg_subtle` around it and in its windows, which are where they are on the screen. The current one, `accent` over `accent_subtle`, its windows in `accent_text` |
+| Squares | 13 x 13 px, in two rows | Filled with `fg_subtle` when it has windows. The current one, `accent` |
+| Numbers | 20 x 20 px, or as wide as its name | As the miniatures |
+| Dots | 6 px, the current one 18 px long | `fg_muted` with windows, `border_strong` without them. The current one, `accent` |
+| Only one | 26 x 18 px | The current one. A press opens the list of all |
+
+Over another compositor the first two are numbers, because it does not say where the windows are.
 
 ## Panels
 
@@ -94,6 +106,8 @@ copied, and not with the pinned ones over it. Deleting everything is apart from 
 | Shape of the bar | Cards with a small screen of 124 px, which follows the position | 2 px of `accent` around the chosen one |
 | Row | 56 px at least, together in a box of radius 10 | `raised` with `border` |
 
+| Ways to show the desktops | Cards with a sample of 56 px | As the ones of the shape |
+| Icons of the system | Rows of 43 px with a switch, which are dragged by their grip | The one that moves, over `accent_subtle`. What the computer does not have is not shown |
 | Desktops | Rows of 48 px that are dragged by their grip, field of 280 px | The one in use, its number in `accent_text` over `accent_subtle` |
 | Animations | In each row, telaio's `NumberStepper` and a switch. The ones of the windows only in Vesper | A switch over all of them |
 | Shortcuts | Rows of 34 px, keys of 20 px | While it waits for the keys, a box of `accent`. Keys that are taken, `danger_subtle` under the row |

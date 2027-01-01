@@ -1,10 +1,8 @@
 //! The sizes of the bar, in logical pixels, from `docs/design-system.md`.
 
 pub use telaio_ui::metrics::*;
-use vesper_core::bar::{Position, Sizes};
+use vesper_core::bar::{Position, Shape, Sizes};
 
-/// The space at both ends of the bar.
-pub const BAR_PADDING: f32 = 6.0;
 /// The space between the parts of the bar.
 pub const BAR_GAP: f32 = 2.0;
 /// The border of the bar.
@@ -15,7 +13,6 @@ pub const APP_ICON: f32 = 24.0;
 pub const DOT: f32 = 4.0;
 pub const DOT_ACTIVE: f32 = 14.0;
 pub const DOT_GAP: f32 = 3.0;
-pub const DOT_BOTTOM: f32 = 2.0;
 /// More windows show no more marks.
 pub const DOTS_MAX: usize = 4;
 /// How much higher than the center the icon is, to leave room for them.
@@ -27,19 +24,27 @@ pub const ICON_SHADOW_PART: f32 = 0.6;
 pub const ICON_SHADOW_LINE: f32 = 4.0;
 /// What takes the pointer between two that grew.
 pub const ICON_GAP: f32 = 6.0;
+/// What a floating bar has after its applications for the ones that grow.
+pub const GROWTH_GAP: f32 = 24.0;
+/// The shadow of a floating bar, at its sides and over it.
+pub const DOCK_SHADOW: f32 = 24.0;
+/// On each side of the desktops.
+pub const PAGER_PADDING: f32 = 5.0;
+/// On each side of the clock.
+pub const CLOCK_PADDING: f32 = 10.0;
+/// Between the date and the time, side by side or one over the other.
+pub const CLOCK_GAP: f32 = 8.0;
+pub const CLOCK_LINE_GAP: f32 = 1.0;
+/// A bar with less height than this has the clock in one line.
+pub const CLOCK_LINES: f32 = 50.0;
+/// How much the mark of the bell goes out of its icon, over it and at its right.
+pub const BELL_MARK_OUT: (f32, f32) = (2.5, 1.5);
 /// The parts on the right, in a bar of the usual height.
 pub const STATUS_ICON: f32 = 18.0;
 pub const STATUS_TEXT: f32 = 12.0;
-pub const BATTERY_WIDTH: f32 = 76.0;
 /// The lines that gpui counts for each step of a wheel, and what a touchpad moves for the same.
 pub const WHEEL_LINES: f32 = 3.0;
 pub const WHEEL_STEP: f32 = 20.0;
-/// The button of the parts that only have an icon.
-pub const STATUS_BUTTON: f32 = 34.0;
-/// Fixed, so nothing moves when the hour changes. The longest date of the four languages fits.
-pub const CLOCK_WIDTH: f32 = 140.0;
-/// What separates the applications from the rest in a floating bar.
-pub const FLOATING_GAP: f32 = 24.0;
 
 /// The windows to choose from.
 pub const CHOICE_PADDING: f32 = 10.0;
@@ -102,13 +107,12 @@ pub const ENERGY_LIST: f32 = 190.0;
 pub const ENERGY_PERCENT: f32 = 100.0;
 /// The small screen of a shape of the bar.
 pub const SETTINGS_SCREEN: f32 = 124.0;
+/// An icon of the system in its list, and a sample of the desktops of the bar.
+pub const PART_ROW: f32 = 43.0;
+pub const PAGER_SAMPLE: f32 = 56.0;
 /// The field for the password of a network.
 pub const PASSWORD_FIELD: f32 = 34.0;
-/// The bell, and the mark of what was not seen yet.
-pub const BELL: f32 = 36.0;
-pub const BELL_ICON: f32 = 17.0;
 pub const BELL_MARK: f32 = 8.0;
-pub const BELL_MARK_INSET: f32 = 6.0;
 /// The panel of the notices.
 pub const NOTICES_PANEL: (f32, f32) = (372.0, 616.0);
 pub const NOTICE_ICON: f32 = 28.0;
@@ -153,17 +157,11 @@ pub const PICTURE_CARD: (f32, f32) = (
     PICTURE.0 + 2.0 * PICTURE_PADDING,
     PICTURE.1 + PICTURE_TITLE + 3.0 * PICTURE_PADDING,
 );
-/// The button of a desktop, and the space at both sides of all of them.
+/// The number of a desktop in the settings.
 pub const DESKTOP: f32 = 24.0;
-pub const DESKTOPS_PADDING: f32 = 4.0;
 /// On each side of its name, when it shows it.
 pub const DESKTOP_PADDING: f32 = 8.0;
 pub const DESKTOP_MAX: f32 = 140.0;
-/// The button of the start menu and the line after it.
-pub const START_BUTTON: f32 = 40.0;
-pub const START_STAR: f32 = 18.0;
-pub const START_LINE_SPACE: f32 = 13.0;
-pub const START_LINE_HEIGHT: f32 = 20.0;
 /// The start menu.
 pub const START_PANEL: (f32, f32) = (620.0, 592.0);
 pub const START_MAX_CONTENT: f32 = 450.0;
@@ -291,44 +289,156 @@ pub fn panel_left(bar: f32, button_center: f32, width: f32, inset: f32) -> f32 {
     (button_center - width / 2.0).clamp(inset, last)
 }
 
-/// The width and the height of the button of an application.
-pub fn app_button(sizes: Sizes) -> (f32, f32) {
-    (
-        f32::from(sizes.icon()) + 12.0,
-        f32::from(sizes.height()) - 4.0,
-    )
+/// The sizes of the parts of a bar. They grow with it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Look {
+    sizes: Sizes,
+    pub shape: Shape,
+    /// The space at both ends, and the corners of the bar.
+    pub padding: f32,
+    pub round: f32,
+    /// The corners of its buttons.
+    pub radius: f32,
+    pub start: (f32, f32),
+    pub star: f32,
+    /// What separates its parts: how high it is, and the space at its sides.
+    pub line: (f32, f32),
+    /// The button of an application, and what is under the marks of its windows.
+    pub app: (f32, f32),
+    pub dot_bottom: f32,
+    /// The button of an icon of the system.
+    pub status: (f32, f32),
+    pub icon: f32,
+    pub battery: f32,
+    pub text: f32,
+    pub time: f32,
+    pub date: f32,
+    /// Whether the time is over the date.
+    pub lines: bool,
+    /// How many times bigger than in the usual bar the desktops are.
+    pub pager: f32,
 }
 
-/// The middle of an icon of the bar that did not grow, from the top of its button.
-pub fn icon_middle(sizes: Sizes) -> f32 {
-    (app_button(sizes).1 - APP_ICON_LIFT) / 2.0
-}
-
-/// How much an icon of that size sticks out of the bar. At the top its marks go under it, when it has them.
-pub fn icon_out(sizes: Sizes, icon: f32, position: Position, marks: bool) -> f32 {
-    let (usual, height) = (f32::from(sizes.icon()), f32::from(sizes.height()));
-    let space = (height - app_button(sizes).1) / 2.0;
-    let more = (icon - usual).max(0.0);
-    let out = match position {
-        Position::Top if marks => more - DOT_BOTTOM - space,
-        Position::Top => more - (height - space - icon_middle(sizes) - usual / 2.0),
-        Position::Bottom => more - (space + icon_middle(sizes) - usual / 2.0),
-    };
-    out.max(0.0)
-}
-
-/// What the window of the bar has out of the bar for the icons that grow up to that size.
-pub fn icon_room(sizes: Sizes, icon: f32, position: Position) -> f32 {
-    match icon > f32::from(sizes.icon()) {
-        true => (icon_out(sizes, icon, position, true) + ICON_SHADOW).ceil(),
-        false => 0.0,
+impl Look {
+    pub fn new(sizes: Sizes, shape: Shape) -> Self {
+        let (height, growth) = (f32::from(sizes.height()), sizes.growth(shape));
+        // Nothing gets smaller than in a usual bar, or it could not be read.
+        let text = growth.max(1.0);
+        let icon = f32::from(sizes.icon());
+        match shape {
+            Shape::Full => Self {
+                sizes,
+                shape,
+                padding: 6.0,
+                round: 0.0,
+                radius: RADIUS_MD,
+                start: ((30.0 * text).round(), height - 10.0),
+                star: (20.0 * text).round(),
+                line: (20.0, 3.0),
+                app: (icon + 12.0, height - 4.0),
+                dot_bottom: 2.0,
+                status: ((32.0 * text).round(), height - 10.0),
+                icon: (17.0 * text).round(),
+                battery: (66.0 * text).round(),
+                text: (12.0 * text).round(),
+                time: (13.0 * text).round(),
+                date: (13.0 * text).round(),
+                lines: false,
+                pager: text,
+            },
+            Shape::Floating => {
+                let part = growth.max(0.84);
+                let lines = height >= CLOCK_LINES;
+                Self {
+                    sizes,
+                    shape,
+                    padding: 8.0,
+                    round: 18.0,
+                    radius: 12.0,
+                    start: ((48.0 * part).round(), height - 14.0),
+                    star: (30.0 * part).round(),
+                    line: ((32.0 * growth).round(), 5.0),
+                    app: (icon + 10.0, height - 6.0),
+                    dot_bottom: 1.0,
+                    status: ((38.0 * part).round(), height - 18.0),
+                    icon: (19.0 * growth.max(0.9)).round(),
+                    battery: (72.0 * growth.max(0.92)).round(),
+                    text: (12.0 * text).round(),
+                    time: (13.0 * text).round(),
+                    date: if lines { 12.0 * text } else { 13.0 * text }.round(),
+                    lines,
+                    pager: (1.3 * growth).max(1.0),
+                }
+            }
+        }
     }
-}
 
-/// The marks that fit under an icon.
-pub fn dots(sizes: Sizes) -> usize {
-    let others = app_button(sizes).0 - DOT_ACTIVE;
-    (1 + (others / (DOT_GAP + DOT)) as usize).min(DOTS_MAX)
+    /// Between the bar and the edge of the screen, which is a part of its window.
+    pub fn edge(&self) -> f32 {
+        self.shape.margin()
+    }
+
+    /// What the window of the bar has at its sides, for the shadow.
+    pub fn side(&self) -> f32 {
+        match self.shape {
+            Shape::Full => 0.0,
+            Shape::Floating => DOCK_SHADOW,
+        }
+    }
+
+    pub fn line_width(&self) -> f32 {
+        1.0 + 2.0 * self.line.1
+    }
+
+    /// From an application to the next one.
+    pub fn step(&self) -> f32 {
+        self.app.0 + BAR_GAP
+    }
+
+    /// The middle of an icon of the bar that did not grow, from the top of its button.
+    pub fn icon_middle(&self) -> f32 {
+        (self.app.1 - APP_ICON_LIFT) / 2.0
+    }
+
+    /// How much an icon of that size sticks out of the bar. At the top its marks go under it, when it has them.
+    pub fn icon_out(&self, icon: f32, position: Position, marks: bool) -> f32 {
+        let (usual, height) = (f32::from(self.sizes.icon()), f32::from(self.sizes.height()));
+        let space = (height - self.app.1) / 2.0;
+        let more = (icon - usual).max(0.0);
+        let out = match position {
+            Position::Top if marks => more - self.dot_bottom - space,
+            Position::Top => more - (height - space - self.icon_middle() - usual / 2.0),
+            Position::Bottom => more - (space + self.icon_middle() - usual / 2.0),
+        };
+        out.max(0.0)
+    }
+
+    /// What the window of the bar has out of the bar, for its shadow and for the icons that grow up to that size.
+    pub fn room(&self, icon: Option<f32>, position: Position) -> f32 {
+        let icon = icon.filter(|icon| *icon > f32::from(self.sizes.icon()));
+        let icon = icon.map_or(0.0, |icon| {
+            (self.icon_out(icon, position, true) + ICON_SHADOW).ceil()
+        });
+        icon.max(self.side())
+    }
+
+    /// What is after the applications of a floating bar when their icons grow up to that size.
+    pub fn growth_gap(&self, icon: Option<f32>) -> f32 {
+        let more = icon.map_or(0.0, |icon| icon - f32::from(self.sizes.icon()));
+        (1.2 * more).clamp(0.0, GROWTH_GAP).ceil()
+    }
+
+    /// The marks that fit under an icon.
+    pub fn dots(&self) -> usize {
+        let others = self.app.0 - DOT_ACTIVE;
+        (1 + (others / (DOT_GAP + DOT)) as usize).min(DOTS_MAX)
+    }
+
+    /// How wide a bar with those parts side by side is.
+    pub fn width(&self, parts: &[f32]) -> f32 {
+        let gaps = parts.len().saturating_sub(1) as f32 * BAR_GAP;
+        2.0 * self.padding + parts.iter().sum::<f32>() + gaps
+    }
 }
 
 /// The side of an application while it moves, and the one of its icon.
@@ -337,73 +447,81 @@ pub fn moved(sizes: Sizes) -> (f32, f32) {
     (icon + 16.0, icon + 4.0)
 }
 
-/// The height of the other buttons of the bar.
-pub fn status_height(sizes: Sizes) -> f32 {
-    f32::from(sizes.height()) - 8.0
-}
-
-/// A length of those buttons, which grow with the bar.
-pub fn grown(sizes: Sizes, length: f32) -> f32 {
-    (length * sizes.growth()).round()
-}
-
-/// How wide a floating bar has to be to show everything. `status` is the width of what is between the
-/// applications and the clock.
-pub fn floating_width(sizes: Sizes, apps: usize, status: f32) -> f32 {
-    let apps = apps as f32 * (app_button(sizes).0 + BAR_GAP);
-    let start = grown(sizes, START_BUTTON) + START_LINE_SPACE + 2.0 * BAR_GAP;
-    let clock = grown(sizes, CLOCK_WIDTH);
-    2.0 * (BAR_PADDING + BAR_BORDER) + start + apps + FLOATING_GAP + BAR_GAP + status + clock
-}
-
-/// The width of the desktops, with the line after them. Each one has the width of its button.
-pub fn desktops_width(buttons: &[f32]) -> f32 {
-    match buttons.len() {
-        0 => 0.0,
-        count => {
-            let buttons = buttons.iter().sum::<f32>() + (count - 1) as f32 * BAR_GAP;
-            buttons + 2.0 * DESKTOPS_PADDING + START_LINE_SPACE + 2.0 * BAR_GAP
-        }
-    }
-}
-
-/// The width of what is between the applications and the clock.
-pub fn status_width(sizes: Sizes, icons: usize, battery: bool) -> f32 {
-    let battery = if battery {
-        grown(sizes, BATTERY_WIDTH) + BAR_GAP
-    } else {
-        0.0
-    };
-    icons as f32 * (grown(sizes, STATUS_BUTTON) + BAR_GAP) + battery
-}
-
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
 
+    fn full() -> Look {
+        Look::new(Sizes::default(), Shape::Full)
+    }
+
     #[test]
     fn the_marks_fit_under_an_icon() {
-        assert_eq!(dots(Sizes::default()), DOTS_MAX);
+        assert_eq!(full().dots(), DOTS_MAX);
         for icon in Sizes::ICONS {
-            let sizes = Sizes::default().with_icon(icon);
-            let others = (dots(sizes) - 1) as f32 * (DOT_GAP + DOT);
-            assert!(DOT_ACTIVE + others <= app_button(sizes).0);
+            for shape in [Shape::Full, Shape::Floating] {
+                let look = Look::new(Sizes::default().with_icon(icon), shape);
+                let others = (look.dots() - 1) as f32 * (DOT_GAP + DOT);
+                assert!(DOT_ACTIVE + others <= look.app.0);
+            }
         }
     }
 
     #[test]
     fn only_the_icons_that_do_not_fit_stick_out() {
-        let usual = Sizes::default();
-        assert_eq!(icon_out(usual, 24.0, Position::Top, true), 0.0);
-        assert_eq!(icon_out(usual, 48.0, Position::Top, true), 20.0);
-        assert_eq!(icon_out(usual, 48.0, Position::Top, false), 12.0);
-        assert_eq!(icon_out(usual, 48.0, Position::Bottom, true), 16.0);
-        assert_eq!(icon_room(usual, 48.0, Position::Bottom), 26.0);
-        assert_eq!(icon_room(usual.with_icon(56), 48.0, Position::Top), 0.0);
-        let high = usual.with_height(72);
-        assert_eq!(icon_out(high, 40.0, Position::Bottom, false), 0.0);
+        let (usual, full) = (Sizes::default(), full());
+        assert_eq!(full.icon_out(24.0, Position::Top, true), 0.0);
+        assert_eq!(full.icon_out(48.0, Position::Top, true), 20.0);
+        assert_eq!(full.icon_out(48.0, Position::Top, false), 12.0);
+        assert_eq!(full.icon_out(48.0, Position::Bottom, true), 16.0);
+        assert_eq!(full.room(Some(48.0), Position::Bottom), 26.0);
+        assert_eq!(full.room(None, Position::Bottom), 0.0);
+        let big = Look::new(usual.with_icon(56), Shape::Full);
+        assert_eq!(big.room(Some(48.0), Position::Top), 0.0);
+        let high = Look::new(usual.with_height(72), Shape::Full);
+        assert_eq!(high.icon_out(40.0, Position::Bottom, false), 0.0);
+    }
+
+    #[test]
+    fn everything_fits_in_any_bar() {
+        for shape in [Shape::Full, Shape::Floating] {
+            for height in Sizes::HEIGHTS {
+                let look = Look::new(Sizes::usual(shape).with_height(height), shape);
+                let height = f32::from(height);
+                // Two desktops, one over the other.
+                assert!(
+                    2.0 * 14.0 * look.pager + BAR_GAP <= height - 2.0,
+                    "{look:?}"
+                );
+                assert!(look.icon <= look.status.1, "{look:?}");
+                assert!(look.star <= look.start.1 + 4.0, "{look:?}");
+                // Each line of a text is a bit higher than its size.
+                let clock = match look.lines {
+                    true => 1.3 * (look.time + look.date) + CLOCK_LINE_GAP,
+                    false => 1.3 * look.time,
+                };
+                assert!(clock <= height - 4.0, "{look:?}");
+                assert!(look.app.1 <= height);
+            }
+        }
+    }
+
+    #[test]
+    fn a_floating_bar_has_room_for_its_shadow() {
+        let dock = Look::new(Sizes::usual(Shape::Floating), Shape::Floating);
+        assert_eq!(dock.room(None, Position::Bottom), DOCK_SHADOW);
+        assert_eq!((dock.edge(), dock.side()), (10.0, DOCK_SHADOW));
+        assert_eq!(dock.growth_gap(None), 0.0);
+        assert_eq!(dock.growth_gap(Some(48.0)), 8.0);
+        assert_eq!(dock.growth_gap(Some(20.0)), 0.0);
+    }
+
+    #[test]
+    fn a_bar_is_as_wide_as_its_parts() {
+        assert_eq!(full().width(&[]), 12.0);
+        assert_eq!(full().width(&[30.0, 7.0, 100.0]), 12.0 + 137.0 + 4.0);
     }
 
     #[test]
@@ -412,26 +530,5 @@ mod tests {
         assert_eq!(panel_left(1600.0, 1524.0, 300.0, 8.0), 1292.0);
         assert_eq!(panel_left(1600.0, 20.0, 300.0, 8.0), 8.0);
         assert_eq!(panel_left(200.0, 100.0, 300.0, 0.0), 0.0);
-    }
-
-    #[test]
-    fn the_desktops_only_take_room_when_they_are_there() {
-        assert_eq!(desktops_width(&[]), 0.0);
-        assert_eq!(
-            desktops_width(&[DESKTOP; 3]),
-            3.0 * 24.0 + 2.0 * 2.0 + 8.0 + 13.0 + 4.0
-        );
-    }
-
-    #[test]
-    fn a_floating_bar_grows_with_what_it_shows() {
-        let usual = Sizes::default();
-        let width = |sizes, apps, icons, battery| {
-            floating_width(sizes, apps, status_width(sizes, icons, battery))
-        };
-        assert_eq!(width(usual, 0, 0, false), 237.0);
-        assert_eq!(width(usual, 8, 2, true), 237.0 + 8.0 * 38.0 + 78.0 + 72.0);
-        let big = usual.with_icon(50);
-        assert_eq!(width(big, 1, 0, false), 237.0 + 20.0 + 70.0 + 64.0);
     }
 }

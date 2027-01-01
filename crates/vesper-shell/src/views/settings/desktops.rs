@@ -209,6 +209,8 @@ impl Render for Desktops {
         let palette = cx.palette();
         let settings = cx.global::<Settings>();
         let count = settings.desktops.len();
+        // The others have no place for a name.
+        let writes = settings.pager.writes();
         let shows = segments(
             "desktop-names",
             [
@@ -257,15 +259,17 @@ impl Render for Desktops {
             .child(list)
             .child(note(t!("settings.desktops_about"), cx))
             .child(rows(
-                [
-                    LabeledRow::new(t!("settings.in_the_bar"), shows)
-                        .description(t!("settings.in_the_bar_about")),
-                    LabeledRow::new(
+                writes
+                    .then(|| {
+                        LabeledRow::new(t!("settings.in_the_bar"), shows)
+                            .description(t!("settings.in_the_bar_about"))
+                    })
+                    .into_iter()
+                    .chain([LabeledRow::new(
                         t!("settings.gesture"),
                         switch_halo("gesture-halo", gesture, &palette),
                     )
-                    .description(t!("settings.gesture_about")),
-                ],
+                    .description(t!("settings.gesture_about"))]),
                 cx,
             ))
     }

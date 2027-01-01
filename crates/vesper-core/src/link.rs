@@ -65,6 +65,8 @@ pub enum Event {
     Lid(Lid),
     /// The screens that are on, from left to right.
     Screens(Vec<Screen>),
+    /// The windows that are not minimized, of all the desktops. Each one is over the ones before it.
+    Lying(Vec<Lying>),
     /// The session was locked, or it is not anymore.
     Locked(bool),
     /// For the lock: the notices that wait.
@@ -122,6 +124,14 @@ impl Patch {
 pub struct Seen {
     pub title: String,
     pub app_id: String,
+    pub area: Area,
+}
+
+/// Where a window is in its desktop, for the small ones of the bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lying {
+    /// The place of the desktop.
+    pub desktop: usize,
     pub area: Area,
 }
 

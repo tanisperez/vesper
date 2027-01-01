@@ -118,6 +118,7 @@ impl Vesper {
             self.tell_above_tab();
             self.link.tell(Told::Lid(self.lid));
             self.tell_screens(true);
+            self.lists.lying = None;
         }
         let mut child = match command.spawn() {
             Ok(child) => child,

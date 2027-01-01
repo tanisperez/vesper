@@ -209,6 +209,87 @@ settings.pixels:
   es: "%{number} px"
   gl: "%{number} px"
   it: "%{number} px"
+# What the bar shows.
+settings.pager:
+  en: "Desktops"
+  es: "Selector de escritorios"
+  gl: "Selector de escritorios"
+  it: "Selettore dei desktop"
+settings.pager_pictures:
+  en: "Miniatures"
+  es: "Miniaturas"
+  gl: "Miniaturas"
+  it: "Miniature"
+settings.pager_squares:
+  en: "Squares"
+  es: "Cuadrados"
+  gl: "Cadrados"
+  it: "Quadrati"
+settings.pager_numbers:
+  en: "Numbers"
+  es: "Números"
+  gl: "Números"
+  it: "Numeri"
+settings.pager_dots:
+  en: "Dots"
+  es: "Puntos"
+  gl: "Puntos"
+  it: "Punti"
+settings.pager_one:
+  en: "Only one"
+  es: "Uno solo"
+  gl: "Un só"
+  it: "Uno solo"
+settings.parts:
+  en: "System icons"
+  es: "Iconos del sistema"
+  gl: "Iconas do sistema"
+  it: "Icone di sistema"
+settings.parts_about:
+  en: "Drag them, here or in the bar"
+  es: "Se arrastran, aquí o en la barra"
+  gl: "Arrástranse, aquí ou na barra"
+  it: "Si trascinano, qui o nella barra"
+settings.part_wifi:
+  en: "Wi-Fi"
+  es: "Wi-Fi"
+  gl: "Wi-Fi"
+  it: "Wi-Fi"
+settings.part_bluetooth:
+  en: "Bluetooth"
+  es: "Bluetooth"
+  gl: "Bluetooth"
+  it: "Bluetooth"
+settings.part_sound:
+  en: "Sound"
+  es: "Sonido"
+  gl: "Son"
+  it: "Audio"
+settings.part_battery:
+  en: "Battery"
+  es: "Batería"
+  gl: "Batería"
+  it: "Batteria"
+settings.part_notices:
+  en: "Notifications"
+  es: "Notificaciones"
+  gl: "Notificacións"
+  it: "Notifiche"
+settings.clock:
+  en: "Clock"
+  es: "Reloj"
+  gl: "Reloxo"
+  it: "Orologio"
+settings.clock_date:
+  en: "Show the date"
+  es: "Mostrar la fecha"
+  gl: "Mostrar a data"
+  it: "Mostra la data"
+settings.clock_seconds:
+  en: "Show the seconds"
+  es: "Mostrar los segundos"
+  gl: "Mostrar os segundos"
+  it: "Mostra i secondi"
 # The page of the screens.
 settings.screens:
   en: "Screens"

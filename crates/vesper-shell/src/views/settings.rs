@@ -1,5 +1,6 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
+mod bar;
 mod captures;
 mod clips;
 mod desktops;
@@ -220,6 +221,7 @@ struct SettingsView {
     desktops: Entity<Desktops>,
     keyboard: Entity<Keyboard>,
     bar_sizes: Entity<BarSizes>,
+    bar_parts: Entity<bar::Parts>,
     icons: Entity<motions::Icons>,
     clips: Entity<clips::Page>,
     captures: Entity<captures::Page>,
@@ -259,6 +261,7 @@ impl SettingsView {
             desktops: cx.new(|cx| Desktops::new(window, cx)),
             keyboard: cx.new(|cx| Keyboard::new(window, cx)),
             bar_sizes: cx.new(|cx| BarSizes::new(window, cx)),
+            bar_parts: cx.new(bar::Parts::new),
             icons: cx.new(|cx| motions::Icons::new(window, cx)),
             clips: cx.new(|cx| clips::Page::new(window, cx)),
             captures: cx.new(|cx| captures::Page::new(window, cx)),
@@ -371,7 +374,7 @@ impl SettingsView {
         ]
     }
 
-    fn bar(&self, settings: &Settings, cx: &App) -> Vec<AnyElement> {
+    fn bar(&self, settings: &Settings, window: &Window, cx: &App) -> Vec<AnyElement> {
         let shapes = [
             (Shape::Full, t!("settings.full"), t!("settings.full_about")),
             (
@@ -400,6 +403,9 @@ impl SettingsView {
                 cx,
             ),
             self.bar_sizes.clone().into_any_element(),
+            bar::pagers(settings, window, cx),
+            self.bar_parts.clone().into_any_element(),
+            bar::clock(settings, cx),
         ]
     }
 }
@@ -410,7 +416,7 @@ impl Render for SettingsView {
         let settings = cx.global::<Settings>().clone();
         let parts = match self.page {
             Page::Appearance => self.appearance(&settings, cx),
-            Page::Bar => self.bar(&settings, cx),
+            Page::Bar => self.bar(&settings, window, cx),
             Page::Screens => scales::page(window, cx),
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
             Page::Motions => motions::page(&settings, &self.icons, cx),
@@ -548,15 +554,17 @@ fn part(
 ) -> AnyElement {
     v_flex()
         .gap(px(6.0))
-        .child(
-            div()
-                .text_size(px(metrics::PANEL_SECTION_TEXT))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(cx.palette().fg_muted)
-                .child(title.into()),
-        )
+        .child(part_title(title, cx))
         .child(rows(lines, cx))
         .into_any_element()
+}
+
+fn part_title(title: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .text_size(px(metrics::PANEL_SECTION_TEXT))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.palette().fg_muted)
+        .child(title.into())
 }
 
 /// What a page says under its settings.
@@ -698,6 +706,6 @@ fn shape_card(
                 ),
         )
         .on_click(move |_, window, cx| {
-            live::change(window, cx, |settings| settings.shape = shape);
+            live::change(window, cx, |settings| settings.set_shape(shape));
         })
 }

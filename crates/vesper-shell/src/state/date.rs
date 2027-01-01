@@ -44,6 +44,12 @@ pub fn time(now: &DateTime<Local>) -> String {
     format!("{:02}:{:02}", now.hour(), now.minute())
 }
 
+/// `18:42:07`.
+pub fn time_with_seconds(now: &DateTime<Local>) -> String {
+    // A leap second is the 60.
+    format!("{}:{:02}", time(now), now.second())
+}
+
 /// `hace 22 min`, in `locale`.
 pub fn ago(then: &DateTime<Local>, now: &DateTime<Local>, locale: &str) -> String {
     match clock::ago(then.naive_local(), now.naive_local()) {

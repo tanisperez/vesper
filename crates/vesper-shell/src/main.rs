@@ -123,6 +123,7 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     };
     let (notices, faces) = (shared.notices.clone(), shared.faces.clone());
     let _toasts = cx.new(|cx| Toasts::new(notices, faces, cx));
+    cx.update(|cx| cx.set_global(shared.clone()));
     cx.update(looks::keep);
     cx.update(|cx| desktop::keep(&shared, cx));
     // Plasma already shows its own.

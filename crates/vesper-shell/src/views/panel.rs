@@ -58,6 +58,9 @@ pub struct Place {
     pub height: Pixels,
     /// What sticks out of the bar there.
     pub out: Pixels,
+    /// What the window of the bar has between the bar and the edge of the screen, and at its sides.
+    pub edge: Pixels,
+    pub side: Pixels,
 }
 
 /// Whether the bar of `window` has that panel open.
@@ -155,7 +158,7 @@ pub fn left(place: &Place, width: Pixels, bar: &Window) -> Pixels {
     // The ends of a floating bar are already away from the edge.
     let inset = match place.shape {
         Shape::Full => metrics::PANEL_GAP,
-        Shape::Floating => 0.0,
+        Shape::Floating => place.side.into(),
     };
     let bar = bar.viewport_size().width.into();
     let center = place.button.center().x.into();
@@ -167,8 +170,8 @@ pub fn options(place: &Place, panel: Size<Pixels>, bar: &Window, grab: bool) -> 
     let left = left(place, panel.width, bar);
     let taken = place.height + place.out;
     let top = match place.position {
-        Position::Top => px(0.0),
-        Position::Bottom => bar.viewport_size().height - taken,
+        Position::Top => place.edge,
+        Position::Bottom => bar.viewport_size().height - place.edge - taken,
     };
     let (anchor, gravity) = match place.position {
         Position::Top => (PopupAnchor::BottomLeft, PopupGravity::BottomRight),

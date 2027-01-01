@@ -26,9 +26,10 @@ use smithay::reexports::wayland_server::{
     Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource,
 };
 use vesper_core::layout::Zone;
+use vesper_core::link::{Event, Lying};
 
 use crate::state::{Vesper, trusted};
-use crate::windows::Place;
+use crate::windows::{Managed, Place};
 
 /// What was told of a window.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -75,6 +76,8 @@ pub struct Lists {
     watchers: Vec<Watcher>,
     /// What a program asked of the desktops, until it says that it is all.
     asked: HashMap<ClientId, u32>,
+    /// What the shell knows of where the windows are, or nothing when it has just started.
+    pub lying: Option<Vec<Lying>>,
 }
 
 impl Lists {
@@ -85,6 +88,7 @@ impl Lists {
             listeners: Vec::new(),
             watchers: Vec::new(),
             asked: HashMap::new(),
+            lying: None,
         }
     }
 }
@@ -97,7 +101,28 @@ fn bytes(numbers: &[u32]) -> Vec<u8> {
 }
 
 impl Vesper {
+    /// Tells the shell where the windows are, for the small ones of its bar. Not while one moves.
+    fn tell_lying(&mut self) {
+        if !self.link.is_open() || self.pointer.is_grabbed() {
+            return;
+        }
+        let seen = |managed: &&Managed| managed.ready && !managed.minimized && !managed.loose;
+        let windows = self.recent.iter().rev();
+        let windows = windows.filter_map(|id| self.managed(*id)).filter(seen);
+        let now: Vec<Lying> = windows
+            .map(|managed| Lying {
+                desktop: managed.desktop,
+                area: self.outer_area(managed),
+            })
+            .collect();
+        if self.lists.lying.as_ref() != Some(&now) {
+            self.link.tell(Event::Lying(now.clone()));
+            self.lists.lying = Some(now);
+        }
+    }
+
     pub fn tell_lists(&mut self) {
+        self.tell_lying();
         let mut lists = std::mem::take(&mut self.lists.listeners);
         lists.retain(|listener| listener.manager.is_alive());
         if !lists.is_empty() {
@@ -121,7 +146,7 @@ impl Vesper {
             .windows
             .iter()
             .filter(|managed| managed.ready && !managed.loose);
-        let told = |managed: &crate::windows::Managed| {
+        let told = |managed: &Managed| {
             let states = [
                 (State::Maximized, managed.place == Place::Zone(Zone::Full)),
                 (State::Minimized, managed.minimized),

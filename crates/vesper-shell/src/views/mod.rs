@@ -17,6 +17,7 @@ mod launcher;
 mod levels;
 mod menu;
 mod notices;
+mod pager;
 mod panel;
 mod pick;
 mod service;
@@ -28,7 +29,8 @@ mod toasts;
 mod wallpaper;
 mod wifi;
 
-use gpui_kit::Entity;
+use gpui_kit::{App, Entity, Global};
+use vesper_core::bar::Part;
 
 pub use bar::{Bar, window_options};
 pub use captures::CaptureView;
@@ -63,4 +65,20 @@ pub struct Shared {
     pub bluetooth: Entity<Bluetooth>,
     pub notices: Entity<Notices>,
     pub faces: Entity<Faces>,
+}
+
+impl Global for Shared {}
+
+impl Shared {
+    /// Whether the computer has what an icon of the system shows.
+    pub fn has(&self, part: Part, cx: &App) -> bool {
+        match part {
+            Part::Wifi => self.wifi.read(cx).state.present,
+            Part::Bluetooth => self.bluetooth.read(cx).state.present,
+            Part::Sound => self.sound.read(cx).state.output.is_some(),
+            Part::Battery => self.power.read(cx).state.battery.is_some(),
+            // Another program may have them.
+            Part::Notices => self.notices.read(cx).state.present,
+        }
+    }
 }

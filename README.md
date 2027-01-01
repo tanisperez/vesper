@@ -103,8 +103,13 @@ applications_theme = "auto"  # auto, on, off
 [bar]
 position = "top"         # top, bottom
 shape = "full"           # full, floating
-height = 44              # 36 to 72 pixels
-icon_size = 24           # 16 to 56. The bar grows when they do not fit
+height = 44              # 36 to 72 pixels. 64 in a floating bar
+icon_size = 24           # 16 to 56. The bar grows when they do not fit. 42 in a floating bar
+desktops = "pictures"    # pictures, squares, numbers, dots, one
+icons = ["wifi", "bluetooth", "sound", "battery", "notices"]  # of the system, in their order
+hidden_icons = []
+date = true              # in the clock
+seconds = false          # the bar then wakes once a second
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
 
 [clipboard]
@@ -142,7 +147,7 @@ mode = "balanced"        # leave, saver, balanced, performance
 
 [desktops]
 names = ["Work", ""]     # up to nine. An empty one is called by its number
-show_names = false       # their names in the bar, and not their numbers
+show_names = false       # their names in the bar, where it has numbers
 gesture = true           # three fingers sideways
 
 [animations]

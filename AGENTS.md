@@ -23,10 +23,14 @@ the live page before changing it or writing UI, never a local copy.
 - 0.1.0 is a complete desktop: the bar, the compositor, the lock, and the login screen, a greeter over greetd
   that shares its screen with the lock.
 - **One bar only**, 44 px high, at the top and from side to side by default. The settings can put it at
-  the bottom, or make it float. Never two bars, and never a dock.
+  the bottom, or make it float. Never two bars.
+- **A floating bar is a dock of one piece** (since 2027-01-01): 64 px high, with everything that the full bar
+  has. The versions in two and three pieces of the design were not chosen.
+- The start button first and the clock last. The desktops show in the way that the user chooses, and the icons of
+  the system in their order.
 - The applications are icons only. There is no global menu.
 - **Each system icon opens its own panel.** There is no single panel of quick settings.
-- A floating bar becomes full while a window is maximized. The bar hides under a full screen window.
+- The bar hides under a full screen window.
 - telaio's **Indigo** is the default theme, and the symbol is a four-pointed star.
 - The animations are on by default, and each one has its time in the settings. Without them nothing takes time.
 - The keys of an application of the bar are Super and its number. The ones of a desktop have Ctrl too.
@@ -41,7 +45,7 @@ computer, no gpui), `vesper-windows` (the open windows, no gpui), `vesper-clipbo
 ## Rules
 
 - Nothing is shown before it works: no icon without its panel, no made-up value.
-- An idle bar does no work. It wakes once a minute, for the clock.
+- An idle bar does no work. It wakes once a minute, for the clock, or once a second if its user wants the seconds.
 - The bar never takes the keyboard from the window in use.
 - `render` never touches the disk.
 

@@ -18,14 +18,17 @@ pub struct BarSizes {
 }
 
 pub fn initial_button(cx: &App) -> SecondaryButton {
-    let initial = cx.global::<Settings>().bar_sizes == Sizes::default();
+    let settings = cx.global::<Settings>();
+    let initial = settings.bar_sizes == Sizes::usual(settings.shape);
     SecondaryButton::new("initial-sizes", t!("settings.initial_sizes"))
         .icon(gpui_kit::component::Icon::new(
             gpui_kit::assets::IconName::Undo2,
         ))
         .disabled(initial)
         .on_click(|_, window, cx| {
-            live::change(window, cx, |settings| settings.bar_sizes = Sizes::default());
+            live::change(window, cx, |settings| {
+                settings.bar_sizes = Sizes::usual(settings.shape);
+            });
         })
 }
 
