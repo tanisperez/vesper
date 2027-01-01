@@ -8,6 +8,7 @@ use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Position, Shape};
+use vesper_core::shortcuts::{Command, Keys, Shortcuts};
 
 use super::looks::LooksChoice;
 
@@ -49,6 +50,7 @@ pub struct Settings {
     pub pinned: Vec<String>,
     /// The ones of the start menu, in order.
     pub start: Vec<String>,
+    pub shortcuts: Shortcuts,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
                 .chain(&PINNED_IN_START)
                 .map(|id| id.to_string())
                 .collect(),
+            shortcuts: Shortcuts::default(),
         }
     }
 }
@@ -131,7 +134,8 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             settings.applications_theme.key(),
         );
     }
-    if (old.position, old.shape) != (settings.position, settings.shape)
+    let bar = |settings: &Settings| (settings.position, settings.shape);
+    if (bar(&old) != bar(settings) || old.pinned != settings.pinned)
         && let Some(bar) = table(root, "bar")
     {
         if old.position != settings.position {
@@ -139,6 +143,9 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         }
         if old.shape != settings.shape {
             set(bar, "shape", settings.shape.key());
+        }
+        if old.pinned != settings.pinned {
+            set(bar, "pinned", list(settings.pinned.iter()));
         }
     }
     let power = |settings: &Settings| (settings.screen_off, settings.lock_when_off);
@@ -152,7 +159,31 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             set(power, "lock", settings.lock_when_off);
         }
     }
+    if old.shortcuts != settings.shortcuts
+        && let Some(table) = table(root, "shortcuts")
+    {
+        edit_shortcuts(table, &old.shortcuts, &settings.shortcuts);
+    }
     Ok(document.to_string())
+}
+
+/// The ones that are as in a new desktop are not in the file.
+fn edit_shortcuts(table: &mut dyn TableLike, old: &Shortcuts, new: &Shortcuts) {
+    let initial = Shortcuts::default();
+    for command in Command::ALL {
+        if old.of(command).eq(new.of(command)) {
+            continue;
+        }
+        if new.of(command).eq(initial.of(command)) {
+            table.remove(command.key());
+            continue;
+        }
+        set(table, command.key(), list(new.of(command)));
+    }
+}
+
+fn list(values: impl Iterator<Item = impl ToString>) -> Value {
+    Value::Array(values.map(|value| value.to_string()).collect())
 }
 
 /// The table with that name, a new one when there is none.
@@ -239,7 +270,28 @@ fn parse(text: &str) -> Settings {
             .unwrap_or(defaults.shape),
         pinned: pinned.unwrap_or(defaults.pinned),
         start: start.unwrap_or(defaults.start),
+        shortcuts: table
+            .get("shortcuts")
+            .and_then(toml::Value::as_table)
+            .map_or(defaults.shortcuts, shortcuts),
     }
+}
+
+/// Each command has a text or several, and an empty list leaves it without keys.
+fn shortcuts(table: &toml::Table) -> Shortcuts {
+    let chosen = table.iter().filter_map(|(key, value)| {
+        let command = Command::parse(key)?;
+        let texts = match value {
+            toml::Value::Array(texts) => texts.as_slice(),
+            text => std::slice::from_ref(text),
+        };
+        let keys = texts.iter().filter_map(toml::Value::as_str);
+        let keys: Vec<_> = keys
+            .filter_map(|text| Keys::parse(text)?.fitting(command))
+            .collect();
+        (texts.is_empty() || !keys.is_empty()).then_some((command, keys))
+    });
+    Shortcuts::with(chosen.collect())
 }
 
 fn theme(text: &str) -> Option<ThemeChoice> {
@@ -315,6 +367,7 @@ lock = false
             lock_when_off: false,
             position: Position::Bottom,
             shape: Shape::Floating,
+            pinned: vec!["b".to_string(), "a".to_string()],
             ..Settings::default()
         };
         for old in ["", "bar = 3\ntheme = 1", "bar = { shape = \"full\" }"] {
@@ -325,6 +378,29 @@ lock = false
             edit("[bar", &settings).is_err(),
             "a broken file is left as it is"
         );
+    }
+
+    #[test]
+    fn only_the_shortcuts_that_change_are_written() {
+        let keys = |text| Keys::parse(text).into_iter().collect::<Vec<_>>();
+        let text = "[shortcuts]\nlock = \"Super+Escape\" # mine\ncenter = 4\n";
+        let mut settings = parse(text);
+        let of = |settings: &Settings, command| {
+            let keys = settings.shortcuts.of(command).map(Keys::to_string);
+            keys.collect::<Vec<_>>()
+        };
+        assert_eq!(of(&settings, Command::Lock), ["Super+Escape"]);
+        assert_eq!(of(&settings, Command::Center), ["Super+c"]);
+        for new in keys("Super+q") {
+            settings.shortcuts.change(Command::Monitor, 0, new);
+        }
+        let written = edit(text, &settings).unwrap_or_default();
+        let expected = "[shortcuts]\nlock = \"Super+Escape\" # mine\ncenter = 4\nmonitor = [\"Super+q\"]\nclose = [\"Alt+F4\"]\n";
+        assert_eq!(written, expected);
+        assert_eq!(parse(&written), settings);
+        settings.shortcuts = Shortcuts::default();
+        let initial = edit(&written, &settings).unwrap_or_default();
+        assert_eq!(initial, "[shortcuts]\ncenter = 4\n");
     }
 
     #[test]

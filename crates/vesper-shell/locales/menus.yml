@@ -1,0 +1,122 @@
+_version: 2
+
+# The menus of the bar.
+menu.another:
+  en: "Open another window"
+  es: "Abrir otra ventana"
+  gl: "Abrir outra xanela"
+  it: "Apri un'altra finestra"
+menu.open:
+  en: "Open"
+  es: "Abrir"
+  gl: "Abrir"
+  it: "Apri"
+menu.pin:
+  en: "Pin to the bar"
+  es: "Fijar en la barra"
+  gl: "Fixar na barra"
+  it: "Fissa nella barra"
+menu.unpin:
+  en: "Unpin from the bar"
+  es: "Desfijar de la barra"
+  gl: "Desfixar da barra"
+  it: "Rimuovi dalla barra"
+menu.close.one:
+  en: "Close the window"
+  es: "Cerrar la ventana"
+  gl: "Pechar a xanela"
+  it: "Chiudi la finestra"
+menu.close.other:
+  en: "Close the %{count} windows"
+  es: "Cerrar las %{count} ventanas"
+  gl: "Pechar as %{count} xanelas"
+  it: "Chiudi le %{count} finestre"
+menu.monitor:
+  en: "Resource monitor"
+  es: "Monitor de recursos"
+  gl: "Monitor de recursos"
+  it: "Monitor delle risorse"
+menu.pick:
+  en: "Pin an application…"
+  es: "Fijar una aplicación…"
+  gl: "Fixar unha aplicación…"
+  it: "Fissa un'applicazione…"
+menu.bar_settings:
+  en: "Bar settings…"
+  es: "Ajustes de la barra…"
+  gl: "Axustes da barra…"
+  it: "Impostazioni della barra…"
+
+# The applications to pin.
+pick.title:
+  en: "Pin an application"
+  es: "Fijar una aplicación"
+  gl: "Fixar unha aplicación"
+  it: "Fissa un'applicazione"
+pick.search:
+  en: "Search"
+  es: "Buscar"
+  gl: "Buscar"
+  it: "Cerca"
+pick.there:
+  en: "In the bar"
+  es: "En la barra"
+  gl: "Na barra"
+  it: "Nella barra"
+pick.nothing:
+  en: "No application has that name"
+  es: "Ninguna aplicación se llama así"
+  gl: "Ningunha aplicación se chama así"
+  it: "Nessuna applicazione si chiama così"
+
+# The names of the keys.
+keys.to:
+  en: "to"
+  es: "a"
+  gl: "a"
+  it: "a"
+keys.shift:
+  en: "Shift"
+  es: "Mayús"
+  gl: "Maiús"
+  it: "Maiusc"
+keys.print:
+  en: "Print"
+  es: "ImprPant"
+  gl: "ImprPant"
+  it: "Stamp"
+keys.space:
+  en: "Space"
+  es: "Espacio"
+  gl: "Espazo"
+  it: "Spazio"
+keys.enter:
+  en: "Enter"
+  es: "Intro"
+  gl: "Intro"
+  it: "Invio"
+keys.delete:
+  en: "Del"
+  es: "Supr"
+  gl: "Supr"
+  it: "Canc"
+keys.page_up:
+  en: "PgUp"
+  es: "RePág"
+  gl: "RePáx"
+  it: "Pag↑"
+keys.page_down:
+  en: "PgDn"
+  es: "AvPág"
+  gl: "AvPáx"
+  it: "Pag↓"
+keys.home:
+  en: "Home"
+  es: "Inicio"
+  gl: "Inicio"
+  it: "Inizio"
+keys.end:
+  en: "End"
+  es: "Fin"
+  gl: "Fin"
+  it: "Fine"

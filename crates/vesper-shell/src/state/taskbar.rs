@@ -101,6 +101,81 @@ impl Taskbar {
         })
     }
 
+    pub fn is_pinned(&self, index: usize) -> bool {
+        index < self.pinned.len()
+    }
+
+    /// The ids of the ones that are always there, in order.
+    pub fn pinned(&self) -> Vec<String> {
+        let pinned = self.pinned.iter();
+        pinned.map(|known| known.application.id.clone()).collect()
+    }
+
+    /// Keeps an application in the bar, after the others. It may have windows or not.
+    pub fn pin(&mut self, shortcut: Shortcut) {
+        let id = shortcut.application.id.clone();
+        let is = |known: &Shortcut| known.application.id == id;
+        if self.pinned.iter().any(is) {
+            return;
+        }
+        let running = self.running.iter().position(is);
+        let known = running.map(|place| self.running.remove(place));
+        self.pinned.push(known.unwrap_or(shortcut));
+    }
+
+    /// It stays while it has windows.
+    pub fn unpin(&mut self, index: usize) {
+        if !self.is_pinned(index) {
+            return;
+        }
+        let shortcut = self.pinned.remove(index);
+        if !self.windows_of(&shortcut).is_empty() {
+            self.running.insert(0, shortcut);
+        }
+    }
+
+    /// Pins the application with that id, or unpins it.
+    pub fn toggle_pin(&mut self, id: &str) {
+        let place = self
+            .shortcuts()
+            .position(|known| known.application.id == id);
+        match place {
+            Some(place) if self.is_pinned(place) => self.unpin(place),
+            Some(place) => self.pin(self.running[place - self.pinned.len()].clone()),
+            None => {}
+        }
+    }
+
+    /// The nearest place where the application of `from` can go. A pinned one does not go after the others.
+    pub fn reach(&self, from: usize, to: usize) -> usize {
+        let (pinned, last) = (self.pinned.len(), self.len().saturating_sub(1));
+        let from = self.shortcuts().nth(from).map(|known| (from, known));
+        match from {
+            Some((from, _)) if from < pinned => to.min(pinned - 1),
+            // One that no menu has could not start again.
+            Some((_, known)) if !known.application.can_start() => to.clamp(pinned, last),
+            _ => to.min(last),
+        }
+    }
+
+    /// Puts the application of a place in another one. One that is not pinned gets pinned between the ones that
+    /// are.
+    pub fn relocate(&mut self, from: usize, to: usize) {
+        if from >= self.len() {
+            return;
+        }
+        let (pinned, to) = (self.pinned.len(), self.reach(from, to));
+        let shortcut = match from.checked_sub(pinned) {
+            None => self.pinned.remove(from),
+            Some(from) => self.running.remove(from),
+        };
+        if to < pinned {
+            self.pinned.insert(to, shortcut);
+        } else {
+            self.running.insert(to - pinned, shortcut);
+        }
+    }
+
     /// The application in that place and what a click on it does.
     pub fn click(&self, index: usize) -> Option<(&Application, Click)> {
         let shortcut = self.shortcuts().nth(index)?;
@@ -124,6 +199,23 @@ impl Taskbar {
         let windows = self.windows.iter();
         windows.filter(|window| owns(shortcut, window)).collect()
     }
+}
+
+/// The ids for the settings after the bar changed from `before` to `now`: the ones of `saved` that are not
+/// installed stay where they were, after the same one.
+pub fn saved(saved: &[String], before: &[String], now: &[String]) -> Vec<String> {
+    let mut new = now.to_vec();
+    for (place, id) in saved.iter().enumerate() {
+        if before.contains(id) || new.contains(id) {
+            continue;
+        }
+        let after = saved[..place].iter().rev();
+        let after = after
+            .filter_map(|id| new.iter().position(|new| new == id))
+            .next();
+        new.insert(after.map_or(0, |after| after + 1), id.clone());
+    }
+    new
 }
 
 fn owns(shortcut: &Shortcut, window: &Window) -> bool {
@@ -199,6 +291,68 @@ mod tests {
         bar.update(Vec::new());
         bar.found("x", shortcut("x"));
         assert_eq!(bar.len(), 0);
+    }
+
+    fn known(id: &str) -> Shortcut {
+        let mut known = shortcut(id);
+        known.application.command = vec![id.to_string()];
+        known
+    }
+
+    #[test]
+    fn an_application_is_pinned_and_unpinned() {
+        let mut bar = Taskbar::new(vec![known("a"), known("b")]);
+        bar.update(vec![window(1, "b", false), window(2, "x", true)]);
+        bar.found("x", known("x"));
+        bar.pin(known("x"));
+        assert_eq!(bar.pinned(), ["a", "b", "x"]);
+        bar.pin(known("x"));
+        assert_eq!(bar.len(), 3, "not twice");
+        bar.unpin(1);
+        assert_eq!(bar.pinned(), ["a", "x"]);
+        assert_eq!(shown(&bar)[2], ("b", 1, false), "it has a window");
+        bar.unpin(0);
+        assert_eq!(shown(&bar), [("x", 1, true), ("b", 1, false)]);
+        bar.unpin(1);
+        assert_eq!(bar.len(), 2, "it was not pinned");
+    }
+
+    #[test]
+    fn the_applications_change_their_place() {
+        let mut bar = Taskbar::new(vec![known("a"), known("b"), known("c")]);
+        let windows = ["x", "y", "z"].iter().zip(1..);
+        bar.update(
+            windows
+                .map(|(id, place)| window(place, id, false))
+                .collect(),
+        );
+        for id in ["x", "y"] {
+            bar.found(id, known(id));
+        }
+        bar.found("z", shortcut("z"));
+        bar.relocate(2, 0);
+        assert_eq!(bar.ids(), ["c", "a", "b", "x", "y", "z"]);
+        bar.relocate(0, 5);
+        assert_eq!(bar.ids(), ["a", "b", "c", "x", "y", "z"], "the last pinned");
+        bar.relocate(4, 3);
+        assert_eq!(bar.ids(), ["a", "b", "c", "y", "x", "z"]);
+        assert_eq!(bar.pinned().len(), 3);
+        bar.relocate(4, 1);
+        assert_eq!(bar.pinned(), ["a", "x", "b", "c"]);
+        bar.relocate(5, 0);
+        assert_eq!(bar.pinned().len(), 4, "it cannot start again");
+        bar.relocate(9, 0);
+        assert_eq!(bar.len(), 6);
+    }
+
+    #[test]
+    fn what_is_not_installed_is_not_forgotten() {
+        let ids = |text: &str| text.chars().map(String::from).collect::<Vec<_>>();
+        let after = |old, before, now| saved(&ids(old), &ids(before), &ids(now)).concat();
+        assert_eq!(after("aXbY", "ab", "ba"), "bYaX");
+        assert_eq!(after("aXb", "ab", "b"), "Xb");
+        assert_eq!(after("ab", "ab", "abc"), "abc");
+        assert_eq!(after("X", "", "a"), "Xa");
     }
 
     #[test]

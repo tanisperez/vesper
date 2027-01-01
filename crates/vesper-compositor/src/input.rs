@@ -1,5 +1,7 @@
 //! The keyboard, the pointer and the touchpad.
 
+use std::time::Instant;
+
 use smithay::backend::input::{
     AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, GestureBeginEvent as _,
     GestureEndEvent as _, GesturePinchUpdateEvent as _, GestureSwipeUpdateEvent as _, InputBackend,
@@ -20,7 +22,9 @@ use smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitorSeat
 use smithay::wayland::pointer_constraints::{PointerConstraint, with_pointer_constraint};
 use smithay::wayland::seat::WaylandFocus as _;
 use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
-use vesper_core::layout::Edges;
+use vesper_core::layout::{Arrow, Edges};
+use vesper_core::link::Event as Told;
+use vesper_core::shortcuts::{Command, Held, Keys, SUPER};
 
 use crate::choosing::{Choosing, NAMESPACE};
 use crate::focus::KeyboardFocus;
@@ -88,10 +92,20 @@ impl Vesper {
                 let super_key = matches!(key.modified_sym(), Keysym::Super_L | Keysym::Super_R);
                 let choosing = state.choosing.as_ref().map(Choosing::switching);
                 if pressed == KeyState::Released {
-                    if choosing == Some(true) && !modifiers.alt {
+                    let left = state
+                        .choosing
+                        .as_ref()
+                        .is_some_and(|choosing| choosing.let_go(keys::held(modifiers)));
+                    if left {
                         state.keys.then = Some(Action::Choose(Choose::Take));
                     } else if super_key && std::mem::take(&mut state.keys.alone) {
-                        state.keys.then = Some(Action::Menu);
+                        if state.keys.listening {
+                            state.hear(Held::default(), SUPER);
+                        } else {
+                            let alone = state.keys.shortcuts.find(Held::default(), SUPER);
+                            state.keys.then =
+                                alone.map(|(command, place)| Action::Command(command, place));
+                        }
                     }
                     let kept = &mut state.keys.kept;
                     let before = kept.len();
@@ -103,13 +117,7 @@ impl Vesper {
                     };
                 }
                 if state.lock.is_on() {
-                    let action = keys::action(
-                        *modifiers,
-                        code.raw(),
-                        key.modified_sym(),
-                        key.modified_sym(),
-                    );
-                    return match action.filter(keys::Action::while_locked) {
+                    return match keys::fixed(key.modified_sym()) {
                         Some(action) => {
                             state.keys.kept.push(code.raw());
                             FilterResult::Intercept(Some(action))
@@ -128,8 +136,27 @@ impl Vesper {
                     ctrl, alt, shift, ..
                 } = *modifiers;
                 state.keys.alone = super_key && !ctrl && !alt && !shift && !inhibited;
+                let action = keys::action(
+                    &state.keys.shortcuts,
+                    modifiers,
+                    code.raw(),
+                    key.modified_sym(),
+                    raw,
+                );
+                let fixed = matches!(action, Some(Action::Terminal(_) | Action::Press(_)));
+                if state.keys.listening && !fixed && !raw.is_modifier_key() {
+                    state.keys.kept.push(code.raw());
+                    state.hear(keys::held(modifiers), &keys::name(code.raw(), raw));
+                    return FilterResult::Intercept(None);
+                }
                 if let Some(switching) = choosing {
-                    let chosen = keys::choose(shift, code.raw(), raw, switching);
+                    let again = match action {
+                        Some(Action::Switch { back: true, .. }) => Some(Choose::Previous),
+                        Some(Action::Switch { .. }) => Some(Choose::Next),
+                        _ => None,
+                    };
+                    let chosen = keys::choose(shift, code.raw(), raw, switching)
+                        .or(again.filter(|_| switching));
                     if chosen.is_some() && (switching || !(ctrl || alt || modifiers.logo)) {
                         state.keys.kept.push(code.raw());
                         return FilterResult::Intercept(chosen.map(Action::Choose));
@@ -143,7 +170,7 @@ impl Vesper {
                         state.keys.then = Some(Action::Choose(Choose::Cancel));
                     }
                 }
-                match keys::action(*modifiers, code.raw(), key.modified_sym(), raw) {
+                match action {
                     // Another session can always be reached.
                     Some(action) if !inhibited || matches!(action, Action::Terminal(_)) => {
                         state.keys.kept.push(code.raw());
@@ -172,38 +199,84 @@ impl Vesper {
                     backend.change_terminal(number);
                 }
             }
-            (Action::Lock, _) => self.lock(),
-            (Action::Press(press), _) => {
-                self.link.tell(vesper_core::link::Event::Press(press));
-            }
-            (Action::Capture, _) => self.capture_for_user(),
-            (Action::Switch { same, back }, _) => self.start_switching(same, back),
+            (Action::Press(press), _) => self.link.tell(Told::Press(press)),
+            (Action::Switch { same, back, held }, _) => self.start_switching(same, back, held),
             (Action::Choose(choose), _) => self.choose(choose),
-            (Action::Menu, _) => {
+            (Action::Command(command, place), active) => self.command(command, place, active),
+        }
+        self.look_under_pointer();
+    }
+
+    /// `place` is which one of the keys of the command it was.
+    fn command(&mut self, command: Command, place: usize, active: Option<u32>) {
+        let beside = match place {
+            0 => self.desktop.checked_sub(1),
+            _ => Some(self.desktop + 1),
+        };
+        match (command, active) {
+            (Command::Menu, _) => {
+                self.keys.menu = Some(Instant::now());
                 let at = self.pointer.current_location().to_i32_floor::<i32>();
-                self.link
-                    .tell(vesper_core::link::Event::Menu { x: at.x, y: at.y });
+                self.link.tell(Told::Menu { x: at.x, y: at.y });
             }
-            (Action::Desktop(desktop), _) => self.show_desktop(desktop),
-            (Action::Beside(next), _) => {
-                let desktop = if next {
-                    self.desktop + 1
-                } else {
-                    self.desktop.wrapping_sub(1)
-                };
-                self.show_desktop(desktop);
+            (Command::App | Command::Another, _) => self.link.tell(Told::App {
+                place,
+                another: command == Command::Another,
+            }),
+            (Command::Monitor, _) => self.link.tell(Told::Monitor),
+            (Command::Lock, _) => self.lock(),
+            (Command::Capture, _) => self.capture_for_user(),
+            (Command::Desktop, _) => self.show_desktop(place),
+            (Command::Beside, _) => {
+                if let Some(desktop) = beside {
+                    self.show_desktop(desktop);
+                }
             }
-            (Action::Close, Some(id)) => {
+            (Command::MoveToDesktop, Some(id)) => self.move_to_desktop(id, place),
+            (Command::MoveBeside, Some(id)) => {
+                if let Some(desktop) = beside {
+                    self.move_to_desktop(id, desktop);
+                }
+            }
+            (Command::Close, Some(id)) => {
                 if let Some(managed) = self.managed(id) {
                     managed.close();
                 }
             }
-            (Action::Snap(arrow), Some(id)) => self.snap(id, arrow),
-            (Action::FullScreen, Some(id)) => self.toggle(id, Place::FullScreen),
-            (Action::MoveToDesktop(desktop), Some(id)) => self.move_to_desktop(id, desktop),
+            (Command::Snap, Some(id)) => {
+                let arrows = [Arrow::Left, Arrow::Right, Arrow::Up, Arrow::Down];
+                if let Some(arrow) = arrows.get(place) {
+                    self.snap(id, *arrow);
+                }
+            }
+            (Command::Center, Some(id)) => self.center(id),
+            (Command::FullScreen, Some(id)) => self.toggle(id, Place::FullScreen),
+            // They need a window, or are another action.
             _ => {}
         }
-        self.look_under_pointer();
+    }
+
+    /// Some keys for a shortcut of the settings.
+    fn hear(&mut self, held: Held, name: &str) {
+        let cancelled = held == Held::default() && name == "Escape";
+        let heard = (!cancelled).then(|| Keys::new(held, name));
+        self.link.tell(Told::Heard(heard));
+    }
+
+    /// What the key under Escape writes, for the settings.
+    pub fn tell_above_tab(&mut self) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let written = keyboard.with_xkb_state(self, |context| {
+            let xkb = context.xkb().lock().ok()?;
+            let layout = xkb.active_layout();
+            let keys = xkb.raw_syms_for_key_in_layout(keys::UNDER_ESCAPE.into(), layout);
+            keys.first()?.key_char()
+        });
+        if let Some(written) = written {
+            self.link.tell(Told::AboveTab(written));
+        }
     }
 
     /// A bar or a menu that wants the whole keyboard.

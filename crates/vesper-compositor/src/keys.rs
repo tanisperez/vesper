@@ -1,37 +1,29 @@
 //! What the keys of the desktop do, and the layout of the keyboard.
 
 use std::fs;
+use std::time::Instant;
 
-use smithay::input::keyboard::{Keysym, ModifiersState, keysyms};
-use vesper_core::layout::Arrow;
+use smithay::input::keyboard::{Keysym, ModifiersState, keysyms, xkb};
 use vesper_core::link::Press;
+use vesper_core::shortcuts::{ABOVE_TAB, Command, Held, Shortcuts};
 
 /// What a combination of keys asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
-    Lock,
     Press(Press),
-    /// A picture of the screen.
-    Capture,
     /// Another session of the computer.
     Terminal(i32),
-    Close,
-    Snap(Arrow),
-    FullScreen,
-    Desktop(usize),
-    MoveToDesktop(usize),
-    /// The next one, or the one before.
-    Beside(bool),
+    /// The ones that the user can change, and which one of its keys it was.
+    Command(Command, usize),
     /// Another window: the next one, or the one before with `back`. With `same`, the letter of the key, only the
-    /// ones of the application in use.
+    /// ones of the application in use. It ends when nothing of `held` is down.
     Switch {
         same: Option<char>,
         back: bool,
+        held: Held,
     },
     /// While there are windows to choose from.
     Choose(Choose),
-    /// The key of the start menu, alone.
-    Menu,
 }
 
 /// What the keys do with the windows to choose from.
@@ -45,7 +37,7 @@ pub enum Choose {
 }
 
 /// The key under Escape, whatever the layout writes with it.
-const UNDER_ESCAPE: u32 = 41 + 8;
+pub const UNDER_ESCAPE: u32 = 41 + 8;
 
 /// `switching` is with Alt held. The other windows to choose from only take a few keys, and the rest goes on.
 pub fn choose(shift: bool, code: u32, raw: Keysym, switching: bool) -> Option<Choose> {
@@ -70,6 +62,12 @@ pub struct Keys {
     pub alone: bool,
     /// What the release of a key asks for.
     pub then: Option<Action>,
+    pub shortcuts: Shortcuts,
+    /// The next keys are for a shortcut of the settings.
+    pub listening: bool,
+    /// When the key of the start menu was pressed. The bar cannot ask for the keyboard before a first click on it,
+    /// so its menu gets it without asking.
+    pub menu: Option<Instant>,
 }
 
 impl Action {
@@ -78,57 +76,59 @@ impl Action {
     }
 }
 
-/// `raw` is what the key means without its modifiers, for the digits with Shift.
-pub fn action(modifiers: ModifiersState, code: u32, key: Keysym, raw: Keysym) -> Option<Action> {
-    let number = |first: u32, count: u32| {
-        let place = raw.raw().checked_sub(first)?;
-        (place < count).then_some(place as usize)
-    };
+pub fn held(modifiers: &ModifiersState) -> Held {
+    Held {
+        ctrl: modifiers.ctrl,
+        logo: modifiers.logo,
+        alt: modifiers.alt,
+        shift: modifiers.shift,
+    }
+}
+
+/// How the shortcuts call a key.
+pub fn name(code: u32, raw: Keysym) -> String {
+    match code {
+        UNDER_ESCAPE => ABOVE_TAB.to_string(),
+        _ => xkb::keysym_get_name(raw),
+    }
+}
+
+/// What the keys do that nobody can change.
+pub fn fixed(key: Keysym) -> Option<Action> {
     // The layouts have a key of their own for Ctrl+Alt+F1 and the next ones.
     let first = keysyms::KEY_XF86Switch_VT_1;
     if (first..first + 12).contains(&key.raw()) {
         return Some(Action::Terminal((key.raw() - first + 1) as i32));
     }
-    if let Some(press) = press(key) {
-        return Some(Action::Press(press));
+    press(key).map(Action::Press)
+}
+
+/// `raw` is what the key means without its modifiers, for the digits with Shift.
+pub fn action(
+    shortcuts: &Shortcuts,
+    modifiers: &ModifiersState,
+    code: u32,
+    key: Keysym,
+    raw: Keysym,
+) -> Option<Action> {
+    if let Some(fixed) = fixed(key) {
+        return Some(fixed);
     }
-    let arrow = match raw {
-        Keysym::Left => Some(Arrow::Left),
-        Keysym::Right => Some(Arrow::Right),
-        Keysym::Up => Some(Arrow::Up),
-        Keysym::Down => Some(Arrow::Down),
-        _ => None,
+    let held = held(modifiers);
+    let (command, place) = shortcuts.find(held, &name(code, raw))?;
+    let same = match command {
+        Command::Switch => None,
+        Command::SwitchSame => Some(raw.key_char().unwrap_or('`')),
+        _ => return Some(Action::Command(command, place)),
     };
-    let ModifiersState {
-        ctrl,
-        alt,
-        shift,
-        logo,
-        ..
-    } = modifiers;
-    match (logo, ctrl, alt, shift) {
-        (false, false, false, false) if raw == Keysym::Print => Some(Action::Capture),
-        (true, false, false, false) => arrow
-            .map(Action::Snap)
-            .or_else(|| number(keysyms::KEY_1, 9).map(Action::Desktop))
-            .or_else(|| (raw == Keysym::l).then_some(Action::Lock))
-            .or_else(|| (raw == Keysym::F11).then_some(Action::FullScreen)),
-        (true, false, false, true) => number(keysyms::KEY_1, 9).map(Action::MoveToDesktop),
-        (false, true, true, false) => match arrow {
-            Some(Arrow::Left) => Some(Action::Beside(false)),
-            Some(Arrow::Right) => Some(Action::Beside(true)),
-            _ => None,
+    Some(Action::Switch {
+        same,
+        back: held.shift,
+        held: Held {
+            shift: false,
+            ..held
         },
-        (false, false, true, false) if raw == Keysym::F4 => Some(Action::Close),
-        (false, false, true, back) if matches!(raw, Keysym::Tab | Keysym::ISO_Left_Tab) => {
-            Some(Action::Switch { same: None, back })
-        }
-        (false, false, true, back) if code == UNDER_ESCAPE => {
-            let same = Some(raw.key_char().unwrap_or('`'));
-            Some(Action::Switch { same, back })
-        }
-        _ => None,
-    }
+    })
 }
 
 /// The keys with a drawing. They work with any other key down, and with the session locked.
@@ -213,26 +213,33 @@ mod tests {
         }
     }
 
+    fn asked(held: &str, code: u32, key: Keysym, raw: Keysym) -> Option<Action> {
+        action(&Shortcuts::default(), &with(held), code, key, raw)
+    }
+
     #[test]
     fn only_whole_combinations_count() {
-        let plain = |held, key| action(with(held), 0, key, key);
-        assert_eq!(plain("W", Keysym::Left), Some(Action::Snap(Arrow::Left)));
+        let plain = |held, key| asked(held, 0, key, key);
+        let command = |command, place| Some(Action::Command(command, place));
+        assert_eq!(plain("W", Keysym::Left), command(Command::Snap, 0));
         assert_eq!(plain("", Keysym::Left), None);
-        assert_eq!(plain("WC", Keysym::Left), None);
-        assert_eq!(plain("CA", Keysym::Right), Some(Action::Beside(true)));
-        assert_eq!(plain("A", Keysym::F4), Some(Action::Close));
-        assert_eq!(plain("W", Keysym::_1), Some(Action::Desktop(0)));
+        assert_eq!(plain("CA", Keysym::Right), None);
+        assert_eq!(plain("WC", Keysym::Right), command(Command::Beside, 1));
+        assert_eq!(plain("A", Keysym::F4), command(Command::Close, 0));
+        assert_eq!(plain("W", Keysym::q), command(Command::Close, 0));
+        assert_eq!(plain("W", Keysym::c), command(Command::Center, 0));
+        assert_eq!(plain("W", Keysym::_1), command(Command::App, 0));
         assert_eq!(plain("W", Keysym::_0), None);
-        assert_eq!(plain("W", Keysym::l), Some(Action::Lock));
+        assert_eq!(plain("W", Keysym::l), command(Command::Lock, 0));
         // In a Spanish keyboard Shift+2 is a quotation mark.
-        let moved = action(with("WS"), 0, Keysym::quotedbl, Keysym::_2);
-        assert_eq!(moved, Some(Action::MoveToDesktop(1)));
+        let another = asked("WS", 0, Keysym::quotedbl, Keysym::_2);
+        assert_eq!(another, command(Command::Another, 1));
         let louder = Keysym::XF86_AudioRaiseVolume;
         assert_eq!(plain("S", louder), Some(Action::Press(Press::Louder)));
-        assert_eq!(plain("", Keysym::Print), Some(Action::Capture));
+        assert_eq!(plain("", Keysym::Print), command(Command::Capture, 0));
         let terminal = Keysym::from(keysyms::KEY_XF86Switch_VT_3);
         assert_eq!(
-            action(with("CA"), 0, terminal, Keysym::F3),
+            asked("CA", 0, terminal, Keysym::F3),
             Some(Action::Terminal(3))
         );
     }
@@ -258,20 +265,13 @@ mod tests {
 
     #[test]
     fn the_windows_are_changed_with_any_layout() {
-        let under = |held: &str, raw| action(with(held), UNDER_ESCAPE, raw, raw);
+        let held = held(&with("A"));
+        let under = asked("A", UNDER_ESCAPE, Keysym::masculine, Keysym::masculine);
         let (same, back) = (Some('º'), false);
-        assert_eq!(
-            under("A", Keysym::masculine),
-            Some(Action::Switch { same, back })
-        );
-        let tab = action(with("AS"), 23, Keysym::ISO_Left_Tab, Keysym::Tab);
-        assert_eq!(
-            tab,
-            Some(Action::Switch {
-                same: None,
-                back: true
-            })
-        );
+        assert_eq!(under, Some(Action::Switch { same, back, held }));
+        let tab = asked("AS", 23, Keysym::ISO_Left_Tab, Keysym::Tab);
+        let (same, back) = (None, true);
+        assert_eq!(tab, Some(Action::Switch { same, back, held }));
         let key = |raw, switching| choose(false, 0, raw, switching);
         assert_eq!(key(Keysym::q, true), Some(Choose::Close));
         assert_eq!(key(Keysym::q, false), None, "the window in use gets it");

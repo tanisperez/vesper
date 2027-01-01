@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use chrono::{DateTime, Local, Timelike as _};
 use gpui_kit::assets::IconName;
@@ -15,22 +16,26 @@ use vesper_core::bar::{HEIGHT, Position, Shape};
 use vesper_core::battery::{Battery, Level};
 use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
+use vesper_core::shortcuts::Command;
 use vesper_core::sound::Volume;
 use vesper_core::windows::{Desktop, marks};
 
-use super::Shared;
 use super::battery::BatteryPanel;
 use super::bluetooth::BluetoothPanel;
 use super::calendar::Calendar;
 use super::hint;
+use super::menu::{self, Row};
 use super::notices::NoticesPanel;
 use super::panel::{self, Kind, Panels};
+use super::pick::Pick;
 use super::sound::{SoundPanel, volume_icon};
 use super::start::{StartPanel, star};
 use super::wifi::{WifiPanel, status_icon};
+use super::{Shared, Tasks, settings};
+use crate::desktop;
 use crate::state::settings::Settings;
 use crate::state::taskbar::Item;
-use crate::state::{date, locale};
+use crate::state::{date, keys, locale};
 use crate::theme::metrics;
 
 /// The name the compositor sees, for its own rules.
@@ -89,7 +94,31 @@ pub struct Bar {
     buttons: [Rc<Cell<Bounds<Pixels>>>; Kind::COUNT],
     /// What the wheel moved over the sound, still less than a step.
     wheel: f32,
+    /// The application that is being moved, and the place where it would go.
+    moving: Option<(usize, usize)>,
+    /// Where the first application was drawn.
+    first: Rc<Cell<Pixels>>,
     _minutes: Task<()>,
+}
+
+/// An application while it is moved, from its place in the bar.
+#[derive(Clone)]
+struct Moved {
+    index: usize,
+    icon: Option<Arc<RenderImage>>,
+}
+
+impl Render for Moved {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = cx.palette();
+        h_flex()
+            .size(px(metrics::MOVED))
+            .justify_center()
+            .rounded(px(metrics::RADIUS_MD))
+            .bg(palette.overlay)
+            .shadow(palette.shadow.clone())
+            .child(app_icon(self.icon.as_ref(), metrics::MOVED_ICON, cx))
+    }
 }
 
 impl Bar {
@@ -118,6 +147,8 @@ impl Bar {
             now: Local::now(),
             buttons: Default::default(),
             wheel: 0.0,
+            moving: None,
+            first: Rc::default(),
             _minutes: every_minute(cx),
         }
     }
@@ -174,20 +205,20 @@ impl Bar {
         }
     }
 
-    fn app(&self, index: usize, item: &Item, hovered: bool, cx: &App) -> impl IntoElement + use<> {
+    fn app(
+        &self,
+        index: usize,
+        item: &Item,
+        hovered: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         let bounds = Rc::new(Cell::new(Bounds::default()));
         let (drawn, pointed) = (bounds.clone(), self.shared.tasks.clone());
         let (position, shape) = (self.position, self.shape);
         let palette = cx.palette();
-        let picture = match &item.shortcut.icon {
-            Some(icon) => img(icon.clone())
-                .size(px(metrics::APP_ICON))
-                .into_any_element(),
-            None => Icon::new(IconName::AppWindow)
-                .with_size(px(metrics::APP_ICON))
-                .text_color(palette.fg_muted)
-                .into_any_element(),
-        };
+        let icon = item.shortcut.icon.clone();
+        let picture = app_icon(icon.as_ref(), metrics::APP_ICON, cx);
+        let (menu, first) = (bounds.clone(), self.first.clone());
         let name = &item.shortcut.application.name;
         let label = match item.windows {
             0 => name.clone(),
@@ -214,10 +245,30 @@ impl Bar {
             .child(div().mb(px(metrics::APP_ICON_LIFT)).child(picture))
             .children((item.windows > 0).then(|| dots(item, cx)))
             .child(
-                canvas(move |at, _, _| drawn.set(at), |_, (), _, _| {})
-                    .absolute()
-                    .size_full(),
+                canvas(
+                    move |at, _, _| {
+                        drawn.set(at);
+                        if index == 0 {
+                            first.set(at.left());
+                        }
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .size_full(),
             )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |bar, _, window, cx| {
+                    cx.stop_propagation();
+                    hint::close(cx);
+                    bar.app_menu(index, menu.get().left(), window, cx);
+                }),
+            )
+            .on_drag(Moved { index, icon }, |moved, _, _, cx| {
+                hint::close(cx);
+                cx.new(|_| moved.clone())
+            })
             // Only with the pointer in the bar: with its last place, gpui would believe that it never left.
             .when(hovered, |button| {
                 button.on_hover(move |over, window, cx| {
@@ -241,6 +292,157 @@ impl Bar {
                     another.read(cx).start_another(index, cx);
                 }
             })
+    }
+
+    fn place(&self) -> panel::Place {
+        panel::Place {
+            button: Bounds::default(),
+            position: self.position,
+            shape: self.shape,
+        }
+    }
+
+    /// The menu of an application, whose button starts at `left`.
+    fn app_menu(&self, index: usize, left: Pixels, window: &Window, cx: &mut App) {
+        let tasks = self.shared.tasks.clone();
+        let bar = &tasks.read(cx).bar;
+        let Some(item) = bar.items().nth(index) else {
+            return;
+        };
+        let (windows, pinned) = (item.windows, bar.is_pinned(index));
+        let can_start = item.shortcut.application.can_start();
+        let keys = |command| shortcut_hint(command, index, cx);
+        let mut rows: Vec<Row> = Vec::new();
+        if can_start {
+            let (name, keys) = match windows {
+                0 => (t!("menu.open"), keys(Command::App)),
+                _ => (t!("menu.another"), keys(Command::Another)),
+            };
+            let tasks = tasks.clone();
+            let open = menu::item(IconName::Plus, name, move |_, cx| {
+                tasks.read(cx).start_another(index, cx);
+            });
+            rows.extend([open.hint(keys).into(), Row::Line]);
+            let (icon, name) = match pinned {
+                true => (IconName::PinOff, t!("menu.unpin")),
+                false => (IconName::Pin, t!("menu.pin")),
+            };
+            let id = item.shortcut.application.id.clone();
+            let tasks = self.shared.tasks.clone();
+            let pin = menu::item(icon, name, move |window, cx| {
+                tasks.update(cx, |tasks, cx| {
+                    tasks.arrange(|bar| bar.toggle_pin(&id), window, cx);
+                });
+            });
+            rows.push(pin.into());
+        }
+        if windows > 0 {
+            if can_start {
+                rows.push(Row::Line);
+            }
+            let close = locale::plural("menu.close", windows);
+            let close = menu::item(IconName::X, close, move |_, cx| {
+                tasks.read(cx).close_all(index);
+            });
+            rows.push(close.danger().into());
+        }
+        menu::open(
+            rows,
+            left,
+            metrics::APP_MENU,
+            None,
+            self.place(),
+            window,
+            cx,
+        );
+    }
+
+    /// The menu of the bar itself.
+    fn bar_menu(&self, left: Pixels, window: &Window, cx: &mut App) {
+        let tasks = self.shared.tasks.clone();
+        let mut rows: Vec<Row> = Vec::new();
+        if tasks.read(cx).has_monitor() {
+            let keys = shortcut_hint(Command::Monitor, 0, cx);
+            let tasks = tasks.clone();
+            let monitor = menu::item(IconName::Activity, t!("menu.monitor"), move |_, cx| {
+                tasks.read(cx).open_monitor(cx);
+            });
+            rows.extend([monitor.hint(keys).into(), Row::Line]);
+        }
+        // For the next time.
+        tasks.update(cx, Tasks::look_for_monitor);
+        let (start, position) = (self.shared.start.clone(), self.position);
+        let bar = window.window_handle();
+        let pick = menu::shows(IconName::Pin, t!("menu.pick"), move |window, cx| {
+            let (start, tasks) = (start.clone(), tasks.clone());
+            cx.new(|cx| Pick::new(position, start, tasks, bar, window, cx))
+        });
+        let settings = menu::item(IconName::Settings2, t!("menu.bar_settings"), |_, cx| {
+            settings::open_page(settings::Page::Bar, cx);
+        });
+        rows.extend([pick.into(), settings.into()]);
+        let room = Some(metrics::PICK_PANEL);
+        menu::open(
+            rows,
+            left,
+            metrics::BAR_MENU,
+            room,
+            self.place(),
+            window,
+            cx,
+        );
+    }
+
+    /// Where an application would go if it were left at `x`.
+    fn move_app(&mut self, from: usize, x: Pixels, cx: &mut Context<Self>) {
+        let step = metrics::APP_BUTTON_WIDTH + metrics::BAR_GAP;
+        let place = (f32::from(x - self.first.get()) / step).floor().max(0.0) as usize;
+        let to = self.shared.tasks.read(cx).bar.reach(from, place);
+        if self.moving != Some((from, to)) {
+            self.moving = Some((from, to));
+            cx.notify();
+        }
+    }
+
+    fn end_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((from, to)) = self.moving.take() {
+            self.shared.tasks.update(cx, |tasks, cx| {
+                tasks.arrange(|bar| bar.relocate(from, to), window, cx);
+            });
+            cx.notify();
+        }
+    }
+
+    fn apps(&self, hovered: bool, cx: &Context<Self>) -> Vec<AnyElement> {
+        let tasks = self.shared.tasks.read(cx);
+        let moving = self.moving.filter(|_| cx.has_active_drag());
+        let apps = tasks.bar.items().enumerate();
+        let apps = apps.filter(|(index, _)| moving.is_none_or(|(from, _)| from != *index));
+        let mut apps: Vec<AnyElement> = apps
+            .map(|(index, item)| self.app(index, &item, hovered, cx).into_any_element())
+            .collect();
+        if let Some((_, to)) = moving {
+            let palette = cx.palette();
+            let first = self.first.clone();
+            let gap = div()
+                .relative()
+                .flex_none()
+                .w(px(metrics::APP_BUTTON_WIDTH))
+                .h(px(metrics::APP_BUTTON_HEIGHT))
+                .rounded(px(metrics::RADIUS_MD))
+                .border_1()
+                .border_dashed()
+                .border_color(palette.accent)
+                .bg(palette.accent_subtle)
+                .when(to == 0, |gap| {
+                    let drawn = move |at: Bounds<Pixels>, _: &mut Window, _: &mut App| {
+                        first.set(at.left() - px(1.0));
+                    };
+                    gap.child(canvas(drawn, |_, (), _, _| {}).absolute().size_full())
+                });
+            apps.insert(to.min(apps.len()), gap.into_any_element());
+        }
+        apps
     }
 
     /// With its key.
@@ -322,6 +524,8 @@ impl Bar {
                 };
                 panel::toggle(kind, &place, room(size), window, cx, build);
             }
+            // It has no button.
+            Kind::Menu => {}
         }
     }
 
@@ -581,8 +785,6 @@ impl Render for Bar {
         // gpui keeps the last place of the pointer when it leaves a window, and what was under it would
         // stay lit.
         let hovered = window.is_window_hovered();
-        let tasks = self.shared.tasks.read(cx);
-        let apps = tasks.bar.items().enumerate();
         h_flex()
             .size_full()
             .px(px(metrics::BAR_PADDING))
@@ -592,7 +794,23 @@ impl Render for Bar {
             .text_color(palette.fg)
             .bg(palette.surface)
             // The compositor only closes a panel with the clicks on other programs.
-            .on_any_mouse_down(|_, _, cx| panel::close(cx))
+            .on_any_mouse_down(cx.listener(|bar, event: &MouseDownEvent, window, cx| {
+                panel::close(cx);
+                if event.button == MouseButton::Right {
+                    hint::close(cx);
+                    bar.bar_menu(event.position.x, window, cx);
+                }
+            }))
+            .on_drag_move(cx.listener(|bar, event: &DragMoveEvent<Moved>, _, cx| {
+                let from = event.drag(cx).index;
+                bar.move_app(from, event.event.position.x, cx);
+            }))
+            .on_drop(cx.listener(|bar, _: &Moved, window, cx| bar.end_move(window, cx)))
+            // The bar is low, and the pointer leaves it easily.
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|bar, _, window, cx| bar.end_move(window, cx)),
+            )
             .map(|bar| match (self.shape, self.position) {
                 (Shape::Floating, _) => bar
                     .border(border)
@@ -605,7 +823,7 @@ impl Render for Bar {
             })
             .child(self.start(hovered, window, cx))
             .child(line(cx))
-            .children(apps.map(|(index, item)| self.app(index, &item, hovered, cx)))
+            .children(self.apps(hovered, cx))
             .child(div().flex_1())
             .children(self.pager(hovered, cx))
             .children(self.wifi(hovered, window, cx))
@@ -621,6 +839,22 @@ impl Render for Bar {
             .child(self.clock(hovered, window, cx))
             .children(self.bell(hovered, window, cx))
     }
+}
+
+fn app_icon(icon: Option<&Arc<RenderImage>>, size: f32, cx: &App) -> AnyElement {
+    match icon {
+        Some(icon) => img(icon.clone()).size(px(size)).into_any_element(),
+        None => Icon::new(IconName::AppWindow)
+            .with_size(px(size))
+            .text_color(cx.palette().fg_muted)
+            .into_any_element(),
+    }
+}
+
+/// The keys of a command, where they work.
+fn shortcut_hint(command: Command, place: usize, cx: &App) -> Option<String> {
+    let shortcuts = &cx.global::<Settings>().shortcuts;
+    keys::hint(shortcuts, command, place).filter(|_| desktop::is_vesper(cx))
 }
 
 /// What separates the parts of the bar.

@@ -48,6 +48,10 @@ impl Application {
         is(&self.id) || self.window_class.as_deref().is_some_and(is)
     }
 
+    pub fn can_start(&self) -> bool {
+        !self.command.is_empty()
+    }
+
     /// The name of the file of its program.
     pub fn program(&self) -> &str {
         let program = self.command.first().map_or("", String::as_str);

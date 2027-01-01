@@ -518,6 +518,31 @@ impl Vesper {
         self.offer_the_rest(id);
     }
 
+    /// Puts a window in the middle of what the bars leave free, with its own size.
+    pub fn center(&mut self, id: u32) {
+        let Some(managed) = self.managed(id) else {
+            return;
+        };
+        if managed.place == Place::FullScreen || managed.loose {
+            return;
+        }
+        let Some(output) = self.output_of(managed) else {
+            return;
+        };
+        let now = self.outer_area(managed);
+        let size = managed.free.unwrap_or(now);
+        let bar = managed.title_bar();
+        let free = self.free_area(&output);
+        let (x, y) = layout::place(free, size.width, size.height, &[]);
+        if managed.place == Place::Free {
+            return self.move_window(id, (x, y + bar).into());
+        }
+        if let Some(managed) = self.managed_mut(id) {
+            managed.free = Some(Area::new(x, y, size.width, size.height));
+        }
+        self.put(id, Place::Free);
+    }
+
     pub fn move_window(&mut self, id: u32, location: Point<i32, Logical>) {
         if let Some(managed) = self.managed_mut(id) {
             managed.location = location;

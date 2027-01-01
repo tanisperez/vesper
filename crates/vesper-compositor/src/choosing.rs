@@ -7,6 +7,7 @@ use smithay::output::Output;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use vesper_core::layout::Zone;
 use vesper_core::link::{Choice, Chooser, Event, Reason};
+use vesper_core::shortcuts::Held;
 
 use crate::keys::Choose;
 use crate::state::Vesper;
@@ -20,8 +21,8 @@ const WAIT: Duration = Duration::from_millis(90);
 const PICTURE: (i32, i32) = (900, 500);
 
 enum What {
-    /// With the letter of the key, only one application.
-    Switch(Option<char>),
+    /// With the letter of the key, only one application. It ends when none of those keys is down.
+    Switch(Option<char>, Held),
     Fill(Zone, Output),
 }
 
@@ -33,9 +34,17 @@ pub struct Choosing {
 }
 
 impl Choosing {
-    /// With Alt held. The keyboard is only for this.
+    /// With Alt held, or the keys of the user. The keyboard is only for this.
     pub fn switching(&self) -> bool {
-        matches!(self.what, What::Switch(_))
+        matches!(self.what, What::Switch(..))
+    }
+
+    /// Whether the keys that keep it are up.
+    pub fn let_go(&self, now: Held) -> bool {
+        let What::Switch(_, keep) = self.what else {
+            return false;
+        };
+        !(keep.ctrl && now.ctrl || keep.logo && now.logo || keep.alt && now.alt)
     }
 }
 
@@ -48,7 +57,7 @@ impl Vesper {
         recent.filter(own)
     }
 
-    pub fn start_switching(&mut self, same: Option<char>, back: bool) {
+    pub fn start_switching(&mut self, same: Option<char>, back: bool, held: Held) {
         let active = self.active();
         let of = active.and_then(|id| self.managed(id)).map(Managed::app_id);
         let ids: Vec<u32> = self
@@ -65,7 +74,7 @@ impl Vesper {
             (false, false) => 0,
         };
         self.choosing = Some(Choosing {
-            what: What::Switch(same),
+            what: What::Switch(same, held),
             ids,
             selected,
             shown: false,
@@ -168,7 +177,7 @@ impl Vesper {
             .filter(|_| take)
             .copied();
         match (id, choosing.what) {
-            (Some(id), What::Switch(_)) => self.activate(id),
+            (Some(id), What::Switch(..)) => self.activate(id),
             (Some(id), What::Fill(zone, output)) => {
                 self.put_on(id, Place::Zone(zone), &output);
                 self.activate(id);
@@ -218,8 +227,8 @@ impl Vesper {
             return;
         };
         let reason = match &choosing.what {
-            What::Switch(None) => Reason::Switch,
-            What::Switch(Some(key)) => Reason::SwitchSame(key.to_string()),
+            What::Switch(None, _) => Reason::Switch,
+            What::Switch(Some(key), _) => Reason::SwitchSame(key.to_string()),
             What::Fill(zone, output) => {
                 let area = zone.area(self.free_area(output), self.split(output, self.desktop));
                 let screen = self.screen_area(output);

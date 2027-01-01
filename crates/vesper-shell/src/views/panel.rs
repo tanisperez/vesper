@@ -24,9 +24,12 @@ pub enum Kind {
     Battery,
     Calendar,
     Notices,
+    /// The ones of the right button, which have no button of their own.
+    Menu,
 }
 
 impl Kind {
+    /// The ones with a button.
     pub const COUNT: usize = Kind::Notices as usize + 1;
 }
 
@@ -97,9 +100,21 @@ pub fn toggle<V: Render>(
 ) {
     let was_open = is_open(kind, window, cx);
     close(cx);
-    if was_open {
-        return;
+    if !was_open {
+        open(kind, place, size, window, cx, build);
     }
+}
+
+/// Opens a panel in place of the open one.
+pub fn open<V: Render>(
+    kind: Kind,
+    place: &Place,
+    size: Size<Pixels>,
+    window: &Window,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static,
+) {
+    close(cx);
     let bar = window.window_handle();
     let opened = cx.open_window(options(place, size, window, true), move |window, cx| {
         let view = build(window, cx);
@@ -130,19 +145,21 @@ pub fn toggle<V: Render>(
     });
 }
 
-/// The popup of a bar. With `grab` it takes the keyboard, and a click out of it closes it.
-pub fn options(place: &Place, panel: Size<Pixels>, bar: &Window, grab: bool) -> WindowOptions {
+/// Where a panel of that width starts in the bar.
+pub fn left(place: &Place, width: Pixels, bar: &Window) -> Pixels {
     // The ends of a floating bar are already away from the edge.
     let inset = match place.shape {
         Shape::Full => metrics::PANEL_GAP,
         Shape::Floating => 0.0,
     };
-    let left = metrics::panel_left(
-        bar.viewport_size().width.into(),
-        place.button.center().x.into(),
-        panel.width.into(),
-        inset,
-    );
+    let bar = bar.viewport_size().width.into();
+    let center = place.button.center().x.into();
+    px(metrics::panel_left(bar, center, width.into(), inset))
+}
+
+/// The popup of a bar. With `grab` it takes the keyboard, and a click out of it closes it.
+pub fn options(place: &Place, panel: Size<Pixels>, bar: &Window, grab: bool) -> WindowOptions {
+    let left = left(place, panel.width, bar);
     let (anchor, gravity) = match place.position {
         Position::Top => (PopupAnchor::BottomLeft, PopupGravity::BottomRight),
         Position::Bottom => (PopupAnchor::TopLeft, PopupGravity::TopRight),
@@ -163,7 +180,7 @@ pub fn options(place: &Place, panel: Size<Pixels>, bar: &Window, grab: bool) -> 
         kind: WindowKind::AnchoredPopup(PopupOptions {
             parent: bar.window_handle(),
             anchor_rect: Bounds::new(
-                point(px(left), px(0.0)),
+                point(left, px(0.0)),
                 size(px(1.0), bar.viewport_size().height),
             ),
             anchor,
@@ -212,20 +229,33 @@ pub fn frame(
 
 /// The window of a panel that has no title.
 pub fn window(content: impl IntoElement, position: Position, focus: &FocusHandle, cx: &App) -> Div {
+    let panel = surface(cx).rounded(px(metrics::RADIUS_LG)).child(content);
+    space(panel, metrics::PANEL_GAP, position, focus, cx)
+}
+
+/// What a panel or a menu is drawn on.
+pub fn surface(cx: &App) -> Div {
     let palette = cx.palette();
-    let fonts = telaio_ui::Fonts::default();
-    let near = px(metrics::PANEL_GAP);
-    let far = px(metrics::PANEL_SHADOW_FAR);
-    let panel = v_flex()
+    v_flex()
         .w_full()
         .bg(palette.overlay)
         .border(px(metrics::PANEL_BORDER))
         .border_color(palette.border_strong)
-        .rounded(px(metrics::RADIUS_LG))
         .shadow(palette.shadow.clone())
         .overflow_hidden()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(content);
+}
+
+/// The window around it, `gap` away from the bar.
+pub fn space(
+    content: impl IntoElement,
+    gap: f32,
+    position: Position,
+    focus: &FocusHandle,
+    cx: &App,
+) -> Div {
+    let fonts = telaio_ui::Fonts::default();
+    let (near, far) = (px(gap), px(metrics::PANEL_SHADOW_FAR));
     v_flex()
         .track_focus(focus)
         .size_full()
@@ -236,14 +266,14 @@ pub fn window(content: impl IntoElement, position: Position, focus: &FocusHandle
         })
         .font_family(fonts.ui_family)
         .text_size(px(metrics::PANEL_TEXT))
-        .text_color(palette.fg)
+        .text_color(cx.palette().fg)
         .on_mouse_down(MouseButton::Left, |_, _, cx| close(cx))
         .on_key_down(|event, _, cx| {
             if event.keystroke.key == "escape" {
                 close(cx);
             }
         })
-        .child(panel)
+        .child(content)
 }
 
 /// The name of a part of a panel.

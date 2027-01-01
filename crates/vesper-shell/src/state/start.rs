@@ -106,6 +106,19 @@ pub fn all(applications: &[Shortcut]) -> Vec<Section> {
     section(Title::All, lines.collect()).into_iter().collect()
 }
 
+/// The places of the applications that a search finds, the better ones first. Without one, all of them.
+pub fn search(search: &str, applications: &[Shortcut]) -> Vec<usize> {
+    if search.is_empty() {
+        return (0..applications.len()).collect();
+    }
+    let found = applications.iter().enumerate();
+    let mut found: Vec<_> = found
+        .filter_map(|(place, shortcut)| Some((application(shortcut, search)?.0, place)))
+        .collect();
+    found.sort();
+    found.into_iter().map(|(_, place)| place).collect()
+}
+
 /// What a search finds. `actions` have their names in the language of now.
 pub fn results(
     search: &str,

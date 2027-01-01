@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::layout::Area;
+use crate::shortcuts::{Keys, Shortcuts};
 
 /// From the compositor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -18,6 +19,14 @@ pub enum Event {
     Picture { id: u32, width: u32, height: u32 },
     /// The start menu was asked for with its key, on the screen of that point.
     Menu { x: i32, y: i32 },
+    /// The keys of an application of the bar, by its place from 0. With `another`, for one more window of it.
+    App { place: usize, another: bool },
+    /// The keys of the monitor of resources.
+    Monitor,
+    /// The keys that the user pressed for a shortcut, or nothing when they changed their mind.
+    Heard(Option<Keys>),
+    /// What the key under Escape writes.
+    AboveTab(char),
     /// A key of the computer that is for no program.
     Press(Press),
     /// The user asked for a picture of the screen. Its pixels are BGRA.
@@ -76,6 +85,10 @@ pub enum Request {
     Unlock,
     /// The notices that wait, for the lock.
     Waiting(Vec<Waiting>),
+    /// What each combination of keys does.
+    Shortcuts(Shortcuts),
+    /// The next keys are for a shortcut, until it says that they are not.
+    Listen(bool),
     /// When nobody uses the computer for these minutes, the screens go off, and the session may be locked. With 0
     /// they stay on.
     Rest {

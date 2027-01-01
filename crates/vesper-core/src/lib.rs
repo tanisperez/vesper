@@ -13,6 +13,7 @@ pub mod link;
 pub mod looks;
 pub mod notices;
 pub mod search;
+pub mod shortcuts;
 pub mod sound;
 pub mod wifi;
 pub mod windows;

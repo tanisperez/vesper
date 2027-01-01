@@ -2,6 +2,7 @@
 
 use std::os::fd::OwnedFd;
 use std::sync::Arc;
+use std::time::Duration;
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::renderer::ImportDma as _;
@@ -24,7 +25,7 @@ use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, Resource as _};
-use smithay::utils::{Logical, Point, Rectangle, Serial};
+use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
     BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
@@ -71,6 +72,9 @@ use vesper_core::layout::{Edges, Zone};
 use crate::focus::KeyboardFocus;
 use crate::state::{Dragged, Program, Vesper};
 use crate::windows::Place;
+
+/// How long the bar has to open its start menu.
+const MENU_TIME: Duration = Duration::from_secs(1);
 
 impl BufferHandler for Vesper {
     fn buffer_destroyed(&mut self, _: &WlBuffer) {}
@@ -396,6 +400,13 @@ impl XdgShellHandler for Vesper {
     }
 
     fn grab(&mut self, surface: PopupSurface, _: WlSeat, serial: Serial) {
+        self.give_popup(surface, serial);
+    }
+}
+
+impl Vesper {
+    /// Gives the keyboard to a menu, which closes with a click out of it.
+    fn give_popup(&mut self, surface: PopupSurface, serial: Serial) {
         let popup = PopupKind::Xdg(surface);
         let Ok(root) = find_popup_root_surface(&popup) else {
             return;
@@ -494,6 +505,19 @@ impl WlrLayerShellHandler for Vesper {
 
     fn new_popup(&mut self, _: WlrLayer, popup: PopupSurface) {
         self.unconstrain(&popup);
+        let asked = self.keys.menu.take();
+        if asked.is_none_or(|asked| asked.elapsed() > MENU_TIME) {
+            return;
+        }
+        let surface = popup.wl_surface().clone();
+        // Before its first commit, which is when it may have asked for it.
+        add_pre_commit_hook::<Self, _>(&surface, move |state, _, _| {
+            let keyboard = state.seat.get_keyboard();
+            let free = keyboard.is_some_and(|keyboard| !keyboard.is_grabbed());
+            if free && !popup.is_initial_configure_sent() {
+                state.give_popup(popup.clone(), SERIAL_COUNTER.next_serial());
+            }
+        });
     }
 
     fn layer_destroyed(&mut self, surface: WlrLayer) {

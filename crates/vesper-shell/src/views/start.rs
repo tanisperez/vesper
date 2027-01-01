@@ -59,8 +59,12 @@ impl Start {
         }
     }
 
+    pub fn applications(&self) -> &[Shortcut] {
+        &self.applications
+    }
+
     /// Reads everything again, each time that the menu opens.
-    fn read(&mut self, cx: &mut Context<Self>) {
+    pub fn read(&mut self, cx: &mut Context<Self>) {
         let language = locale::resolve(cx.global::<Settings>().language).code();
         let read = cx.background_executor().spawn(async move {
             let files = recents::read(FILES);
@@ -98,7 +102,7 @@ impl Start {
     }
 
     /// Looks for the icons that are still missing of some applications.
-    fn draw(&mut self, wanted: impl Fn(&str) -> bool, cx: &mut Context<Self>) {
+    pub fn draw(&mut self, wanted: impl Fn(&str) -> bool, cx: &mut Context<Self>) {
         let wanted: Vec<_> = self
             .applications
             .iter()
@@ -707,7 +711,7 @@ fn action_icon(request: Request) -> IconName {
     }
 }
 
-fn picture(shortcut: Option<&Shortcut>, size: f32, cx: &App) -> AnyElement {
+pub fn picture(shortcut: Option<&Shortcut>, size: f32, cx: &App) -> AnyElement {
     match shortcut.and_then(|shortcut| shortcut.icon.clone()) {
         Some(picture) => img(picture).flex_none().size(px(size)).into_any_element(),
         None => sign(IconName::AppWindow, size, cx),

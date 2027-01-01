@@ -113,6 +113,9 @@ impl Vesper {
         let shell = Path::new(name).file_name() == Some(OsStr::new("vesper-shell"));
         if shell && let Some(end) = self.open_link(|state| &mut state.link) {
             command.stdin(end);
+            // The one before may have ended while it listened.
+            self.keys.listening = false;
+            self.tell_above_tab();
         }
         let mut child = match command.spawn() {
             Ok(child) => child,

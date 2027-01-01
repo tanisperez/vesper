@@ -1,6 +1,7 @@
 //! What the shell only does over the compositor of Vesper: the windows to choose from, the key of the start menu,
 //! and the colors of the title bars.
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::component::Theme;
@@ -9,6 +10,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
 use vesper_core::link::{Colors, Event, Press, Request};
+use vesper_core::shortcuts::Keys;
 use vesper_system::captures::{self, Texts};
 use vesper_system::desktop::{self, Desktop};
 use vesper_system::session::{self, Told};
@@ -45,11 +47,16 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     log::info!("over the compositor of Vesper");
     cx.set_global(Link(desktop));
     tell_colors(cx);
-    tell_rest(cx);
+    tell(rest, cx);
+    tell(
+        |settings| Request::Shortcuts(settings.shortcuts.clone()),
+        cx,
+    );
     let choices = cx.new(|_| Choices::new(shared.faces.clone()));
     tell_notices(&shared.notices, cx);
     let sound = shared.sound.clone();
     let power = shared.power.clone();
+    let tasks = shared.tasks.clone();
     follow_session(cx);
     cx.spawn(async move |cx| {
         let options = |screen, _| {
@@ -74,6 +81,16 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                 Event::Locked(locked) => locked_now(locked, cx),
                 // They are for the lock.
                 Event::Waiting(_) | Event::Keyboard(_) => {}
+                Event::AboveTab(key) => cx.set_global(AboveTab(key)),
+                Event::Heard(keys) => heard(keys, cx),
+                Event::App { place, another } => {
+                    let tasks = tasks.read(cx);
+                    match another {
+                        true => tasks.start_another(place, cx),
+                        false => tasks.click(place, cx),
+                    }
+                }
+                Event::Monitor => tasks.read(cx).open_monitor(cx),
                 Event::Menu { x, y } => bars::toggle_start(point(px(x as f32), px(y as f32)), cx),
             });
         }
@@ -165,25 +182,61 @@ fn tell_notices(notices: &Entity<Notices>, cx: &mut App) {
     .detach();
 }
 
-/// When the screens go off, now and each time that the settings say another thing.
-fn tell_rest(cx: &mut App) {
-    let rest = |cx: &App| {
-        let settings = cx.global::<Settings>();
-        Request::Rest {
-            minutes: settings.screen_off,
-            lock: settings.lock_when_off,
-        }
-    };
-    let mut last = rest(cx);
+/// When the screens go off.
+fn rest(settings: &Settings) -> Request {
+    Request::Rest {
+        minutes: settings.screen_off,
+        lock: settings.lock_when_off,
+    }
+}
+
+/// Something of the settings, now and each time that they say another thing.
+fn tell(read: fn(&Settings) -> Request, cx: &mut App) {
+    let mut last = read(cx.global::<Settings>());
     ask(&last, cx);
     cx.observe_global::<Settings>(move |cx| {
-        let now = rest(cx);
+        let now = read(cx.global::<Settings>());
         if last != now {
             ask(&now, cx);
             last = now;
         }
     })
     .detach();
+}
+
+/// Who waits for the keys of a shortcut.
+struct Listener(Rc<dyn Fn(Option<Keys>, &mut App)>);
+
+impl Global for Listener {}
+
+/// Gives the next keys to `heard`, and to no program, until [`stop_listening`]. Nothing is that the user changed
+/// their mind.
+pub fn listen(heard: impl Fn(Option<Keys>, &mut App) + 'static, cx: &mut App) {
+    cx.set_global(Listener(Rc::new(heard)));
+    ask(&Request::Listen(true), cx);
+}
+
+pub fn stop_listening(cx: &mut App) {
+    if cx.has_global::<Listener>() {
+        cx.remove_global::<Listener>();
+        ask(&Request::Listen(false), cx);
+    }
+}
+
+fn heard(keys: Option<Keys>, cx: &mut App) {
+    let listener = cx.try_global::<Listener>();
+    if let Some(heard) = listener.map(|listener| listener.0.clone()) {
+        heard(keys, cx);
+    }
+}
+
+/// What the key under Escape writes.
+struct AboveTab(char);
+
+impl Global for AboveTab {}
+
+pub fn above_tab(cx: &App) -> Option<char> {
+    cx.try_global::<AboveTab>().map(|key| key.0)
 }
 
 /// Now, and each time that they are others.

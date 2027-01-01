@@ -194,6 +194,24 @@ pub const BATTERY_PANEL: (f32, f32) = (320.0, 300.0);
 pub const CHARGE_HEIGHT: f32 = 6.0;
 pub const CHARGE_TEXT: f32 = 26.0;
 pub const CHARGE_TIME_LIFT: f32 = 7.0;
+/// The menus of the bar.
+pub const MENU_GAP: f32 = 6.0;
+pub const MENU_PADDING: f32 = 4.0;
+pub const MENU_ROW: f32 = 30.0;
+pub const MENU_LINE: f32 = 9.0;
+pub const MENU_TEXT: f32 = 12.5;
+pub const MENU_HINT: f32 = 12.0;
+pub const MENU_ICON: f32 = 14.0;
+pub const APP_MENU: f32 = 256.0;
+pub const BAR_MENU: f32 = 268.0;
+/// The applications to pin. The height is the most it may have.
+pub const PICK_PANEL: (f32, f32) = (340.0, 466.0);
+pub const PICK_LIST: f32 = 360.0;
+pub const PICK_FIELD: f32 = 34.0;
+pub const PICK_ICON: f32 = 26.0;
+/// An application while it moves.
+pub const MOVED: f32 = 40.0;
+pub const MOVED_ICON: f32 = 28.0;
 /// The panel of the calendar.
 pub const CALENDAR_WIDTH: f32 = 300.0;
 pub const CALENDAR_WEEKDAY_HEIGHT: f32 = 26.0;

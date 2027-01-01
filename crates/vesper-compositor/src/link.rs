@@ -124,6 +124,8 @@ impl Vesper {
                 self.set_rest(after, lock);
             }
             Request::Waiting(waiting) => self.waiting(waiting),
+            Request::Shortcuts(shortcuts) => self.keys.shortcuts = shortcuts,
+            Request::Listen(listening) => self.keys.listening = listening,
         }
         self.changed();
     }

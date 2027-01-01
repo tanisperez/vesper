@@ -10,16 +10,22 @@ use vesper_system::applications::{self, Application};
 use vesper_windows::Windows;
 
 use super::settings;
+use crate::live;
 use crate::state::locale;
 use crate::state::settings::Settings;
-use crate::state::taskbar::{Shortcut, Taskbar};
+use crate::state::taskbar::{self, Shortcut, Taskbar};
 use crate::theme::metrics;
+
+/// The application of the monitor of resources.
+const MONITOR: &str = "codes.tanis.latexo";
 
 pub struct Tasks {
     pub bar: Taskbar,
     /// The virtual desktops, in their order.
     pub desktops: Vec<Desktop>,
     pub icons: Arc<ProgramIcons>,
+    /// The monitor of resources, when it is installed.
+    monitor: Option<Application>,
     /// The code of the language of the names.
     language: &'static str,
     /// `None` when the compositor does not tell the windows: the bar then only starts applications.
@@ -60,14 +66,17 @@ impl Tasks {
             })
         });
         cx.observe_global::<Settings>(Self::translate).detach();
-        Self {
+        let mut tasks = Self {
             bar: Taskbar::new(pinned),
             desktops: Vec::new(),
             icons,
+            monitor: None,
             language,
             windows,
             _changes: changes,
-        }
+        };
+        tasks.look_for_monitor(cx);
+        tasks
     }
 
     /// Looks for the names again when the language is another.
@@ -155,6 +164,36 @@ impl Tasks {
         }
     }
 
+    /// It may be installed or removed while the bar is open.
+    pub fn look_for_monitor(&mut self, cx: &mut Context<Self>) {
+        let language = self.language;
+        let found = cx
+            .background_executor()
+            .spawn(async move { applications::find(&[MONITOR.to_string()], language).pop() });
+        cx.spawn(async move |tasks, cx| {
+            let found = found.await;
+            let _ = tasks.update(cx, |tasks, _| tasks.monitor = found);
+        })
+        .detach();
+    }
+
+    pub fn has_monitor(&self) -> bool {
+        self.monitor.is_some()
+    }
+
+    /// Opens the monitor of resources, or brings it to the front.
+    pub fn open_monitor(&self, cx: &App) {
+        let place = self.bar.ids().iter().position(|id| id == MONITOR);
+        let windows = place.map(|place| self.bar.windows_at(place));
+        let windows = windows.unwrap_or_default();
+        match (place, &self.monitor) {
+            _ if windows.iter().any(|(_, active)| *active) => {}
+            (Some(place), _) => self.click(place, cx),
+            (None, Some(monitor)) => start(monitor.clone(), cx),
+            (None, None) => log::info!("the monitor of resources is not installed"),
+        }
+    }
+
     /// A click on the application in that place.
     pub fn click(&self, index: usize, cx: &App) {
         let Some((application, click)) = self.bar.click(index) else {
@@ -165,6 +204,46 @@ impl Tasks {
             (Click::Minimize(id), Some(windows)) => windows.minimize(id),
             _ => start(application.clone(), cx),
         }
+    }
+
+    /// Asks all the windows of the application in that place to close.
+    pub fn close_all(&self, index: usize) {
+        for (window, _) in self.bar.windows_at(index) {
+            self.close(window);
+        }
+    }
+
+    /// Changes the applications of the bar, and remembers it.
+    pub fn arrange(
+        &mut self,
+        change: impl FnOnce(&mut Taskbar),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let before = self.bar.pinned();
+        change(&mut self.bar);
+        let now = self.bar.pinned();
+        if before != now {
+            live::change(window, cx, |settings| {
+                settings.pinned = taskbar::saved(&settings.pinned, &before, &now);
+            });
+        }
+        cx.notify();
+    }
+
+    /// Keeps an application of the menus in the bar.
+    pub fn pin(&mut self, application: Application, window: &Window, cx: &mut Context<Self>) {
+        let icons = self.icons.clone();
+        let found = cx
+            .background_executor()
+            .spawn(async move { shortcut(application, &icons) });
+        cx.spawn_in(window, async move |tasks, cx| {
+            let shortcut = found.await;
+            let _ = tasks.update_in(cx, |tasks, window, cx| {
+                tasks.arrange(|bar| bar.pin(shortcut), window, cx);
+            });
+        })
+        .detach();
     }
 
     /// Starts the application in that place, even if it has windows.

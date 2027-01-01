@@ -31,12 +31,12 @@ const ICON: &[u8] = include_bytes!("../../icons/settings.svg");
 
 /// The window, while it is open.
 #[derive(Default)]
-struct Opened(Option<WindowHandle<Root>>);
+struct Opened(Option<(WindowHandle<Root>, WeakEntity<SettingsView>)>);
 
 impl Global for Opened {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Page {
+pub enum Page {
     Appearance,
     Bar,
     Power,
@@ -74,8 +74,23 @@ pub fn icon(pixels: f32, cx: &App) -> Option<Arc<RenderImage>> {
 
 /// Opens the window, or brings it to the front.
 pub fn open(cx: &mut App) {
-    if let Some(opened) = cx.default_global::<Opened>().0 {
-        let shown = opened.update(cx, |_, window, _| window.activate_window());
+    open_at(Page::Appearance, false, cx);
+}
+
+/// The same, at one of its pages.
+pub fn open_page(page: Page, cx: &mut App) {
+    open_at(page, true, cx);
+}
+
+/// An open window only changes of page when `turn` says so.
+fn open_at(page: Page, turn: bool, cx: &mut App) {
+    if let Some((opened, view)) = cx.default_global::<Opened>().0.clone() {
+        let shown = opened.update(cx, |_, window, cx| {
+            window.activate_window();
+            if turn {
+                let _ = view.update(cx, |view, cx| view.show(page, cx));
+            }
+        });
         if shown.is_ok() {
             return;
         }
@@ -90,19 +105,23 @@ pub fn open(cx: &mut App) {
     let (width, height) = metrics::SETTINGS_WINDOW;
     let bounds = Bounds::new(Point::default(), size(px(width), px(height)));
     options.window_bounds = Some(WindowBounds::Windowed(bounds));
-    let opened = cx.open_window(options, |window, cx| {
+    let opened = cx.open_window(options, move |window, cx| {
         window.set_window_title(&t!("settings.title"));
         let theme = cx.global::<Settings>().theme;
         theme.apply(Some(window), cx);
         window::follow_system_appearance(window, |cx| {
             cx.global::<Settings>().theme == ThemeChoice::System
         });
-        let view = cx.new(|cx| SettingsView::new(window, cx));
+        let view = cx.new(|cx| SettingsView::new(page, window, cx));
+        if let Some(own) = window.window_handle().downcast::<Root>() {
+            cx.default_global::<Opened>().0 = Some((own, view.downgrade()));
+        }
         cx.new(|cx| Root::new(view, window, cx))
     });
-    cx.spawn(async move |cx| match opened.await {
-        Ok(window) => cx.update(|cx| cx.default_global::<Opened>().0 = Some(window)),
-        Err(error) => log::warn!("could not open the settings: {error}"),
+    cx.spawn(async move |_| {
+        if let Err(error) = opened.await {
+            log::warn!("could not open the settings: {error}");
+        }
     })
     .detach();
 }
@@ -116,7 +135,7 @@ struct SettingsView {
 }
 
 impl SettingsView {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(page: Page, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let current = language_key(cx.global::<Settings>().language);
         let language = select_state(languages(), Some(current), false, window, cx);
         let picked = on_pick(&language, window, cx, |this, key, window, cx| {
@@ -130,12 +149,18 @@ impl SettingsView {
             pick(&this.language, language_key(choice), window, cx);
         });
         Self {
-            page: Page::Appearance,
+            page,
             icon: icon(2.0 * metrics::SETTINGS_ICON, cx),
             language,
             scroll: ScrollHandle::new(),
             _picked: picked,
         }
+    }
+
+    fn show(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.page = page;
+        self.scroll.set_offset(Point::default());
+        cx.notify();
     }
 
     fn pages(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
@@ -167,11 +192,7 @@ impl SettingsView {
                 })
                 .child(Icon::new(page.icon()).with_size(px(16.0)))
                 .child(page.name())
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.page = page;
-                    this.scroll.set_offset(Point::default());
-                    cx.notify();
-                }))
+                .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
         });
         v_flex()
             .flex_none()
