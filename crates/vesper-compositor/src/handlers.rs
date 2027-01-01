@@ -70,8 +70,8 @@ use smithay::xwayland::XWaylandClientData;
 use vesper_core::motion::Motion;
 use vesper_core::layout::{Edges, Zone};
 
+use crate::arrangement;
 use crate::focus::KeyboardFocus;
-use crate::scales;
 use crate::state::{Dragged, Program, Vesper};
 use crate::windows::Place;
 
@@ -690,7 +690,7 @@ impl FractionalScaleHandler for Vesper {
         if let Some(output) = output.or_else(|| self.output_in_use()) {
             with_states(&surface, |states| {
                 with_fractional_scale(states, |scale| {
-                    scale.set_preferred_scale(scales::of(&output))
+                    scale.set_preferred_scale(arrangement::of(&output))
                 });
             });
         }

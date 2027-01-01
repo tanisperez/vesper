@@ -301,41 +301,16 @@ settings.screen_size:
   es: "%{width} x %{height}"
   gl: "%{width} x %{height}"
   it: "%{width} x %{height}"
-settings.screen_own:
-  en: "Laptop: %{size}"
-  es: "Portátil: %{size}"
-  gl: "Portátil: %{size}"
-  it: "Portatile: %{size}"
-settings.screen_here:
-  en: "This monitor: %{name}, %{size}"
-  es: "Este monitor: %{name}, %{size}"
-  gl: "Este monitor: %{name}, %{size}"
-  it: "Questo monitor: %{name}, %{size}"
-settings.screen_other:
-  en: "%{name}, %{size}"
-  es: "%{name}, %{size}"
-  gl: "%{name}, %{size}"
-  it: "%{name}, %{size}"
 settings.scale:
-  en: "Size of things"
-  es: "Tamaño de las cosas"
-  gl: "Tamaño das cousas"
-  it: "Dimensione degli elementi"
-settings.scale_about:
-  en: "As much fits as in %{size}"
-  es: "Cabe lo mismo que en %{size}"
-  gl: "Cabe o mesmo que en %{size}"
-  it: "Ci sta quanto in %{size}"
+  en: "Scale"
+  es: "Escala"
+  gl: "Escala"
+  it: "Scala"
 settings.percent:
   en: "%{number}%"
   es: "%{number} %"
   gl: "%{number} %"
   it: "%{number}%"
-settings.scale_note:
-  en: "Each screen remembers its own. The X11 programs are drawn at 100% and made bigger, so they may look a bit blurry."
-  es: "Cada pantalla recuerda el suyo. Los programas de X11 se dibujan al 100 % y se amplían, así que pueden verse algo borrosos."
-  gl: "Cada pantalla lembra o seu. Os programas de X11 debúxanse ao 100 % e amplíanse, así que poden verse algo borrosos."
-  it: "Ogni schermo ricorda la sua. I programmi X11 sono disegnati al 100% e ingranditi, quindi possono apparire un po' sfocati."
 settings.part_keyboard:
   en: "Keyboard layout"
   es: "Distribución del teclado"

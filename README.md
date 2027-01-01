@@ -130,8 +130,16 @@ at_once = false          # a region ends when the button is released
 pointer = false          # the pointer of the mouse is in the picture
 folder = "/home/me/Pictures/Work"  # if not, Screenshots, in the one of the pictures
 
+[screens]
+main = ""                # the name of the one with the icons of the system and the files. The first one when it is empty
+together = "extend"      # extend, mirror, or "only:" and the name of the only one that is on
+night_light = "never"    # never, sun, always
+
 [screens."DEL DELL U2723 ABC"]   # the page of the screens writes the name of each one
-scale = 125              # 100, 125, 150, 175, 200, as long as enough fits
+scale = 125
+mode = "2560x1440@59.951"
+turn = "90"              # 0, 90, 180, 270
+place = [1920, 0]        # its corner among the others
 
 [keyboard]
 layouts = ["es", "us(intl)"]  # up to four, as XKB calls them. If not, the ones of the computer

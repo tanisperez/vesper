@@ -13,7 +13,7 @@ use crate::energy::{Lid, Times};
 use crate::input::Input;
 use crate::layout::Area;
 use crate::motion::Motions;
-use crate::screens::Screen;
+use crate::screens::{Screen, Wanted};
 use crate::shortcuts::{Keys, Shortcuts};
 
 /// From the compositor.
@@ -203,8 +203,10 @@ pub enum Request {
     Listen(bool),
     /// What happens when nobody uses the computer.
     Rest(Times),
-    /// How big everything is on the screens that the user chose it for, as a percentage, by their key.
-    Scales(Vec<(String, u16)>),
+    /// What the user chose of the screens.
+    Arrange(Wanted),
+    /// How warm the light of the screens is, in kelvins.
+    Warmth(u16),
     /// Whether nothing of it happens, because the user said so.
     KeepOn(bool),
     /// Turns the screens on, or off until somebody does something.

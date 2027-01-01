@@ -1,11 +1,13 @@
 //! A window on each screen, also on the ones that are plugged in later.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui_kit::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
 use gpui_kit::*;
 use telaio_ui::ThemeChoice;
 use uuid::Uuid;
+use vesper_core::screens::Shows;
 
 use crate::state::settings::Settings;
 
@@ -26,6 +28,27 @@ pub fn known<'a>(
     known.0.iter().find(|known| own(&known.plug) == id)
 }
 
+/// The screen with the icons of the system and the files.
+fn main(cx: &App) -> Option<&vesper_core::screens::Screen> {
+    let chosen = cx.global::<Settings>().screens.main.as_deref();
+    vesper_core::screens::main(&cx.try_global::<Known>()?.0, chosen)
+}
+
+/// Whether a window is on the main screen, which is the only one that there is when nothing is known.
+pub fn is_main(window: &Window, cx: &App) -> bool {
+    let own = |known: &Known| {
+        let own = known.0.iter().filter(|screen| screen.shows == Shows::Own);
+        own.count()
+    };
+    if cx.try_global::<Known>().map_or(0, own) < 2 {
+        return true;
+    }
+    let here = window.display(cx);
+    let here = here.as_ref().and_then(|screen| known(&**screen, cx));
+    here.zip(main(cx))
+        .is_none_or(|(here, main)| here.plug == main.plug)
+}
+
 /// Where a screen is among the others. gpui only understands whole scales, and would say that one of 125 % is
 /// half as big as it is.
 pub fn area(screen: &dyn PlatformDisplay, cx: &App) -> Bounds<Pixels> {
@@ -41,11 +64,14 @@ pub fn area(screen: &dyn PlatformDisplay, cx: &App) -> Bounds<Pixels> {
 /// `None` is the screen that the compositor chooses.
 pub type Screen = Option<DisplayId>;
 
-/// From left to right, because gpui gives them in any order.
-pub fn wanted(mut displays: Vec<Rc<dyn PlatformDisplay>>, first: bool) -> Vec<Screen> {
+/// The main one first, and the others from left to right, because gpui gives them in any order.
+pub fn wanted(first: bool, cx: &App) -> Vec<Screen> {
+    let mut displays = cx.displays();
+    let main = main(cx).map(|main| main.plug.clone());
     displays.sort_by_key(|screen| {
         let corner = screen.bounds().origin;
-        (corner.x, corner.y)
+        let plug = known(&**screen, cx).map(|known| known.plug.clone());
+        (main.is_none() || plug != main, corner.x, corner.y)
     });
     let screens: Vec<Screen> = displays.iter().map(|screen| Some(screen.id())).collect();
     // The compositor may not have named the screens yet when the shell starts.
@@ -62,15 +88,33 @@ pub async fn cover<V: Render>(
     cx: &mut AsyncApp,
 ) {
     let (sender, changes) = async_channel::unbounded();
-    let _displays = cx.update(|cx| {
-        cx.observe_displays(move |_, _| {
+    let _changes = cx.update(|cx| {
+        let other = sender.clone();
+        let mut last = main(cx).map(|main| main.plug.clone());
+        let mut look = move |cx: &mut App| {
+            let now = main(cx).map(|main| main.plug.clone());
+            if last != now {
+                last = now;
+                let _ = other.try_send(());
+            }
+        };
+        let (known, settings) = {
+            let look = Rc::new(RefCell::new(move |cx: &mut App| look(cx)));
+            let same = look.clone();
+            (
+                cx.observe_global::<Known>(move |cx| (look.borrow_mut())(cx)),
+                cx.observe_global::<Settings>(move |cx| (same.borrow_mut())(cx)),
+            )
+        };
+        let displays = cx.observe_displays(move |_, _| {
             let _ = sender.try_send(());
-        })
+        });
+        (known, settings, displays)
     });
     let mut open: Vec<(Screen, WindowHandle<V>)> = Vec::new();
     let mut first = true;
     loop {
-        let screens = wanted(cx.update(|cx| cx.displays()), first);
+        let screens = cx.update(|cx| wanted(first, cx));
         // Only the first one has the keyboard, so another first one needs other windows.
         let moved = open.first().map(|(screen, _)| screen) != screens.first();
         let (kept, gone): (Vec<_>, Vec<_>) = open

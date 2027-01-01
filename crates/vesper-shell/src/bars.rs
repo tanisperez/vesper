@@ -33,7 +33,7 @@ pub async fn keep(shared: &Shared, cx: &mut AsyncApp) -> Result<()> {
     let mut bars: HashMap<Screen, WindowHandle<Bar>> = HashMap::new();
     let mut first = true;
     loop {
-        let screens = wanted(cx.update(|cx| cx.displays()), first);
+        let screens = cx.update(|cx| wanted(first, cx));
         log::info!("{} screens", screens.len());
         let now = cx.update(|cx| place(cx));
         let moved = std::mem::replace(&mut last, now) != now;

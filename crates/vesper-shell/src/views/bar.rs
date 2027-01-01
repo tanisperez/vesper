@@ -402,8 +402,11 @@ impl Bar {
         cells.collect()
     }
 
-    /// The icons of the system to show, in their order.
-    fn parts(&self, cx: &App) -> Vec<Part> {
+    /// The icons of the system to show, in their order. Only the main screen has them.
+    fn parts(&self, window: &Window, cx: &App) -> Vec<Part> {
+        if !screens::is_main(window, cx) {
+            return Vec::new();
+        }
         let parts = cx.global::<Settings>().parts;
         parts
             .shown()
@@ -460,7 +463,11 @@ impl Bar {
             parts.extend([line, pager + 2.0 * metrics::PAGER_PADDING]);
         }
         parts.push(line);
-        parts.extend(self.parts(cx).into_iter().map(|part| self.part_width(part)));
+        parts.extend(
+            self.parts(window, cx)
+                .into_iter()
+                .map(|part| self.part_width(part)),
+        );
         parts.push(self.clock_width(window, cx));
         let width = px((look.width(&parts) + 2.0 * look.side()).ceil());
         if window.viewport_size().width != width {
@@ -824,7 +831,7 @@ impl Bar {
             self.taken = Some(part);
             cx.notify();
         }
-        let shown = self.parts(cx);
+        let shown = self.parts(window, cx);
         let Some(from) = shown.iter().position(|other| *other == part) else {
             return;
         };
@@ -1394,7 +1401,7 @@ impl Render for Bar {
                 Shape::Full => behind.bg(palette.surface).border_color(palette.border),
             });
         let cells = self.pager(hovered, window, cx);
-        let parts = self.parts(cx).into_iter();
+        let parts = self.parts(window, cx).into_iter();
         let parts: Vec<_> = parts
             .filter_map(|part| self.part(part, hovered, window, cx))
             .collect();

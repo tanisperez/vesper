@@ -68,6 +68,11 @@ pub fn start(state: &mut Vesper) -> Result<(), Failure> {
         area: Area::new(0, 0, mode.size.w, mode.size.h),
         usual: 100,
         scale: 100,
+        modes: Vec::new(),
+        mode: screens::Mode::default(),
+        turn: screens::Turn::None,
+        shows: screens::Shows::Own,
+        warms: false,
     };
     state.add_screen(output.clone(), about);
     state

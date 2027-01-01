@@ -9,6 +9,7 @@ mod energy;
 mod gate;
 mod live;
 mod looks;
+mod night;
 mod screens;
 mod state;
 mod theme;

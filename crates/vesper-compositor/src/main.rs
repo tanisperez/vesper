@@ -2,6 +2,7 @@
 //! the programs. Without another desktop around it uses the screens of the computer. Inside of one it is a
 //! window, to try it.
 
+mod arrangement;
 mod backend;
 mod capture;
 mod choosing;
@@ -20,7 +21,6 @@ mod log;
 mod motion;
 mod render;
 mod rest;
-mod scales;
 mod session;
 mod state;
 mod windows;

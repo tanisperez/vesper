@@ -474,7 +474,7 @@ impl Vesper {
     }
 
     /// The nearest point that is on a screen.
-    fn inside(&self, at: Point<f64, Logical>) -> Point<f64, Logical> {
+    pub fn inside(&self, at: Point<f64, Logical>) -> Point<f64, Logical> {
         let screens = self
             .space
             .outputs()

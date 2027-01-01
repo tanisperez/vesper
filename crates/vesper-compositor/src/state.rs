@@ -50,6 +50,7 @@ use vesper_core::layout::{Area, Split, Zone};
 use vesper_core::screens;
 
 use crate::Failure;
+use crate::arrangement::Arrangement;
 use crate::backend::{Backend, Drawn};
 use crate::capture::Captures;
 use crate::choosing::Choosing;
@@ -61,7 +62,6 @@ use crate::lock::Lock;
 use crate::motion::Stage;
 use crate::render::Painter;
 use crate::rest::Rest;
-use crate::scales::Scales;
 use crate::session::Session;
 use crate::windows::{Desktop, Managed};
 
@@ -124,7 +124,7 @@ pub struct Vesper {
     pub session: Session,
 
     pub screens: Vec<Screen>,
-    pub scales: Scales,
+    pub arrangement: Arrangement,
     /// The windows of the desktop in use that are not minimized, from the back to the front.
     pub space: Space<Window>,
     /// All of them, in the order they opened.
@@ -259,7 +259,7 @@ impl Vesper {
             painter: None,
             session: Session::default(),
             screens: Vec::new(),
-            scales: Scales::default(),
+            arrangement: Arrangement::default(),
             space: Space::default(),
             windows: Vec::new(),
             last_window: 0,
@@ -433,26 +433,6 @@ impl Vesper {
         self.screens.retain(|screen| screen.output != *output);
         self.space.unmap_output(output);
         self.arrange_screens();
-    }
-
-    /// Puts the screens side by side, and the windows inside of them.
-    pub fn arrange_screens(&mut self) {
-        let mut x = 0;
-        for screen in &self.screens {
-            let output = &screen.output;
-            output.change_current_state(None, None, None, Some((x, 0).into()));
-            self.space.map_output(output, (x, 0));
-            layer_map_for_output(output).arrange();
-            x += self
-                .space
-                .output_geometry(output)
-                .unwrap_or_default()
-                .size
-                .w;
-        }
-        self.rearrange_windows();
-        self.tell_screens(false);
-        self.changed();
     }
 
     /// The screen under a point, or else the first one.

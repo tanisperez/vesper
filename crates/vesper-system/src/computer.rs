@@ -2,6 +2,8 @@
 
 use std::fs;
 
+use vesper_core::night::{self, Where};
+
 use crate::bus::{Bus, Object, get};
 
 /// The answer of a change that the administrator has to accept.
@@ -110,6 +112,24 @@ pub async fn set_automatic(on: bool) -> Answer {
 pub async fn set_zone(zone: &str) -> Answer {
     let bus = Bus::system().await?;
     bus.call(TIME, "SetTimezone", &(zone, true)).await.map(drop)
+}
+
+/// Where the computer is, as its time zone says. Nobody asks the network for it.
+pub fn place() -> Where {
+    let known = || {
+        let link = fs::read_link("/etc/localtime").ok()?;
+        let zone = link.to_str()?.split_once("zoneinfo/")?.1.to_string();
+        let lists = ["zone1970.tab", "zone.tab"].into_iter();
+        lists.into_iter().find_map(|list| {
+            let list = fs::read_to_string(format!("/usr/share/zoneinfo/{list}")).ok()?;
+            night::of_zone(&list, &zone)
+        })
+    };
+    known().unwrap_or_else(|| {
+        // Only its hour is known, and there is a noon at every one.
+        let east = f64::from(chrono::Local::now().offset().local_minus_utc()) / 240.0;
+        (0.0, east)
+    })
 }
 
 /// Every zone, by its name. It reads a file.

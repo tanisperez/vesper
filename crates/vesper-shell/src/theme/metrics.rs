@@ -281,6 +281,8 @@ pub const SIZE_NUMBER: f32 = 44.0;
 pub const DIAL_NUMBER: f32 = 56.0;
 /// A list and a field of a row of the settings.
 pub const SETTINGS_LIST: f32 = 220.0;
+/// The most that the small screens of its page take.
+pub const SCREENS_TABLE: (f32, f32) = (680.0, 112.0);
 pub const SETTINGS_FIELD: f32 = 32.0;
 pub const SETTINGS_FACE: f32 = 40.0;
 /// The longest text at the right of a row.

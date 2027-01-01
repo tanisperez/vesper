@@ -21,7 +21,7 @@ use crate::state::settings::Settings;
 use crate::views::{
     Choices, ClipsWindow, Desk, FILES, Launcher, MONITOR, Notices, Power, Shared, Sound,
 };
-use crate::{bars, clipboard, energy, live, screens, views};
+use crate::{bars, clipboard, energy, live, night, screens, views};
 
 /// The name of the wallpaper for the compositor.
 const WALLPAPER: &str = "vesper-wallpaper";
@@ -77,10 +77,8 @@ pub fn keep(shared: &Shared, cx: &mut App) {
         |settings| Request::Shortcuts(settings.shortcuts.clone()),
         cx,
     );
-    tell(
-        |settings| Request::Scales(settings.scales.clone().into_iter().collect()),
-        cx,
-    );
+    tell(|settings| Request::Arrange(settings.screens.clone()), cx);
+    night::keep(cx);
     tell(|settings| Request::Motions(settings.motions), cx);
     tell(|settings| Request::Gesture(settings.gesture), cx);
     tell(|settings| Request::Input(settings.input.clone()), cx);

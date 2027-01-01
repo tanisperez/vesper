@@ -71,6 +71,13 @@ impl Backend {
         }
     }
 
+    /// A window has the light of its desktop.
+    pub fn warm(&mut self, light: u16) {
+        if let Backend::Screens(screens) = self {
+            screens.warm(light);
+        }
+    }
+
     pub fn lights(&mut self, leds: LedState) {
         if let Backend::Screens(screens) = self {
             screens.lights(leds);

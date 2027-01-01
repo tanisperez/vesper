@@ -14,13 +14,13 @@ use smithay::backend::renderer::element::surface::{
 };
 use smithay::backend::renderer::element::texture::TextureRenderElement;
 use smithay::backend::renderer::element::utils::RescaleRenderElement;
-use smithay::backend::renderer::element::{AsRenderElements as _, Kind, render_elements};
+use smithay::backend::renderer::element::{AsRenderElements as _, Id, Kind, render_elements};
 use smithay::backend::renderer::gles::element::PixelShaderElement;
 use smithay::backend::renderer::gles::{
     GlesError, GlesPixelProgram, GlesRenderer, GlesTexture, Uniform, UniformName, UniformType,
 };
 use smithay::backend::renderer::{
-    Bind as _, Color32F, ExportMem as _, Offscreen as _, Texture as _,
+    Bind as _, Color32F, ExportMem as _, Offscreen as _, Renderer as _, Texture as _,
 };
 use smithay::desktop::{LayerSurface, layer_map_for_output};
 use smithay::input::pointer::{CursorImageStatus, CursorImageSurfaceData};
@@ -554,6 +554,65 @@ impl Vesper {
         self.layer(renderer, output, Layer::Bottom, view, &mut elements);
         self.layer(renderer, output, Layer::Background, view, &mut elements);
         elements
+    }
+
+    /// What a screen has, in the middle of another one that shows the same.
+    pub fn copy_of(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        from: &Output,
+        to: &Output,
+    ) -> Vec<Element> {
+        match self.copy(renderer, from, to) {
+            Ok(element) => vec![element],
+            Err(error) => {
+                log::warn!("{} shows nothing: {error}", to.name());
+                Vec::new()
+            }
+        }
+    }
+
+    fn copy(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        from: &Output,
+        to: &Output,
+    ) -> Result<Element, Failure> {
+        let pixels = |output: &Output| {
+            let mode = output.current_mode().ok_or("it is off")?;
+            Ok::<_, Failure>(output.current_transform().transform_size(mode.size))
+        };
+        let (size, room) = (pixels(from)?, pixels(to)?);
+        let elements = self.elements(renderer, from, true);
+        let buffer: Size<i32, Pixels> = (size.w, size.h).into();
+        let mut texture: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, buffer)?;
+        let mut target = renderer.bind(&mut texture)?;
+        let scale = from.current_scale().fractional_scale();
+        let mut damage = OutputDamageTracker::new(size, scale, Transform::Normal);
+        damage.render_output(renderer, &mut target, 0, &elements, BACKGROUND)?;
+        drop(target);
+        let part = |room: i32, size: i32| f64::from(room) / f64::from(size.max(1));
+        let fits = part(room.w, size.w).min(part(room.h, size.h));
+        let middle = |room: i32, size: i32| {
+            ((f64::from(room) - f64::from(size) * fits) / 2.0).round() as i32
+        };
+        let at: Point<i32, Physical> = (middle(room.w, size.w), middle(room.h, size.h)).into();
+        // The element has the size of its pixels in the scale of the other screen.
+        let whole = TextureRenderElement::from_static_texture(
+            Id::new(),
+            renderer.context_id(),
+            at.to_f64(),
+            texture,
+            1,
+            Transform::Normal,
+            None,
+            None,
+            None,
+            None,
+            Kind::Unspecified,
+        );
+        let fits = fits / to.current_scale().fractional_scale();
+        Ok(RescaleRenderElement::from_element(whole, at, Scale::from(fits)).into())
     }
 
     /// A window that is where it goes.

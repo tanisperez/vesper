@@ -377,8 +377,19 @@ What the compositor needs of them is sent with `desktop::tell`, when the shell s
 
 ### How big everything is
 
-The shell sends the size of each screen that the user chose, and `scales.rs` gives it to its `Output`. The compositor
-tells each program the scale of its screen, when it changes and when a window goes to another screen. A screen without
+The shell sends what the user chose of each screen (`Request::Arrange`), and `arrangement.rs` gives it to its `Output`:
+its scale, its turn and its place. The places go through `vesper_core::screens::arrange`, so every screen touches
+another and none is over another, and each window goes with its screen. The mode is of `backend/screens.rs`.
+
+- A screen that shows the same as another has no output for the programs. Its picture is the one of the main screen,
+  drawn once more and made to fit.
+- A new mode is only tried: without an answer in 15 seconds, the one before comes back. That counts in the shell and not
+  in the window of the settings, which may be closed.
+- The night light is a ramp of the graphics card, so the captures do not have it. A card without one, as the ones of
+  the virtual machines, does not offer it. The height of the sun comes from the city of the time zone
+  (`vesper_core::night`), and nothing is asked to the network.
+
+The compositor tells each program the scale of its screen, when it changes and when a window goes to another screen. A screen without
 a choice is at 100 %, or at 200 % when it is dense. It is known by what its EDID says, so it keeps its size in another
 plug.
 

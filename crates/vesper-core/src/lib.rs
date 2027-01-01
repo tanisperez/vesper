@@ -22,6 +22,7 @@ pub mod looks;
 pub mod magnify;
 pub mod motion;
 pub mod network;
+pub mod night;
 pub mod notices;
 pub mod programs;
 pub mod screens;

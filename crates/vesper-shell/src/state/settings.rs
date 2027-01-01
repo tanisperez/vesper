@@ -1,7 +1,6 @@
 //! The settings, from `<OS config dir>/vesper/settings.toml`. They are read when the shell starts, and written
 //! when they change in their window.
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::{fs, io};
 
@@ -15,13 +14,15 @@ use vesper_core::clips::Remember;
 use vesper_core::clock::Region;
 use vesper_core::desk::{Desk, IconSize, Order};
 use vesper_core::desktops::{self, INITIAL};
-use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
+use vesper_core::energy::{Energy, Field, Source, Value as Given};
 use vesper_core::fields::{Fields, Value as Plain};
 use vesper_core::input::Input;
 use vesper_core::magnify::Magnify;
 use vesper_core::motion::{Motion, Motions, Timed};
+use vesper_core::night::When;
 use vesper_core::notices::Manners;
 use vesper_core::programs::Programs;
+use vesper_core::screens::{Chosen, Mode, Together, Turn, Wanted};
 use vesper_core::shortcuts::{Command, Keys, Shortcuts};
 
 use super::looks::LooksChoice;
@@ -29,6 +30,8 @@ use super::looks::LooksChoice;
 pub use telaio_app::logging::LogLevel;
 
 const SETTINGS_FILE: &str = "settings.toml";
+/// What goes before the key of the only screen that is on.
+const ONLY: &str = "only:";
 
 /// The applications of a new bar, by the id of their desktop entry.
 const PINNED: [&str; 8] = [
@@ -70,8 +73,10 @@ pub struct Settings {
     pub clipboard: Remember,
     /// The pictures of the screen.
     pub captures: Wishes,
-    /// How big everything is on a screen, as a percentage, by its key. The others have the usual one.
-    pub scales: BTreeMap<String, u16>,
+    /// What the user chose of the screens.
+    pub screens: Wanted,
+    /// When their colors are warmer.
+    pub night: When,
     /// The ids of the applications of the bar, in order.
     pub pinned: Vec<String>,
     /// The ones of the start menu, in order.
@@ -114,7 +119,8 @@ impl Default for Settings {
             desk: Desk::default(),
             clipboard: Remember::default(),
             captures: Wishes::default(),
-            scales: BTreeMap::new(),
+            screens: Wanted::default(),
+            night: When::default(),
             pinned: PINNED.map(str::to_string).to_vec(),
             start: PINNED
                 .iter()
@@ -306,17 +312,12 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             }
         }
     }
-    if old.scales != settings.scales
-        && let Some(screens) = table(root, "screens")
+    if old.screens != settings.screens
+        && let Some(table) = table(root, "screens")
     {
-        for (key, scale) in &settings.scales {
-            if old.scales.get(key) != Some(scale)
-                && let Some(screen) = table(screens, key)
-            {
-                set(screen, "scale", i64::from(*scale));
-            }
-        }
+        edit_screens(table, &old.screens, &settings.screens);
     }
+    edit_fields(root, &old.night, &settings.night);
     if old.energy != settings.energy
         && let Some(power) = table(root, "power")
     {
@@ -362,6 +363,51 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         edit_shortcuts(table, &old.shortcuts, &settings.shortcuts);
     }
     Ok(document.to_string())
+}
+
+/// What is of one screen is in a table with its key.
+fn edit_screens(screens: &mut dyn TableLike, old: &Wanted, new: &Wanted) {
+    if old.main != new.main {
+        put(screens, "main", new.main.as_deref());
+    }
+    if old.together != new.together {
+        let text = match &new.together {
+            Together::Extend => "extend".to_string(),
+            Together::Mirror => "mirror".to_string(),
+            Together::Only(key) => format!("{ONLY}{key}"),
+        };
+        set(screens, "together", text);
+    }
+    for (key, chosen) in &new.each {
+        let before = old.of(key);
+        if before == *chosen {
+            continue;
+        }
+        let Some(screen) = table(screens, key) else {
+            continue;
+        };
+        if before.scale != chosen.scale {
+            put(screen, "scale", chosen.scale.map(i64::from));
+        }
+        if before.mode != chosen.mode {
+            put(screen, "mode", chosen.mode.map(Mode::key));
+        }
+        if before.turn != chosen.turn {
+            set(screen, "turn", chosen.turn.key());
+        }
+        if before.place != chosen.place {
+            let corner = chosen.place.map(|(x, y)| [x, y].map(i64::from));
+            put(screen, "place", corner.map(Value::from_iter));
+        }
+    }
+}
+
+/// Changes a value, or takes it away.
+fn put(table: &mut dyn TableLike, key: &str, value: Option<impl Into<Value>>) {
+    match value {
+        Some(value) => set(table, key, value),
+        None => drop(table.remove(key)),
+    }
 }
 
 /// The plain values that are not the ones of the file.
@@ -428,10 +474,10 @@ fn edit_energy(power: &mut dyn TableLike, old: &Energy, new: &Energy) {
     }
 }
 
-fn chosen(value: Chosen) -> Value {
+fn chosen(value: Given) -> Value {
     match value {
-        Chosen::Number(number) => i64::from(number).into(),
-        Chosen::Switch(on) => on.into(),
+        Given::Number(number) => i64::from(number).into(),
+        Given::Switch(on) => on.into(),
         value => value.text().into(),
     }
 }
@@ -588,10 +634,11 @@ fn parse(text: &str) -> Settings {
             .get("captures")
             .and_then(toml::Value::as_table)
             .map_or(defaults.captures, captures),
-        scales: table
+        screens: table
             .get("screens")
             .and_then(toml::Value::as_table)
-            .map_or(defaults.scales, scales),
+            .map_or(defaults.screens, screens),
+        night: fields(&table),
         pinned: pinned.unwrap_or(defaults.pinned),
         start: start.unwrap_or(defaults.start),
         shortcuts: table
@@ -665,12 +712,42 @@ fn captures(table: &toml::Table) -> Wishes {
     }
 }
 
-fn scales(table: &toml::Table) -> BTreeMap<String, u16> {
-    let scale = |screen: &toml::Value| u16::try_from(screen.get("scale")?.as_integer()?).ok();
-    let scales = table.iter();
-    scales
-        .filter_map(|(key, screen)| Some((key.clone(), scale(screen)?)))
-        .collect()
+fn screens(table: &toml::Table) -> Wanted {
+    let text = |key: &str| table.get(key).and_then(toml::Value::as_str);
+    let each = table.iter();
+    let each =
+        each.filter_map(|(key, screen)| Some((key.clone(), chosen_screen(screen.as_table()?))));
+    // One with nothing that can be read is as if it was not there.
+    let each = each.filter(|(_, screen)| *screen != Chosen::default());
+    let together = match text("together") {
+        Some("mirror") => Together::Mirror,
+        Some(other) => match other.strip_prefix(ONLY) {
+            Some(key) => Together::Only(key.to_string()),
+            None => Together::Extend,
+        },
+        None => Together::Extend,
+    };
+    Wanted {
+        each: each.collect(),
+        main: text("main").map(str::to_string),
+        together,
+    }
+}
+
+fn chosen_screen(table: &toml::Table) -> Chosen {
+    let text = |key: &str| table.get(key).and_then(toml::Value::as_str);
+    let small = |number: &toml::Value| i32::try_from(number.as_integer()?).ok();
+    let place = table.get("place").and_then(toml::Value::as_array);
+    let scale = table.get("scale").and_then(toml::Value::as_integer);
+    Chosen {
+        scale: scale.and_then(|scale| u16::try_from(scale).ok()),
+        mode: text("mode").and_then(Mode::parse),
+        turn: text("turn").and_then(Turn::parse).unwrap_or_default(),
+        place: place.and_then(|place| match place.as_slice() {
+            [x, y] => Some((small(x)?, small(y)?)),
+            _ => None,
+        }),
+    }
 }
 
 fn sizes(table: &toml::Table, shape: Shape) -> Sizes {
@@ -823,8 +900,8 @@ mode = "saver"
         let mut energy = Energy::default();
         energy.lock = false;
         energy.low = 15;
-        energy.set(Source::Battery, Field::Dim, Chosen::Number(7));
-        let saver = Chosen::Mode(Some(vesper_core::battery::Mode::Saver));
+        energy.set(Source::Battery, Field::Dim, Given::Number(7));
+        let saver = Given::Mode(Some(vesper_core::battery::Mode::Saver));
         energy.set(Source::Battery, Field::Mode, saver);
         let expected = Settings {
             language: LanguageChoice::parse("gl").unwrap_or_default(),
@@ -841,7 +918,11 @@ mode = "saver"
                 pointer: true,
                 ..Wishes::default()
             },
-            scales: BTreeMap::from([("DEL U2723".to_string(), 125)]),
+            screens: {
+                let mut screens = Wanted::default();
+                screens.change("DEL U2723", |screen| screen.scale = Some(125));
+                screens
+            },
             pinned: vec!["a".to_string(), "b".to_string()],
             start: vec!["c".to_string()],
             energy,
@@ -919,7 +1000,21 @@ mode = "saver"
                 folder: Some("/a \"b\"/c".to_string()),
                 pointer: true,
             },
-            scales: BTreeMap::from([("A \"b\" 1".to_string(), 150), ("c.d".to_string(), 100)]),
+            screens: {
+                let mut screens = Wanted {
+                    main: Some("c.d".to_string()),
+                    together: Together::Only("A \"b\" 1".to_string()),
+                    ..Wanted::default()
+                };
+                screens.change("A \"b\" 1", |screen| screen.scale = Some(150));
+                screens.change("c.d", |screen| {
+                    screen.mode = Mode::parse("1920x1200@59.951");
+                    screen.turn = Turn::Left;
+                    screen.place = Some((0, 1080));
+                });
+                screens
+            },
+            night: When::Sun,
             energy: {
                 let mut energy = Energy::default();
                 let fields = Field::OF_SOURCE.into_iter().chain(Field::ALWAYS);

@@ -16,7 +16,7 @@ mod notices;
 mod pointers;
 mod programs;
 mod region;
-mod scales;
+mod screens;
 mod shortcuts;
 mod sizes;
 mod sounds;
@@ -229,7 +229,7 @@ impl Page {
     /// The texts of its settings, for the search.
     fn words(self) -> &'static [&'static str] {
         match self {
-            Page::Screens => &["settings.scale"],
+            Page::Screens => &screens::WORDS,
             Page::Sound => &sounds::WORDS,
             Page::Notices => &notices::WORDS,
             Page::Startup => &startup::WORDS,
@@ -413,6 +413,7 @@ struct SettingsView {
     sounds: Option<Entity<sounds::Page>>,
     notices: Option<Entity<notices::Page>>,
     /// These read the computer, so they are made the first time that they are seen.
+    screens: Option<Entity<screens::Page>>,
     network: Option<Entity<network::Page>>,
     bluetooth: Option<Entity<bluetooth::Page>>,
     programs: Option<Entity<programs::Page>>,
@@ -482,6 +483,7 @@ impl SettingsView {
             captures: cx.new(|cx| captures::Page::new(window, cx)),
             sounds: sounds::Page::new(window, cx),
             notices: notices::Page::new(window, cx),
+            screens: None,
             network: None,
             bluetooth: None,
             programs: None,
@@ -500,6 +502,9 @@ impl SettingsView {
     /// Makes the page when it is the first time.
     fn prepare(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         match page {
+            Page::Screens if self.screens.is_none() => {
+                self.screens = Some(cx.new(|cx| screens::Page::new(window, cx)));
+            }
             Page::Network if self.network.is_none() => {
                 self.network = network::Page::new(window, cx);
             }
@@ -729,7 +734,7 @@ impl Render for SettingsView {
         let parts = match self.page {
             Page::Appearance => self.appearance(&settings, cx),
             Page::Bar => self.bar(&settings, window, cx),
-            Page::Screens => scales::page(window, cx),
+            Page::Screens => one(&self.screens),
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
             Page::Motions => motions::page(&settings, &self.icons, cx),
             Page::Keyboard => vec![self.keyboard.clone().into_any_element()],

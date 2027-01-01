@@ -1,0 +1,148 @@
+_version: 2
+
+# The page of the screens.
+screens.own:
+  en: "Laptop"
+  es: "Portátil"
+  gl: "Portátil"
+  it: "Portatile"
+screens.title:
+  en: "%{number}, %{name}"
+  es: "%{number}, %{name}"
+  gl: "%{number}, %{name}"
+  it: "%{number}, %{name}"
+screens.drag:
+  en: "Drag them to place them as they are on the table"
+  es: "Se arrastran para colocarlas como están en la mesa"
+  gl: "Arrástranse para colocalas como están na mesa"
+  it: "Si trascinano per disporli come sono sul tavolo"
+screens.main:
+  en: "Main"
+  es: "Principal"
+  gl: "Principal"
+  it: "Principale"
+screens.main_about:
+  en: "The bar with the icons of the system"
+  es: "La barra con los iconos del sistema"
+  gl: "A barra coas iconas do sistema"
+  it: "La barra con le icone del sistema"
+screens.resolution:
+  en: "Resolution"
+  es: "Resolución"
+  gl: "Resolución"
+  it: "Risoluzione"
+screens.rate:
+  en: "Refresh rate"
+  es: "Frecuencia"
+  gl: "Frecuencia"
+  it: "Frequenza"
+screens.hertz:
+  en: "%{number} Hz"
+  es: "%{number} Hz"
+  gl: "%{number} Hz"
+  it: "%{number} Hz"
+screens.turn:
+  en: "Rotation"
+  es: "Giro"
+  gl: "Xiro"
+  it: "Rotazione"
+screens.no_turn:
+  en: "None"
+  es: "Ninguno"
+  gl: "Ningún"
+  it: "Nessuna"
+screens.degrees:
+  en: "%{number} degrees"
+  es: "%{number} grados"
+  gl: "%{number} graos"
+  it: "%{number} gradi"
+screens.light:
+  en: "Brightness"
+  es: "Brillo"
+  gl: "Brillo"
+  it: "Luminosità"
+screens.both:
+  en: "Both"
+  es: "Las dos"
+  gl: "As dúas"
+  it: "Entrambi"
+screens.all:
+  en: "All of them"
+  es: "Todas"
+  gl: "Todas"
+  it: "Tutti"
+screens.together:
+  en: "Mode"
+  es: "Modo"
+  gl: "Modo"
+  it: "Modalità"
+screens.extend:
+  en: "Extend"
+  es: "Extender"
+  gl: "Estender"
+  it: "Estendi"
+screens.mirror:
+  en: "Mirror"
+  es: "Duplicar"
+  gl: "Duplicar"
+  it: "Duplica"
+screens.only:
+  en: "Only number %{number}"
+  es: "Solo la %{number}"
+  gl: "Só a %{number}"
+  it: "Solo il %{number}"
+screens.night:
+  en: "Night light"
+  es: "Luz nocturna"
+  gl: "Luz nocturna"
+  it: "Luce notturna"
+screens.night_about:
+  en: "Warmer colors. The sun is the one of the time zone"
+  es: "Colores más cálidos. El sol es el de la zona horaria"
+  gl: "Cores máis cálidas. O sol é o do fuso horario"
+  it: "Colori più caldi. Il sole è quello del fuso orario"
+screens.never:
+  en: "Never"
+  es: "Nunca"
+  gl: "Nunca"
+  it: "Mai"
+screens.sun:
+  en: "From sunset to sunrise"
+  es: "Del anochecer al amanecer"
+  gl: "Do solpor ao amencer"
+  it: "Dal tramonto all'alba"
+screens.always:
+  en: "Always"
+  es: "Siempre"
+  gl: "Sempre"
+  it: "Sempre"
+screens.nothing:
+  en: "It shows nothing"
+  es: "No muestra nada"
+  gl: "Non mostra nada"
+  it: "Non mostra nulla"
+screens.same:
+  en: "It shows the same as the main one"
+  es: "Muestra lo mismo que la principal"
+  gl: "Mostra o mesmo ca a principal"
+  it: "Mostra lo stesso del principale"
+screens.seen:
+  en: "Is the picture right?"
+  es: "¿Se ve bien?"
+  gl: "Vese ben?"
+  it: "Si vede bene?"
+screens.goes_back:
+  en: "It goes back in %{number} s"
+  es: "Vuelve a como estaba en %{number} s"
+  gl: "Volve a como estaba en %{number} s"
+  it: "Torna com'era tra %{number} s"
+screens.back:
+  en: "Go back"
+  es: "Volver"
+  gl: "Volver"
+  it: "Torna indietro"
+screens.keep:
+  en: "Keep it"
+  es: "Dejarlo así"
+  gl: "Deixalo así"
+  it: "Mantieni"

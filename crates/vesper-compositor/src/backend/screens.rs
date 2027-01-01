@@ -22,7 +22,7 @@ use smithay::backend::udev::{UdevBackend, UdevEvent, all_gpus, primary_gpu};
 use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::input::keyboard::LedState;
 use smithay::output::{Mode, Output, PhysicalProperties};
-use smithay::reexports::drm::control::{Device as _, ModeTypeFlags, connector, crtc};
+use smithay::reexports::drm::control::{self, Device as _, ModeTypeFlags, connector, crtc};
 use smithay::reexports::input::event::gesture::GestureEventCoordinates as _;
 use smithay::reexports::input::{Device, DeviceCapability, Libinput};
 use smithay::reexports::rustix::fs::OFlags;
@@ -34,7 +34,8 @@ use smithay_drm_extras::drm_scanner::{DrmScanEvent, DrmScanner};
 use vesper_core::energy::Lid;
 use vesper_core::layout::Area;
 use vesper_core::link::Event as Told;
-use vesper_core::screens::{self, Identity};
+use vesper_core::night;
+use vesper_core::screens::{self, Identity, Shows, Turn};
 
 use super::{Backend, Drawn};
 use crate::Failure;
@@ -55,8 +56,17 @@ const FORMATS: [Fourcc; 4] = [
 
 struct Shown {
     output: Output,
-    global: GlobalId,
+    /// The programs do not know of a screen that shows the same as another.
+    global: Option<GlobalId>,
     drm: DrmOutput<Allocator, Exporter, Seen, DrmDeviceFd>,
+}
+
+/// A screen that is plugged in, also when nothing is on it.
+#[derive(Clone)]
+struct Plugged {
+    crtc: crtc::Handle,
+    connector: connector::Info,
+    about: screens::Screen,
 }
 
 pub struct Screens {
@@ -64,8 +74,8 @@ pub struct Screens {
     renderer: GlesRenderer,
     manager: DrmOutputManager<Allocator, Exporter, Seen, DrmDeviceFd>,
     scanner: DrmScanner,
-    /// The screens that are plugged in, in the order that they came. The one of a closed computer is not shown.
-    connected: Vec<(crtc::Handle, connector::Info)>,
+    /// The one of the computer goes first, and the others in the order that they came.
+    connected: Vec<Plugged>,
     shown: HashMap<crtc::Handle, Shown>,
     keyboards: Vec<Device>,
     /// The keyboards too.
@@ -202,14 +212,14 @@ impl Vesper {
                     crtc: Some(crtc),
                 } => {
                     if let Some(screens) = self.screens() {
-                        screens.connected.push((crtc, connector));
+                        screens.plug(crtc, connector);
                     }
                 }
                 DrmScanEvent::Disconnected {
                     crtc: Some(crtc), ..
                 } => {
                     if let Some(screens) = self.screens() {
-                        screens.connected.retain(|(other, _)| *other != crtc);
+                        screens.connected.retain(|other| other.crtc != crtc);
                     }
                     self.close_screen(crtc);
                 }
@@ -225,58 +235,66 @@ impl Vesper {
         self.show_screens();
     }
 
-    /// The screen of a computer with its lid closed is off while there is another one.
-    fn show_screens(&mut self) {
+    /// The screen of a computer with its lid closed is off while there is another one. Of the others, the user says
+    /// what they show.
+    pub fn show_screens(&mut self) {
         let Some(screens) = self.screens() else {
             return;
         };
         let connected = screens.connected.clone();
-        let others = connected.iter().any(|(_, screen)| !is_own(screen));
+        let others = connected.iter().any(|screen| !screen.about.own);
         let lid = Lid { others, ..self.lid };
         // Here and not before, so the shell knows of both together.
         self.lid = lid;
         self.link.tell(Told::Lid(lid));
-        let (hidden, seen): (Vec<_>, Vec<_>) = connected
-            .into_iter()
-            .partition(|(_, screen)| lid.closed && others && is_own(screen));
-        for (crtc, screen) in seen {
-            let shown = self.screens();
-            if shown.is_some_and(|screens| screens.shown.contains_key(&crtc)) {
+        let hidden = |screen: &Plugged| lid.closed && others && screen.about.own;
+        let keys = connected.iter().filter(|screen| !hidden(screen));
+        let keys: Vec<&str> = keys.map(|screen| screen.about.key.as_str()).collect();
+        let wanted = self.arrangement.wanted.clone();
+        self.arrangement.off.clear();
+        let mut gone = Vec::new();
+        for screen in &connected {
+            let shows = match hidden(screen) {
+                true => Shows::Nothing,
+                false => wanted.shows(&screen.about.key, &keys),
+            };
+            if shows == Shows::Nothing {
+                if !hidden(screen) {
+                    let mut about = screen.about.clone();
+                    about.shows = shows;
+                    self.arrangement.off.push(about);
+                }
+                gone.push(screen.crtc);
                 continue;
             }
-            if let Err(error) = self.open_screen(&screen, crtc) {
+            let shown = self.screens();
+            if !shown.is_some_and(|screens| screens.shown.contains_key(&screen.crtc))
+                && let Err(error) = self.open_screen(screen)
+            {
                 log::error!("a screen stays off: {error}");
+                continue;
             }
+            self.show_on(screen.crtc, shows);
+            self.use_mode(screen, wanted.of(&screen.about.key).mode);
         }
-        for (crtc, _) in hidden {
+        // After the new ones, so the windows always have a screen.
+        for crtc in gone {
             self.close_screen(crtc);
         }
+        self.tell_screens(false);
     }
 
-    fn open_screen(
-        &mut self,
-        connector: &connector::Info,
-        crtc: crtc::Handle,
-    ) -> Result<(), Failure> {
-        let name = format!(
-            "{}-{}",
-            connector.interface().as_str(),
-            connector.interface_id()
-        );
-        let display = self.display.clone();
+    fn open_screen(&mut self, screen: &Plugged) -> Result<(), Failure> {
+        let Plugged {
+            crtc,
+            connector,
+            about,
+        } = screen;
+        let name = about.plug.clone();
+        let light = self.arrangement.warmth;
         let screens = self.screens().ok_or("no graphics card")?;
-        let preferred = |mode: &&_| -> bool {
-            let mode: &smithay::reexports::drm::control::Mode = mode;
-            mode.mode_type().contains(ModeTypeFlags::PREFERRED)
-        };
-        let modes = connector.modes();
-        let mode = modes
-            .iter()
-            .find(preferred)
-            .or(modes.first())
-            .ok_or("it has no size")?;
+        let mode = usual_mode(connector).ok_or("it has no size")?;
         let (width, height) = connector.size().unwrap_or_default();
-        let identity = identity(screens.manager.device(), connector.handle());
         let output = Output::new(
             name.clone(),
             PhysicalProperties {
@@ -286,28 +304,12 @@ impl Vesper {
                 model: name.clone(),
             },
         );
-        let shown = Mode::from(*mode);
-        let pixels = (shown.size.w, shown.size.h);
-        let usual = screens::usual(pixels, width);
-        let about = screens::Screen {
-            plug: name.clone(),
-            key: identity
-                .as_ref()
-                .map_or(name.clone(), |known| known.key.clone()),
-            name: identity
-                .and_then(|known| known.name)
-                .unwrap_or(name.clone()),
-            own: is_own(connector),
-            pixels,
-            area: Area::new(0, 0, pixels.0, pixels.1),
-            usual,
-            scale: 100,
-        };
+        let shown = Mode::from(mode);
         output.set_preferred(shown);
         output.change_current_state(Some(shown), None, None, None);
         let drm = screens.manager.initialize_output::<_, Element>(
-            crtc,
-            *mode,
+            *crtc,
+            mode,
             &[connector.handle()],
             &output,
             None,
@@ -315,7 +317,6 @@ impl Vesper {
             &DrmOutputRenderElements::default(),
         );
         let drm = drm.map_err(|error| error.to_string())?;
-        let global = output.create_global::<Vesper>(&display);
         log::info!(
             "{name}: {}x{} at {} mHz",
             shown.size.w,
@@ -323,21 +324,98 @@ impl Vesper {
             shown.refresh
         );
         screens.shown.insert(
-            crtc,
+            *crtc,
             Shown {
                 output: output.clone(),
-                global,
+                global: None,
                 drm,
             },
         );
+        screens.warm_one(*crtc, light);
+        let mut about = about.clone();
+        // Until it is known that it is not the same as another.
+        about.shows = Shows::Nothing;
         self.add_screen(output, about);
-        if is_own(connector) {
+        if screen.about.own {
             // At the left, where it was before its lid was closed.
             self.screens.rotate_right(1);
-            self.arrange_screens();
         }
         self.in_use();
         Ok(())
+    }
+
+    /// Gives a screen its part of the desktop, or the one of the main screen.
+    fn show_on(&mut self, crtc: crtc::Handle, shows: Shows) {
+        let display = self.display.clone();
+        let shown = self
+            .screens()
+            .and_then(|screens| screens.shown.get_mut(&crtc));
+        let Some(shown) = shown else { return };
+        let output = shown.output.clone();
+        match (shows, shown.global.take()) {
+            (Shows::Own, None) => shown.global = Some(output.create_global::<Self>(&display)),
+            (Shows::Own, global) => shown.global = global,
+            (_, Some(global)) => display.remove_global::<Self>(global),
+            (_, None) => {}
+        }
+        let mut screens = self.screens.iter_mut();
+        let Some(screen) = screens.find(|screen| screen.output == output) else {
+            return;
+        };
+        if screen.about.shows == shows {
+            return;
+        }
+        screen.about.shows = shows;
+        if shows != Shows::Own {
+            self.space.unmap_output(&output);
+        }
+        self.arrange_screens();
+    }
+
+    /// The mode that the user chose, or the usual one when the screen has no such thing.
+    fn use_mode(&mut self, screen: &Plugged, wanted: Option<screens::Mode>) {
+        let modes = screen.connector.modes();
+        let same = |mode: &&control::Mode| Some(plain(**mode)) == wanted;
+        let Some(mode) = modes
+            .iter()
+            .find(same)
+            .copied()
+            .or(usual_mode(&screen.connector))
+        else {
+            return;
+        };
+        let new = Mode::from(mode);
+        let light = self.arrangement.warmth;
+        let Some(screens) = self.screens() else {
+            return;
+        };
+        let Some(shown) = screens.shown.get_mut(&screen.crtc) else {
+            return;
+        };
+        let output = shown.output.clone();
+        if output.current_mode() == Some(new) || screens.away {
+            return;
+        }
+        let none = DrmOutputRenderElements::<_, Element>::default();
+        let used = shown.drm.use_mode(mode, &mut screens.renderer, &none);
+        if let Err(error) = used {
+            return log::warn!("{} keeps its size: {error}", output.name());
+        }
+        screens.warm_one(screen.crtc, light);
+        log::info!("{}: {}", output.name(), plain(mode).key());
+        output.change_current_state(Some(new), None, None, None);
+        let millimeters = output.physical_properties().size.w;
+        let mut all = self.screens.iter_mut();
+        if let Some(known) = all.position(|known| known.output == output) {
+            let about = &mut self.screens[known].about;
+            about.mode = plain(mode);
+            about.pixels = about.mode.size();
+            about.usual = screens::usual(about.pixels, millimeters.unsigned_abs());
+            self.screens[known].waiting = false;
+            self.scale_screen(known);
+            self.arrange_screens();
+            self.fit_windows();
+        }
     }
 
     fn close_screen(&mut self, crtc: crtc::Handle) {
@@ -346,7 +424,9 @@ impl Vesper {
             .and_then(|screens| screens.shown.remove(&crtc));
         if let Some(shown) = shown {
             log::info!("{} is gone", shown.output.name());
-            self.display.remove_global::<Vesper>(shown.global);
+            if let Some(global) = shown.global {
+                self.display.remove_global::<Vesper>(global);
+            }
             self.remove_screen(&shown.output);
         }
     }
@@ -423,6 +503,7 @@ impl Vesper {
 
     fn come_back(&mut self) {
         log::info!("the session is on the screen again");
+        let light = self.arrangement.warmth;
         if let Some(screens) = self.screens() {
             screens.away = false;
             if let Err(error) = screens.manager.activate(false) {
@@ -431,6 +512,7 @@ impl Vesper {
             for shown in screens.shown.values() {
                 shown.drm.reset_buffers();
             }
+            screens.warm(light);
         }
         for screen in &mut self.screens {
             screen.waiting = false;
@@ -442,6 +524,84 @@ impl Vesper {
 }
 
 impl Screens {
+    fn plug(&mut self, crtc: crtc::Handle, connector: connector::Info) {
+        let warms = self.manager.device().get_crtc(crtc);
+        let warms = warms.is_ok_and(|crtc| crtc.gamma_length() > 1);
+        let Some(mode) = usual_mode(&connector) else {
+            return log::warn!("a screen has no size");
+        };
+        let plug = format!(
+            "{}-{}",
+            connector.interface().as_str(),
+            connector.interface_id()
+        );
+        let identity = identity(self.manager.device(), connector.handle());
+        let mode = plain(mode);
+        let pixels = mode.size();
+        let (width, _) = connector.size().unwrap_or_default();
+        let mut modes: Vec<screens::Mode> = Vec::new();
+        for mode in connector.modes() {
+            let mode = plain(*mode);
+            if !modes.contains(&mode) {
+                modes.push(mode);
+            }
+        }
+        modes.sort_by_key(|mode| {
+            std::cmp::Reverse((mode.width * mode.height, mode.width, mode.refresh))
+        });
+        let about = screens::Screen {
+            key: identity
+                .as_ref()
+                .map_or(plug.clone(), |known| known.key.clone()),
+            name: identity
+                .and_then(|known| known.name)
+                .unwrap_or(plug.clone()),
+            plug,
+            own: is_own(&connector),
+            pixels,
+            area: Area::new(0, 0, pixels.0, pixels.1),
+            usual: screens::usual(pixels, width),
+            scale: 100,
+            modes,
+            mode,
+            turn: Turn::None,
+            shows: Shows::Nothing,
+            warms,
+        };
+        let place = if about.own { 0 } else { self.connected.len() };
+        let screen = Plugged {
+            crtc,
+            connector,
+            about,
+        };
+        self.connected.insert(place, screen);
+    }
+
+    /// The graphics card does it by itself, after the picture is drawn. A capture has the colors as they are.
+    pub fn warm(&self, light: u16) {
+        for crtc in self.shown.keys() {
+            self.warm_one(*crtc, light);
+        }
+    }
+
+    fn warm_one(&self, crtc: crtc::Handle, light: u16) {
+        if self.away {
+            return;
+        }
+        let device = self.manager.device();
+        let done = device.get_crtc(crtc).and_then(|about| {
+            let steps = about.gamma_length() as usize;
+            if steps < 2 {
+                return Ok(());
+            }
+            let [red, green, blue] = night::colors(light).map(|part| night::ramp(part, steps));
+            device.set_gamma(crtc, &red, &green, &blue)
+        });
+        if let Err(error) = done {
+            log::warn!("a screen keeps its colors: {error}");
+        }
+    }
+
     pub fn renderer(&mut self) -> &mut GlesRenderer {
         &mut self.renderer
     }
@@ -457,7 +617,10 @@ impl Screens {
         else {
             return Drawn::Off;
         };
-        let elements = state.elements(&mut self.renderer, output, true);
+        let elements = match state.mirrored(output) {
+            Some(other) => state.copy_of(&mut self.renderer, &other, output),
+            None => state.elements(&mut self.renderer, output, true),
+        };
         let drawn = shown.drm.render_frame(
             &mut self.renderer,
             &elements,
@@ -517,6 +680,23 @@ impl Screens {
         for keyboard in &mut self.keyboards {
             keyboard.led_update(leds.into());
         }
+    }
+}
+
+/// The one that the screen prefers.
+fn usual_mode(screen: &connector::Info) -> Option<control::Mode> {
+    let modes = screen.modes();
+    let mut preferred = modes.iter();
+    let preferred = preferred.find(|mode| mode.mode_type().contains(ModeTypeFlags::PREFERRED));
+    preferred.or(modes.first()).copied()
+}
+
+fn plain(mode: control::Mode) -> screens::Mode {
+    let mode = Mode::from(mode);
+    screens::Mode {
+        width: mode.size.w,
+        height: mode.size.h,
+        refresh: mode.refresh,
     }
 }
 
