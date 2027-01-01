@@ -25,6 +25,8 @@ pub enum Event {
     App { place: usize, another: bool },
     /// The keys of the monitor of resources.
     Monitor,
+    /// The keys of the file explorer.
+    Files,
     /// The keys that the user pressed for a shortcut, or nothing when they changed their mind.
     Heard(Option<Keys>),
     /// What the key under Escape writes.

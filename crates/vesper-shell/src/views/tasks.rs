@@ -17,7 +17,9 @@ use crate::state::taskbar::{self, Shortcut, Taskbar};
 use crate::theme::metrics;
 
 /// The application of the monitor of resources.
-const MONITOR: &str = "codes.tanis.latexo";
+pub const MONITOR: &str = "codes.tanis.latexo";
+/// The file explorer.
+pub const FILES: &str = "codes.tanis.horreo";
 
 /// The place of the desktop in use, for who does not see the rest.
 #[derive(PartialEq)]
@@ -30,8 +32,8 @@ pub struct Tasks {
     /// The virtual desktops, in their order.
     pub desktops: Vec<Desktop>,
     pub icons: Arc<ProgramIcons>,
-    /// The monitor of resources, when it is installed.
-    monitor: Option<Application>,
+    /// The ones that have keys of their own and are installed, as the monitor of resources.
+    known: Vec<Application>,
     /// The code of the language of the names.
     language: &'static str,
     /// `None` when the compositor does not tell the windows: the bar then only starts applications.
@@ -76,12 +78,12 @@ impl Tasks {
             bar: Taskbar::new(pinned),
             desktops: Vec::new(),
             icons,
-            monitor: None,
+            known: Vec::new(),
             language,
             windows,
             _changes: changes,
         };
-        tasks.look_for_monitor(cx);
+        tasks.look_for_known(cx);
         tasks
     }
 
@@ -174,33 +176,34 @@ impl Tasks {
         }
     }
 
-    /// It may be installed or removed while the bar is open.
-    pub fn look_for_monitor(&mut self, cx: &mut Context<Self>) {
+    /// They may be installed or removed while the bar is open.
+    pub fn look_for_known(&mut self, cx: &mut Context<Self>) {
         let language = self.language;
-        let found = cx
-            .background_executor()
-            .spawn(async move { applications::find(&[MONITOR.to_string()], language).pop() });
+        let found = cx.background_executor().spawn(async move {
+            applications::find(&[MONITOR, FILES].map(String::from), language)
+        });
         cx.spawn(async move |tasks, cx| {
             let found = found.await;
-            let _ = tasks.update(cx, |tasks, _| tasks.monitor = found);
+            let _ = tasks.update(cx, |tasks, _| tasks.known = found);
         })
         .detach();
     }
 
     pub fn has_monitor(&self) -> bool {
-        self.monitor.is_some()
+        self.known.iter().any(|known| known.id == MONITOR)
     }
 
-    /// Opens the monitor of resources, or brings it to the front.
-    pub fn open_monitor(&self, cx: &App) {
-        let place = self.bar.ids().iter().position(|id| id == MONITOR);
+    /// Opens one of the known applications, or brings it to the front.
+    pub fn open(&self, id: &str, cx: &App) {
+        let place = self.bar.ids().iter().position(|other| other == id);
+        let known = self.known.iter().find(|known| known.id == id);
         let windows = place.map(|place| self.bar.windows_at(place));
         let windows = windows.unwrap_or_default();
-        match (place, &self.monitor) {
+        match (place, known) {
             _ if windows.iter().any(|(_, active)| *active) => {}
             (Some(place), _) => self.click(place, cx),
-            (None, Some(monitor)) => start(monitor.clone(), cx),
-            (None, None) => log::info!("the monitor of resources is not installed"),
+            (None, Some(known)) => start(known.clone(), cx),
+            (None, None) => log::info!("{id} is not installed"),
         }
     }
 

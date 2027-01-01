@@ -32,6 +32,7 @@ use super::panel::{self, Kind, Panels};
 use super::pick::Pick;
 use super::sound::{SoundPanel, volume_icon};
 use super::start::{StartPanel, star};
+use super::tasks::MONITOR;
 use super::wifi::{WifiPanel, status_icon};
 use super::{Shared, Tasks, settings};
 use crate::desktop;
@@ -440,12 +441,12 @@ impl Bar {
             let keys = shortcut_hint(Command::Monitor, 0, cx);
             let tasks = tasks.clone();
             let monitor = menu::item(IconName::Activity, t!("menu.monitor"), move |_, cx| {
-                tasks.read(cx).open_monitor(cx);
+                tasks.read(cx).open(MONITOR, cx);
             });
             rows.extend([monitor.hint(keys).into(), Row::Line]);
         }
         // For the next time.
-        tasks.update(cx, Tasks::look_for_monitor);
+        tasks.update(cx, Tasks::look_for_known);
         let (start, position) = (self.shared.start.clone(), self.position);
         let bar = window.window_handle();
         let pick = menu::shows(IconName::Pin, t!("menu.pick"), move |window, cx| {

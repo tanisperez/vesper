@@ -34,6 +34,7 @@ In KDE Plasma the notifications are still the ones of Plasma, and the bell does 
 | Super+F11 | Full screen |
 | Super+Q, Alt+F4 | Close the window |
 | Ctrl+Shift+Escape | The monitor of resources, Latexo |
+| Super+E | The file explorer, Hórreo |
 | Super+L | Lock the session |
 | Print | Keep a picture of the screen in the folder of the pictures |
 

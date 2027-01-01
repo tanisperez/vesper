@@ -113,6 +113,11 @@ shortcuts.switch_same:
   es: "Cambiar entre las de la misma aplicación"
   gl: "Cambiar entre as da mesma aplicación"
   it: "Passa tra quelle della stessa applicazione"
+shortcuts.files:
+  en: "File explorer"
+  es: "Explorador de archivos"
+  gl: "Explorador de ficheiros"
+  it: "Gestore dei file"
 shortcuts.snap:
   en: "Snap to a side, maximize or restore"
   es: "Encajar en un lado, maximizar o restaurar"

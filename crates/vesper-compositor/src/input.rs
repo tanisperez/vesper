@@ -225,6 +225,7 @@ impl Vesper {
                 another: command == Command::Another,
             }),
             (Command::Monitor, _) => self.link.tell(Told::Monitor),
+            (Command::Files, _) => self.link.tell(Told::Files),
             (Command::Lock, _) => self.lock(),
             (Command::Capture, _) => self.capture_for_user(),
             (Command::Desktop, _) => self.show_desktop(place),

@@ -18,7 +18,7 @@ use vesper_system::session::{self, Told};
 use vesper_system::{brightness, players, power};
 
 use crate::state::settings::Settings;
-use crate::views::{Choices, Notices, Power, Shared, Sound, Wallpaper};
+use crate::views::{Choices, FILES, MONITOR, Notices, Power, Shared, Sound, Wallpaper};
 use crate::{bars, live, screens, views};
 
 /// The name of the wallpaper for the compositor.
@@ -97,7 +97,8 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                         false => tasks.click(place, cx),
                     }
                 }
-                Event::Monitor => tasks.read(cx).open_monitor(cx),
+                Event::Monitor => tasks.read(cx).open(MONITOR, cx),
+                Event::Files => tasks.read(cx).open(FILES, cx),
                 Event::Menu { x, y } => bars::toggle_start(point(px(x as f32), px(y as f32)), cx),
             });
         }
