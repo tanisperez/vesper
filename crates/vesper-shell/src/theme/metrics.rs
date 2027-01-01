@@ -1,7 +1,7 @@
 //! The sizes of the bar, in logical pixels, from `docs/design-system.md`.
 
 pub use telaio_ui::metrics::*;
-use vesper_core::bar::Sizes;
+use vesper_core::bar::{Position, Sizes};
 
 /// The space at both ends of the bar.
 pub const BAR_PADDING: f32 = 6.0;
@@ -20,6 +20,13 @@ pub const DOT_BOTTOM: f32 = 2.0;
 pub const DOTS_MAX: usize = 4;
 /// How much higher than the center the icon is, to leave room for them.
 pub const APP_ICON_LIFT: f32 = 4.0;
+/// The space for the shadow of an icon that grew.
+pub const ICON_SHADOW: f32 = 10.0;
+/// What throws it: a line under the icon, as a part of its width.
+pub const ICON_SHADOW_PART: f32 = 0.6;
+pub const ICON_SHADOW_LINE: f32 = 4.0;
+/// What takes the pointer between two that grew.
+pub const ICON_GAP: f32 = 6.0;
 /// The parts on the right, in a bar of the usual height.
 pub const STATUS_ICON: f32 = 18.0;
 pub const STATUS_TEXT: f32 = 12.0;
@@ -276,6 +283,32 @@ pub fn app_button(sizes: Sizes) -> (f32, f32) {
     )
 }
 
+/// The middle of an icon of the bar that did not grow, from the top of its button.
+pub fn icon_middle(sizes: Sizes) -> f32 {
+    (app_button(sizes).1 - APP_ICON_LIFT) / 2.0
+}
+
+/// How much an icon of that size sticks out of the bar. At the top its marks go under it, when it has them.
+pub fn icon_out(sizes: Sizes, icon: f32, position: Position, marks: bool) -> f32 {
+    let (usual, height) = (f32::from(sizes.icon()), f32::from(sizes.height()));
+    let space = (height - app_button(sizes).1) / 2.0;
+    let more = (icon - usual).max(0.0);
+    let out = match position {
+        Position::Top if marks => more - DOT_BOTTOM - space,
+        Position::Top => more - (height - space - icon_middle(sizes) - usual / 2.0),
+        Position::Bottom => more - (space + icon_middle(sizes) - usual / 2.0),
+    };
+    out.max(0.0)
+}
+
+/// What the window of the bar has out of the bar for the icons that grow up to that size.
+pub fn icon_room(sizes: Sizes, icon: f32, position: Position) -> f32 {
+    match icon > f32::from(sizes.icon()) {
+        true => (icon_out(sizes, icon, position, true) + ICON_SHADOW).ceil(),
+        false => 0.0,
+    }
+}
+
 /// The marks that fit under an icon.
 pub fn dots(sizes: Sizes) -> usize {
     let others = app_button(sizes).0 - DOT_ACTIVE;
@@ -342,6 +375,19 @@ mod tests {
             let others = (dots(sizes) - 1) as f32 * (DOT_GAP + DOT);
             assert!(DOT_ACTIVE + others <= app_button(sizes).0);
         }
+    }
+
+    #[test]
+    fn only_the_icons_that_do_not_fit_stick_out() {
+        let usual = Sizes::default();
+        assert_eq!(icon_out(usual, 24.0, Position::Top, true), 0.0);
+        assert_eq!(icon_out(usual, 48.0, Position::Top, true), 20.0);
+        assert_eq!(icon_out(usual, 48.0, Position::Top, false), 12.0);
+        assert_eq!(icon_out(usual, 48.0, Position::Bottom, true), 16.0);
+        assert_eq!(icon_room(usual, 48.0, Position::Bottom), 26.0);
+        assert_eq!(icon_room(usual.with_icon(56), 48.0, Position::Top), 0.0);
+        let high = usual.with_height(72);
+        assert_eq!(icon_out(high, 40.0, Position::Bottom, false), 0.0);
     }
 
     #[test]

@@ -89,7 +89,11 @@ impl Start {
                             None
                         }
                     };
-                    Shortcut { application, icon }
+                    Shortcut {
+                        application,
+                        icon,
+                        big: None,
+                    }
                 };
                 this.applications = applications.into_iter().map(with_icon).collect();
                 if new {

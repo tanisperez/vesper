@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, Timelike as _};
 use gpui_kit::assets::IconName;
@@ -18,6 +19,8 @@ use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
 use vesper_core::desktops::{self, Change};
 use vesper_core::link::{BAR, Icon as Placed, Request};
+use vesper_core::magnify::{Row as Icons, Seat};
+use vesper_core::motion::Motion;
 use vesper_core::shortcuts::Command;
 use vesper_core::sound::Volume;
 use vesper_core::windows::{Desktop, marks, own_name};
@@ -35,13 +38,37 @@ use super::start::{StartPanel, star};
 use super::tasks::MONITOR;
 use super::wifi::{WifiPanel, status_icon};
 use super::{Shared, Tasks, settings};
+use crate::state::growth::Growth;
 use crate::state::settings::Settings;
 use crate::state::taskbar::Item;
 use crate::state::{date, keys, locale};
 use crate::theme::metrics;
 use crate::{desktop, screens};
 
-/// The window of the bar on a screen. The compositor keeps the other windows out of its place.
+/// How long the icons take to grow, when they do.
+fn growing(settings: &Settings) -> Option<Duration> {
+    let bigger = settings.magnify.size() > settings.bar_sizes.icon();
+    let time = settings.motions.time(Motion::Icons);
+    time.filter(|_| bigger)
+}
+
+/// How much higher than the bar its window is, for the icons that grow.
+fn room(settings: &Settings) -> f32 {
+    growing(settings).map_or(0.0, |_| {
+        let biggest = f32::from(settings.magnify.size());
+        metrics::icon_room(settings.bar_sizes, biggest, settings.position)
+    })
+}
+
+fn background(settings: &Settings) -> WindowBackgroundAppearance {
+    match settings.shape {
+        Shape::Full if growing(settings).is_none() => WindowBackgroundAppearance::Opaque,
+        _ => WindowBackgroundAppearance::Transparent,
+    }
+}
+
+/// The window of the bar on a screen. The compositor keeps the other windows out of its place, and not out of the one
+/// where its icons grow.
 pub fn window_options(
     settings: &Settings,
     display: Option<DisplayId>,
@@ -64,13 +91,10 @@ pub fn window_options(
         display_id: display,
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
             point(px(0.0), px(0.0)),
-            size(px(width), height),
+            size(px(width), height + px(room(settings))),
         ))),
         app_id: Some(vesper_cli::IDENTITY.app_id.to_string()),
-        window_background: match settings.shape {
-            Shape::Full => WindowBackgroundAppearance::Opaque,
-            Shape::Floating => WindowBackgroundAppearance::Transparent,
-        },
+        window_background: background(settings),
         kind: WindowKind::LayerShell(LayerShellOptions {
             namespace: BAR.to_string(),
             layer: Layer::Top,
@@ -90,6 +114,13 @@ pub struct Bar {
     position: Position,
     shape: Shape,
     sizes: Sizes,
+    /// How much higher than the bar its window is.
+    room: f32,
+    growth: Growth,
+    /// The free place after the applications, as it was drawn.
+    free: Rc<Cell<Pixels>>,
+    /// The parts of the window that take the pointer.
+    touched: Vec<Bounds<Pixels>>,
     shared: Shared,
     now: DateTime<Local>,
     /// Where the button of each panel was drawn.
@@ -110,19 +141,23 @@ pub struct Bar {
 struct Moved {
     index: usize,
     icon: Option<Arc<RenderImage>>,
+    /// Where its button starts, from where the pointer can take it.
+    top: f32,
 }
 
 impl Render for Moved {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.palette();
         let (side, icon) = metrics::moved(cx.global::<Settings>().bar_sizes);
-        h_flex()
-            .size(px(side))
-            .justify_center()
-            .rounded(px(metrics::RADIUS_MD))
-            .bg(palette.overlay)
-            .shadow(palette.shadow.clone())
-            .child(app_icon(self.icon.as_ref(), icon, cx))
+        div().pt(px(self.top)).child(
+            h_flex()
+                .size(px(side))
+                .justify_center()
+                .rounded(px(metrics::RADIUS_MD))
+                .bg(palette.overlay)
+                .shadow(palette.shadow.clone())
+                .child(app_icon(self.icon.as_ref(), icon, cx)),
+        )
     }
 }
 
@@ -151,6 +186,10 @@ impl Bar {
             position: settings.position,
             shape: settings.shape,
             sizes: settings.bar_sizes,
+            room: room(settings),
+            growth: Growth::new(Instant::now()),
+            free: Rc::default(),
+            touched: Vec::new(),
             shared,
             now: Local::now(),
             buttons: Default::default(),
@@ -169,20 +208,96 @@ impl Bar {
 
     /// Takes the sizes of the settings. The compositor gives the bar its new height.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let sizes = cx.global::<Settings>().bar_sizes;
+        let settings = cx.global::<Settings>();
+        let (sizes, room) = (settings.bar_sizes, room(settings));
+        window.set_background_appearance(background(settings));
         let old = std::mem::replace(&mut self.sizes, sizes);
-        if old.height() != sizes.height() {
-            let height = px(f32::from(sizes.height()));
+        let old_room = std::mem::replace(&mut self.room, room);
+        if (old.height(), old_room) != (sizes.height(), room) {
             let width = match self.shape {
                 // Both sides of the screen decide it.
                 Shape::Full => px(0.0),
                 Shape::Floating => window.viewport_size().width,
             };
-            window.set_exclusive_zone(height);
-            window.resize(size(width, height));
+            window.set_exclusive_zone(self.height());
+            window.resize(size(width, self.height() + px(room)));
         }
         self.fit(window, cx);
         cx.notify();
+    }
+
+    fn height(&self) -> Pixels {
+        px(f32::from(self.sizes.height()))
+    }
+
+    /// The applications when none of them grows.
+    fn icons(&self, cx: &App) -> Icons {
+        let icon = f32::from(self.sizes.icon());
+        Icons {
+            count: self.shared.tasks.read(cx).bar.len(),
+            icon,
+            step: metrics::app_button(self.sizes).0 + metrics::BAR_GAP,
+            room: f32::from(self.free.get()),
+            tight: self.shape == Shape::Floating,
+        }
+    }
+
+    /// Where a place of the window is from the middle of the first application.
+    fn after_first(&self, x: Pixels) -> f32 {
+        f32::from(x - self.first.get()) - metrics::app_button(self.sizes).0 / 2.0
+    }
+
+    /// The pointer moved. Nothing is drawn again when it is far from the applications.
+    fn follow_pointer(&self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let settings = cx.global::<Settings>();
+        if growing(settings).is_none() {
+            return;
+        }
+        let (icons, pointer) = (self.icons(cx), self.after_first(at.x));
+        if settings.magnify.reaches(&icons, pointer) || self.touched.len() > 1 {
+            cx.notify();
+        }
+    }
+
+    /// Where the applications are now, which asks for another frame while they move.
+    fn seats(&mut self, hovered: bool, window: &Window, cx: &App) -> Vec<Seat> {
+        let settings = cx.global::<Settings>();
+        let (time, now) = (growing(settings), Instant::now());
+        let busy = cx.has_active_drag() || panel::any_open(cx);
+        self.growth
+            .go(hovered && !busy && time.is_some(), now, time);
+        if self.growth.moves(now, time) {
+            window.request_animation_frame();
+        }
+        let pointer = self.after_first(window.mouse_position().x);
+        let part = self.growth.at(now, time);
+        settings.magnify.seats(&self.icons(cx), pointer, part)
+    }
+
+    /// Lets the windows under the bar have the pointer where there is no icon that grew.
+    fn take_pointer(&mut self, seats: &[Seat], window: &Window) {
+        let (width, room) = (window.viewport_size().width, px(self.room));
+        let top = match self.position {
+            Position::Top => px(0.0),
+            Position::Bottom => room,
+        };
+        let bar = Bounds::new(point(px(0.0), top), size(width, self.height()));
+        let middle = self.first.get() + px(metrics::app_button(self.sizes).0 / 2.0);
+        let grown = seats.iter().filter_map(|seat| {
+            let out = metrics::icon_out(self.sizes, seat.size, self.position, true).ceil();
+            let side = px(seat.size + metrics::ICON_GAP);
+            let left = middle + px(seat.middle) - side / 2.0;
+            let top = match self.position {
+                Position::Top => bar.bottom(),
+                Position::Bottom => top - px(out),
+            };
+            (out > 0.0).then(|| Bounds::new(point(left, top), size(side.ceil(), px(out))))
+        });
+        let touched: Vec<_> = std::iter::once(bar).chain(grown).collect();
+        if self.touched != touched {
+            window.set_input_region(Some(&touched));
+            self.touched = touched;
+        }
     }
 
     /// A length of what is not an application, which grows with the bar.
@@ -265,7 +380,7 @@ impl Bar {
                 + metrics::status_width(self.sizes, icons, self.battery(cx).is_some()),
         ));
         if window.viewport_size().width != width {
-            window.resize(size(width, px(f32::from(self.sizes.height()))));
+            window.resize(size(width, self.height() + px(self.room)));
         }
     }
 
@@ -273,16 +388,60 @@ impl Bar {
         &self,
         index: usize,
         item: &Item,
+        (seat, space): (Seat, f32),
         hovered: bool,
+        window: &Window,
         cx: &Context<Self>,
-    ) -> impl IntoElement + use<> {
+    ) -> Stateful<Div> {
         let bounds = Rc::new(Cell::new(Bounds::default()));
         let (drawn, pointed) = (bounds.clone(), self.shared.tasks.clone());
-        let (position, shape) = (self.position, self.shape);
+        let position = self.position;
+        let biggest = f32::from(cx.global::<Settings>().magnify.size());
+        let out = growing(cx.global::<Settings>()).map_or(0.0, |_| {
+            metrics::icon_out(self.sizes, biggest, position, item.windows > 0)
+        });
+        let place = panel::Place {
+            out: px(out),
+            ..self.place()
+        };
         let palette = cx.palette();
         let icon = item.shortcut.icon.clone();
-        let picture = app_icon(icon.as_ref(), f32::from(self.sizes.icon()), cx);
+        // The big one is only for when the other does not have enough pixels.
+        let needed = (seat.size * window.scale_factor()).ceil() as i32;
+        let few = |icon: &Arc<RenderImage>| icon.size(0).width.0 < needed;
+        let big = item.shortcut.big.as_ref();
+        let shown = big.filter(|_| icon.as_ref().is_none_or(few));
+        let picture = app_icon(shown.or(icon.as_ref()), seat.size, cx);
         let (width, height) = metrics::app_button(self.sizes);
+        // The button goes out of the bar as its icon does, and both are drawn where the icon is now.
+        let top = self.button_top();
+        let middle = width / 2.0 + seat.middle - index as f32 * (width + metrics::BAR_GAP);
+        let more = seat.size - f32::from(self.sizes.icon());
+        let usual_top = top + metrics::icon_middle(self.sizes) - f32::from(self.sizes.icon()) / 2.0;
+        let (icon_top, marks) = match position {
+            Position::Top => (usual_top, more),
+            Position::Bottom => (usual_top - more, 0.0),
+        };
+        let (shadow, name_of) = (
+            palette.shadow.clone(),
+            SharedString::from(format!("app {index}")),
+        );
+        let grows = growing(cx.global::<Settings>()).is_some();
+        let wide = width.min(space);
+        let behind = div()
+            .id("behind")
+            .absolute()
+            .left(px(middle - wide / 2.0))
+            .top(px(top))
+            .w(px(wide))
+            .h(px(height))
+            .rounded(px(metrics::RADIUS_MD))
+            .opacity(1.0 - (2.0 * seat.grown).min(1.0))
+            .when(item.active, |behind| behind.bg(palette.pressed))
+            .when(hovered && !item.active && !grows, |behind| {
+                behind.group_hover(name_of.clone(), |style| style.bg(palette.hover))
+            })
+            .group_active(name_of.clone(), |style| style.bg(palette.pressed));
         let (menu, first) = (bounds.clone(), self.first.clone());
         let name = &item.shortcut.application.name;
         let label = match item.windows {
@@ -294,21 +453,38 @@ impl Bar {
             .id(("app", index))
             .role(Role::Button)
             .aria_label(label)
-            .relative()
-            .flex_none()
+            .group(name_of)
+            .absolute()
+            .top_0()
             .w(px(width))
-            .h(px(height))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(metrics::RADIUS_MD))
-            .when(item.active, |button| button.bg(palette.pressed))
-            .when(hovered && !item.active, |button| {
-                button.hover(|style| style.bg(palette.hover))
-            })
-            .active(|style| style.bg(palette.pressed))
-            .child(div().mb(px(metrics::APP_ICON_LIFT)).child(picture))
-            .children((item.windows > 0).then(|| dots(item, metrics::dots(self.sizes), cx)))
+            .h(px(height + self.room))
+            .child(behind)
+            .children((seat.grown > 0.0).then(|| {
+                let side = seat.size * metrics::ICON_SHADOW_PART;
+                div()
+                    .absolute()
+                    .left(px(middle - side / 2.0))
+                    .top(px(icon_top + seat.size - metrics::ICON_SHADOW_LINE))
+                    .w(px(side))
+                    .h(px(metrics::ICON_SHADOW_LINE))
+                    .rounded_full()
+                    .opacity(seat.grown)
+                    .shadow(shadow)
+            }))
+            .child(
+                div()
+                    .absolute()
+                    .left(px(middle - seat.size / 2.0))
+                    .top(px(icon_top))
+                    .child(picture),
+            )
+            .children((item.windows > 0).then(|| {
+                let marks = top + height - metrics::DOT_BOTTOM - metrics::DOT + marks;
+                dots(item, metrics::dots(self.sizes), cx)
+                    .left(px(middle - width / 2.0))
+                    .w(px(width))
+                    .top(px(marks))
+            }))
             .child(
                 canvas(
                     move |at, _, _| {
@@ -330,7 +506,7 @@ impl Bar {
                     bar.app_menu(index, menu.get().left(), window, cx);
                 }),
             )
-            .on_drag(Moved { index, icon }, |moved, _, _, cx| {
+            .on_drag(Moved { index, icon, top }, |moved, _, _, cx| {
                 hint::close(cx);
                 cx.new(|_| moved.clone())
             })
@@ -342,8 +518,7 @@ impl Bar {
                     }
                     let place = panel::Place {
                         button: bounds.get(),
-                        position,
-                        shape,
+                        ..place
                     };
                     hint::enter(Target::App(index), place, pointed.clone(), window, cx);
                 })
@@ -364,6 +539,16 @@ impl Bar {
             button: Bounds::default(),
             position: self.position,
             shape: self.shape,
+            height: self.height(),
+            out: px(0.0),
+        }
+    }
+
+    /// Where the buttons of the applications start in the ones that go out of the bar.
+    fn button_top(&self) -> f32 {
+        match self.position {
+            Position::Top => 0.0,
+            Position::Bottom => self.room,
         }
     }
 
@@ -519,21 +704,38 @@ impl Bar {
         }
     }
 
-    fn apps(&self, hovered: bool, cx: &Context<Self>) -> Vec<AnyElement> {
+    /// The applications, each one in its place whatever it grew.
+    fn apps(
+        &self,
+        seats: &[Seat],
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         let tasks = self.shared.tasks.read(cx);
         let moving = self.moving.filter(|_| cx.has_active_drag());
-        let apps = tasks.bar.items().enumerate();
-        let apps = apps.filter(|(index, _)| moving.is_none_or(|(from, _)| from != *index));
-        let mut apps: Vec<AnyElement> = apps
-            .map(|(index, item)| self.app(index, &item, hovered, cx).into_any_element())
+        let apps = tasks.bar.items().enumerate().zip(seats);
+        let apps = apps.filter(|((index, _), _)| moving.is_none_or(|(from, _)| from != *index));
+        // What each one has between its neighbours.
+        let space = |place: usize| {
+            let near = |pair: &[Seat]| pair[1].middle - pair[0].middle;
+            let pairs = seats[place.saturating_sub(1)..].windows(2);
+            pairs.take(2).map(near).fold(f32::MAX, f32::min)
+        };
+        let mut apps: Vec<Stateful<Div>> = apps
+            .map(|((index, item), seat)| {
+                let space = space(index) - metrics::BAR_GAP;
+                self.app(index, &item, (*seat, space), hovered, window, cx)
+            })
             .collect();
         if let Some((_, to)) = moving {
             let palette = cx.palette();
             let first = self.first.clone();
             let (width, height) = metrics::app_button(self.sizes);
             let gap = div()
-                .relative()
-                .flex_none()
+                .id("gap")
+                .absolute()
+                .top(px(self.button_top()))
                 .w(px(width))
                 .h(px(height))
                 .rounded(px(metrics::RADIUS_MD))
@@ -547,9 +749,21 @@ impl Bar {
                     };
                     gap.child(canvas(drawn, |_, (), _, _| {}).absolute().size_full())
                 });
-            apps.insert(to.min(apps.len()), gap.into_any_element());
+            apps.insert(to.min(apps.len()), gap);
         }
-        apps
+        let (width, height) = metrics::app_button(self.sizes);
+        let step = width + metrics::BAR_GAP;
+        let all = (apps.len() as f32 * step - metrics::BAR_GAP).max(0.0);
+        let apps = apps.into_iter().enumerate();
+        let apps = apps.map(move |(place, app)| app.left(px(place as f32 * step)));
+        // Each one goes out of it on the side of the windows.
+        div().flex_none().w(px(all)).h(px(height)).child(
+            div()
+                .relative()
+                .top(px(-self.button_top()))
+                .size_full()
+                .children(apps),
+        )
     }
 
     /// Tells the compositor where each application was drawn, which is where its windows go when they are minimized.
@@ -600,8 +814,7 @@ impl Bar {
         let position = self.position;
         let place = panel::Place {
             button: self.buttons[kind as usize].get(),
-            position,
-            shape: self.shape,
+            ..self.place()
         };
         let room = |(width, height): (f32, f32)| size(px(width), px(height));
         match kind {
@@ -748,7 +961,7 @@ impl Bar {
         let vesper = desktop::is_vesper(cx);
         // One that already shows its name does not say it again.
         let names = !cx.global::<Settings>().desktop_names;
-        let (position, shape) = (self.position, self.shape);
+        let bar = self.place();
         let buttons = named.map(|(place, (desktop, (mark, width)))| {
             let bounds = Rc::new(Cell::new(Bounds::default()));
             let (drawn, menu) = (bounds.clone(), bounds.clone());
@@ -791,8 +1004,7 @@ impl Bar {
                         }
                         let place = panel::Place {
                             button: bounds.get(),
-                            position,
-                            shape,
+                            ..bar
                         };
                         hint::enter(target, place, pointed.clone(), window, cx);
                     })
@@ -982,48 +1194,51 @@ impl Render for Bar {
         // gpui keeps the last place of the pointer when it leaves a window, and what was under it would
         // stay lit.
         let hovered = window.is_window_hovered();
-        h_flex()
-            .relative()
-            .size_full()
+        let seats = self.seats(hovered, window, cx);
+        self.take_pointer(&seats, window);
+        let free = self.free.clone();
+        let free = canvas(move |at, _, _| free.set(at.size.width), |_, (), _, _| {});
+        let (shape, position) = (self.shape, self.position);
+        let edges = |part: Div| match (shape, position) {
+            (Shape::Floating, _) => part.border(border),
+            (Shape::Full, Position::Top) => part.border_b(border),
+            (Shape::Full, Position::Bottom) => part.border_t(border),
+        };
+        let at_edge = |part: Div| match position {
+            Position::Top => part.top_0(),
+            Position::Bottom => part.bottom_0(),
+        };
+        // Apart, because a border is drawn over what its box has, and the icons go over it.
+        let behind = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .h(self.height())
+            .bg(palette.surface)
+            .map(edges)
+            .map(at_edge)
+            .map(|behind| match shape {
+                Shape::Floating => behind
+                    .border_color(palette.border_strong)
+                    .rounded(px(metrics::RADIUS_LG)),
+                Shape::Full => behind.border_color(palette.border),
+            });
+        let bar = h_flex()
+            .absolute()
+            .left_0()
+            .right_0()
+            .h(self.height())
             .px(px(metrics::BAR_PADDING))
             .gap(px(metrics::BAR_GAP))
             .font_family(fonts.ui_family)
             .text_size(self.grown(fonts.ui_size))
             .text_color(palette.fg)
-            .bg(palette.surface)
-            // The compositor only closes a panel with the clicks on other programs.
-            .on_any_mouse_down(cx.listener(|bar, event: &MouseDownEvent, window, cx| {
-                panel::close(cx);
-                if event.button == MouseButton::Right {
-                    hint::close(cx);
-                    bar.bar_menu(event.position.x, window, cx);
-                }
-            }))
-            .on_drag_move(cx.listener(|bar, event: &DragMoveEvent<Moved>, _, cx| {
-                let from = event.drag(cx).index;
-                bar.move_app(from, event.event.position.x, cx);
-            }))
-            .on_drop(cx.listener(|bar, _: &Moved, window, cx| bar.end_move(window, cx)))
-            // The bar is low, and the pointer leaves it easily.
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|bar, _, window, cx| bar.end_move(window, cx)),
-            )
-            .map(|bar| match (self.shape, self.position) {
-                (Shape::Floating, _) => bar
-                    .border(border)
-                    .border_color(palette.border_strong)
-                    .rounded(px(metrics::RADIUS_LG)),
-                (Shape::Full, Position::Top) => bar.border_b(border).border_color(palette.border),
-                (Shape::Full, Position::Bottom) => {
-                    bar.border_t(border).border_color(palette.border)
-                }
-            })
+            .map(edges)
             .children(self.tell_icons(cx))
             .child(self.start(hovered, window, cx))
             .child(line(cx))
-            .children(self.apps(hovered, cx))
-            .child(div().flex_1())
+            .child(self.apps(&seats, hovered, window, cx))
+            .child(div().flex_1().child(free.size_full()))
             .children(self.pager(hovered, window, cx))
             .children(self.wifi(hovered, window, cx))
             .children(self.bluetooth(hovered, window, cx))
@@ -1036,7 +1251,33 @@ impl Render for Bar {
                     .map(|battery| self.charge(battery, hovered, window, cx)),
             )
             .child(self.clock(hovered, window, cx))
-            .children(self.bell(hovered, window, cx))
+            .children(self.bell(hovered, window, cx));
+        div()
+            .relative()
+            .size_full()
+            // The compositor only closes a panel with the clicks on other programs.
+            .on_any_mouse_down(cx.listener(|bar, event: &MouseDownEvent, window, cx| {
+                panel::close(cx);
+                if event.button == MouseButton::Right {
+                    hint::close(cx);
+                    bar.bar_menu(event.position.x, window, cx);
+                }
+            }))
+            .on_mouse_move(cx.listener(|bar, event: &MouseMoveEvent, _, cx| {
+                bar.follow_pointer(event.position, cx);
+            }))
+            .on_drag_move(cx.listener(|bar, event: &DragMoveEvent<Moved>, _, cx| {
+                let from = event.drag(cx).index;
+                bar.move_app(from, event.event.position.x, cx);
+            }))
+            .on_drop(cx.listener(|bar, _: &Moved, window, cx| bar.end_move(window, cx)))
+            // The bar is low, and the pointer leaves it easily.
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|bar, _, window, cx| bar.end_move(window, cx)),
+            )
+            .child(behind)
+            .child(at_edge(bar))
     }
 }
 
@@ -1079,7 +1320,7 @@ fn line(cx: &App) -> Div {
 }
 
 /// A mark for each window of an application, while they fit. The first one is longer in the active one.
-fn dots(item: &Item, most: usize, cx: &App) -> impl IntoElement + use<> {
+fn dots(item: &Item, most: usize, cx: &App) -> Div {
     let palette = cx.palette();
     let active = item.active;
     let color = if active {
@@ -1089,9 +1330,6 @@ fn dots(item: &Item, most: usize, cx: &App) -> impl IntoElement + use<> {
     };
     h_flex()
         .absolute()
-        .left_0()
-        .right_0()
-        .bottom(px(metrics::DOT_BOTTOM))
         .justify_center()
         .gap(px(metrics::DOT_GAP))
         .children((0..item.windows.min(most)).map(move |place| {

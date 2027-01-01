@@ -28,15 +28,18 @@ pub enum Motion {
     Place,
     /// To another desktop.
     Desktop,
+    /// The icons of the bar, which grow under the pointer.
+    Icons,
 }
 
 impl Motion {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Open,
         Self::Close,
         Self::Minimize,
         Self::Place,
         Self::Desktop,
+        Self::Icons,
     ];
 
     /// Its name in the settings.
@@ -47,6 +50,7 @@ impl Motion {
             Self::Minimize => "minimize",
             Self::Place => "place",
             Self::Desktop => "desktop",
+            Self::Icons => "icons",
         }
     }
 
@@ -75,7 +79,7 @@ impl Default for Motions {
     fn default() -> Self {
         Self {
             on: true,
-            each: [180, 140, 220, 200, 350].map(|time| Timed { on: true, time }),
+            each: [180, 140, 220, 200, 350, 150].map(|time| Timed { on: true, time }),
         }
     }
 }

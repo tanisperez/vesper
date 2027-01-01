@@ -79,26 +79,28 @@ fn follow(
     .detach();
 }
 
+/// A slider with its number of pixels.
+pub fn slider(state: &Entity<SliderState>, label: &str, pixels: u16) -> Div {
+    let number = t!("settings.pixels", number = pixels).into_owned();
+    h_flex()
+        .gap(px(12.0))
+        .child(
+            div()
+                .w(px(metrics::SIZE_SLIDER))
+                .child(Slider::new(state).accessibility_label(label.to_string())),
+        )
+        .child(
+            h_flex()
+                .w(px(metrics::SIZE_NUMBER))
+                .justify_end()
+                .whitespace_nowrap()
+                .child(number),
+        )
+}
+
 impl Render for BarSizes {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let sizes = cx.global::<Settings>().bar_sizes;
-        let slider = |state: &Entity<SliderState>, label: &str, pixels: u16| {
-            let number = t!("settings.pixels", number = pixels).into_owned();
-            h_flex()
-                .gap(px(12.0))
-                .child(
-                    div()
-                        .w(px(metrics::SIZE_SLIDER))
-                        .child(Slider::new(state).accessibility_label(label.to_string())),
-                )
-                .child(
-                    h_flex()
-                        .w(px(metrics::SIZE_NUMBER))
-                        .justify_end()
-                        .whitespace_nowrap()
-                        .child(number),
-                )
-        };
         let (height, icon) = (t!("settings.bar_height"), t!("settings.bar_icons"));
         rows(
             [

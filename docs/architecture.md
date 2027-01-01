@@ -128,6 +128,19 @@ They are the same screen, `vesper-shell --lock` and `vesper-shell --login`, in a
 To try them, `/etc/pam.d` is covered with other rules (`bwrap --ro-bind`) and `GREETD_SOCK` is of a greetd that is
 not real. **Never try a wrong password against the real rules**: they close the account after some of them.
 
+### The icons that grow
+
+`vesper_core::magnify` says where each icon is and how big with the pointer in a place, and `state/growth.rs` how much
+of it there is at each moment. The bar draws them, and only asks for more frames while they start or end.
+
+- **The window of the bar is higher than the bar** when they can grow (`room` in `views/bar.rs`), and the rest of it
+  is transparent. The place that it reserves is the one of the bar. Only the bar and the icons that stick out take the
+  pointer (`set_input_region`), so the windows under the rest get their clicks.
+- **The button of an application never moves**: it stays in its usual place, as high as the window, and what moves is
+  what is drawn. So a click is for the one whose place is under the pointer.
+- **Each icon has two pictures**, one for its usual size and one for the biggest, because one that is drawn much
+  smaller than it is loses its lines.
+
 ## The panels
 
 A panel is a popup of the window of the bar (`views/panel.rs`), because a layer window cannot draw out of

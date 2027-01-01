@@ -12,6 +12,7 @@ and the radii are telaio's, with Indigo as the default theme.
 | Application | 12 px wider than its icon and 4 px lower than the bar: 36 x 40 px. Icon of 24 px, or from 16 to 56 in the settings. Radius 8 | `hover`, and `pressed` in the active one |
 | Mark of a window | 4 x 4 px, 3 px between them, 4 at most | `fg_muted`. In the active application `accent`, and the first is 14 px wide |
 | Start | 40 px, star of 18 px, and a line of 1 x 20 px after it | `accent_text`, over `accent_subtle` when open |
+| Application under the pointer | Its icon grows to 48 px, or from 28 to 64 in the settings, and two neighbours on each side grow less. At the top the marks go under the icon | `pressed` goes away as it grows. A small shadow under it |
 | Application while it is moved | 40 px, icon of 24 px, under the pointer | `overlay`. A dashed gap of `accent` where it would go |
 | Desktops | 24 px each, or as wide as their names, and a line after them. Only with two or more | `fg_muted`. The current one, `accent_text` over `accent_subtle` |
 | Wi-Fi | 34 px, icon of 18 px | The waves that the signal does not reach at 28 %. Without a network, all at 45 % |
@@ -80,7 +81,7 @@ copied, and not with the pinned ones over it. Deleting everything is apart from 
 | Row | 56 px at least, together in a box of radius 10 | `raised` with `border` |
 
 | Desktops | Rows of 48 px that are dragged by their grip, field of 280 px | The one in use, its number in `accent_text` over `accent_subtle` |
-| Animations | In each row, telaio's `NumberStepper` and a switch | A switch over all of them |
+| Animations | In each row, telaio's `NumberStepper` and a switch. The ones of the windows only in Vesper | A switch over all of them |
 | Shortcuts | Rows of 34 px, keys of 20 px | While it waits for the keys, a box of `accent`. Keys that are taken, `danger_subtle` under the row |
 | Clipboard | A switch or a list of 100 px in each row | The button over them leaves what is pinned |
 | Energy | Tabs of 30 px for each group, lists of 190 px | `accent_subtle` for the one of now. What the computer does not have is not shown |
@@ -98,6 +99,7 @@ They are fast first and slow at the end: `cubic-bezier(.2, .8, .2, 1)`.
 | Close | 140 ms | The other way round |
 | Minimize and restore | 220 ms | To 5 % of its size, over its icon in the bar |
 | Maximize and snap | 200 ms | From one place and size to the other, with the old picture going away over the new one |
+| Icons of the bar | 150 ms | They grow under the pointer, and come back. Between two icons they follow the pointer without a time |
 | Change of desktop | 350 ms | The windows go sideways the width of the screen. The bar and the wallpaper stay. It does not use the curve: it starts at the speed that the fingers left, or from none with the keys, and brakes until it arrives |
 
 ## The wallpaper

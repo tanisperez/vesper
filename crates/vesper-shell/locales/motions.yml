@@ -66,6 +66,26 @@ motions.desktop_about:
   es: "Las ventanas se deslizan hacia un lado"
   gl: "As xanelas esvaran cara a un lado"
   it: "Le finestre scorrono di lato"
+motions.icons:
+  en: "Magnify the icons of the bar"
+  es: "Ampliar los iconos de la barra"
+  gl: "Ampliar as iconas da barra"
+  it: "Ingrandire le icone della barra"
+motions.icons_about:
+  en: "They grow in a wave under the mouse"
+  es: "Crecen en cascada bajo el ratón"
+  gl: "Medran en fervenza baixo o rato"
+  it: "Crescono a cascata sotto il mouse"
+motions.icons_size:
+  en: "Size of the magnified icon"
+  es: "Tamaño del icono ampliado"
+  gl: "Tamaño da icona ampliada"
+  it: "Dimensione dell'icona ingrandita"
+motions.icons_neighbours:
+  en: "Neighbors that grow with it, on each side"
+  es: "Vecinos que crecen con él, a cada lado"
+  gl: "Veciñas que medran con ela, a cada lado"
+  it: "Vicine che crescono con essa, per lato"
 motions.note:
   en: "From %{least} to %{most} ms, in steps of %{step}. With the three finger gesture, the change of desktop follows the fingers, and the time only counts when they leave."
   es: "De %{least} a %{most} ms, de %{step} en %{step}. Con el gesto de tres dedos, el cambio de escritorio sigue a los dedos y el tiempo solo cuenta al soltar."

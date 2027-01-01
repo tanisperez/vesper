@@ -247,6 +247,7 @@ mod tests {
                 ..Application::unknown(&name.to_lowercase())
             },
             icon: None,
+            big: None,
         }
     }
 

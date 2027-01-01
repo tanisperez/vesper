@@ -12,6 +12,7 @@ use vesper_core::bar::{Position, Shape, Sizes};
 use vesper_core::clips::Remember;
 use vesper_core::desktops::{self, INITIAL};
 use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
+use vesper_core::magnify::Magnify;
 use vesper_core::motion::{Motion, Motions, Timed};
 use vesper_core::shortcuts::{Command, Keys, Shortcuts};
 
@@ -65,6 +66,8 @@ pub struct Settings {
     /// Whether three fingers sideways change of desktop.
     pub gesture: bool,
     pub motions: Motions,
+    /// How the icons of the bar grow under the pointer.
+    pub magnify: Magnify,
 }
 
 impl Default for Settings {
@@ -92,6 +95,7 @@ impl Default for Settings {
             desktop_names: false,
             gesture: true,
             motions: Motions::default(),
+            magnify: Magnify::default(),
         }
     }
 }
@@ -225,10 +229,17 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             set(desktops, "gesture", settings.gesture);
         }
     }
-    if old.motions != settings.motions
+    if (old.motions, old.magnify) != (settings.motions, settings.magnify)
         && let Some(table) = table(root, "animations")
     {
         edit_motions(table, &old.motions, &settings.motions);
+        let (before, magnify) = (old.magnify, settings.magnify);
+        if before.size() != magnify.size() {
+            set(table, "icons_size", i64::from(magnify.size()));
+        }
+        if before.reach() != magnify.reach() {
+            set(table, "icons_neighbours", i64::from(magnify.reach()));
+        }
     }
     if old.shortcuts != settings.shortcuts
         && let Some(table) = table(root, "shortcuts")
@@ -417,6 +428,10 @@ fn parse(text: &str) -> Settings {
             .get("animations")
             .and_then(toml::Value::as_table)
             .map_or(defaults.motions, motions),
+        magnify: table
+            .get("animations")
+            .and_then(toml::Value::as_table)
+            .map_or(defaults.magnify, magnify),
     }
 }
 
@@ -499,6 +514,18 @@ fn motions(table: &toml::Table) -> Motions {
     motions
 }
 
+fn magnify(table: &toml::Table) -> Magnify {
+    let number = |key: &str| table.get(key).and_then(toml::Value::as_integer);
+    let usual = Magnify::default();
+    let size = number("icons_size").map_or(usual.size(), |size| {
+        u16::try_from(size.max(0)).unwrap_or(u16::MAX)
+    });
+    let reach = number("icons_neighbours").map_or(usual.reach(), |reach| {
+        u8::try_from(reach.max(0)).unwrap_or(u8::MAX)
+    });
+    usual.with_size(size).with_reach(reach)
+}
+
 /// Each command has a text or several, and an empty list leaves it without keys.
 fn shortcuts(table: &toml::Table) -> Shortcuts {
     let chosen = table.iter().filter_map(|(key, value)| {
@@ -562,6 +589,9 @@ pinned = ["c"]
 [power]
 lock = false
 low_level = 15
+[animations]
+icons_size = 999
+icons_neighbours = "all"
 [power.battery]
 screen_off = -3
 dim = 7
@@ -588,6 +618,7 @@ mode = "saver"
             pinned: vec!["a".to_string(), "b".to_string()],
             start: vec!["c".to_string()],
             energy,
+            magnify: Magnify::default().with_size(64),
             ..Settings::default()
         };
         assert_eq!(parse(text), expected);
@@ -647,6 +678,7 @@ mode = "saver"
                 motions.set(Motion::Close, timed);
                 motions
             },
+            magnify: Magnify::default().with_size(64).with_reach(3),
             ..Settings::default()
         };
         for old in [

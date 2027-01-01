@@ -89,16 +89,19 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let renderer = cx.update(|cx| cx.svg_renderer());
     let ids = settings.pinned.clone();
     let language = language::resolve(settings.language).code();
-    let pixels = views::icon_pixels(&settings);
+    let (pixels, big) = (
+        views::icon_pixels(&settings),
+        views::big_icon_pixels(&settings),
+    );
     let (icons, bar_icons, pinned) = cx
         .background_executor()
         .spawn(async move {
             let icons = Arc::new(ProgramIcons::load(renderer.clone(), ICON_PIXELS));
-            let bar_icons = match pixels == ICON_PIXELS {
+            let bar_icons = match big == ICON_PIXELS {
                 true => icons.clone(),
-                false => Arc::new(ProgramIcons::load(renderer, pixels)),
+                false => Arc::new(ProgramIcons::load(renderer, big)),
             };
-            let pinned = pinned(&ids, language, &bar_icons);
+            let pinned = pinned(&ids, language, &bar_icons, pixels);
             (icons, bar_icons, pinned)
         })
         .await;
@@ -124,9 +127,9 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     bars::keep(&shared, cx).await
 }
 
-fn pinned(ids: &[String], language: &str, icons: &ProgramIcons) -> Vec<Shortcut> {
+fn pinned(ids: &[String], language: &str, icons: &ProgramIcons, pixels: u32) -> Vec<Shortcut> {
     applications::find(ids, language)
         .into_iter()
-        .map(|application| views::shortcut(application, icons))
+        .map(|application| views::in_bar(views::shortcut(application, icons), pixels))
         .collect()
 }

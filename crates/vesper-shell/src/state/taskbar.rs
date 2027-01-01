@@ -13,6 +13,8 @@ pub struct Shortcut {
     pub application: Application,
     /// `None` when the icon theme has none for it.
     pub icon: Option<Arc<RenderImage>>,
+    /// The same with more pixels, for the bar where it grows. `None` when the other one has enough.
+    pub big: Option<Arc<RenderImage>>,
 }
 
 /// An application as the bar shows it.
@@ -93,6 +95,7 @@ impl Taskbar {
             let id = &shortcut.application.id;
             if let Some(known) = known.find(|known| known.application.id == *id) {
                 known.icon = shortcut.icon;
+                known.big = shortcut.big;
             }
         }
     }
@@ -277,6 +280,7 @@ mod tests {
         Shortcut {
             application: Application::unknown(id),
             icon: None,
+            big: None,
         }
     }
 

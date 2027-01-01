@@ -70,7 +70,7 @@ impl Page {
 
     /// What only the compositor of Vesper does.
     pub fn only_in_vesper(self) -> bool {
-        !matches!(self, Page::Appearance | Page::Bar)
+        !matches!(self, Page::Appearance | Page::Bar | Page::Motions)
     }
 
     pub fn name(self) -> String {
@@ -195,6 +195,7 @@ struct SettingsView {
     desktops: Entity<Desktops>,
     keyboard: Entity<Keyboard>,
     bar_sizes: Entity<BarSizes>,
+    icons: Entity<motions::Icons>,
     clips: Entity<clips::Page>,
     /// Another desktop has its own.
     energy: Option<Entity<energy::Page>>,
@@ -232,6 +233,7 @@ impl SettingsView {
             desktops: cx.new(|cx| Desktops::new(window, cx)),
             keyboard: cx.new(|cx| Keyboard::new(window, cx)),
             bar_sizes: cx.new(|cx| BarSizes::new(window, cx)),
+            icons: cx.new(|cx| motions::Icons::new(window, cx)),
             clips: cx.new(|cx| clips::Page::new(window, cx)),
             energy: crate::energy::keeper(cx)
                 .map(|keeper| cx.new(|cx| energy::Page::new(keeper, window, cx))),
@@ -384,7 +386,7 @@ impl Render for SettingsView {
             Page::Bar => self.bar(&settings, cx),
             Page::Screens => scales::page(window, cx),
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
-            Page::Motions => motions::page(&settings, cx),
+            Page::Motions => motions::page(&settings, &self.icons, cx),
             Page::Shortcuts => vec![self.keyboard.clone().into_any_element()],
             Page::Clipboard => vec![self.clips.clone().into_any_element()],
             Page::Power => {

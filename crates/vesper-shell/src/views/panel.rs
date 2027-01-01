@@ -49,10 +49,15 @@ pub struct Panels(Option<Open>);
 impl Global for Panels {}
 
 /// Where a panel goes.
+#[derive(Clone, Copy)]
 pub struct Place {
     pub button: Bounds<Pixels>,
     pub position: Position,
     pub shape: Shape,
+    /// How high the bar is, which is not all of its window when its icons grow.
+    pub height: Pixels,
+    /// What sticks out of the bar there.
+    pub out: Pixels,
 }
 
 /// Whether the bar of `window` has that panel open.
@@ -160,6 +165,11 @@ pub fn left(place: &Place, width: Pixels, bar: &Window) -> Pixels {
 /// The popup of a bar. With `grab` it takes the keyboard, and a click out of it closes it.
 pub fn options(place: &Place, panel: Size<Pixels>, bar: &Window, grab: bool) -> WindowOptions {
     let left = left(place, panel.width, bar);
+    let taken = place.height + place.out;
+    let top = match place.position {
+        Position::Top => px(0.0),
+        Position::Bottom => bar.viewport_size().height - taken,
+    };
     let (anchor, gravity) = match place.position {
         Position::Top => (PopupAnchor::BottomLeft, PopupGravity::BottomRight),
         Position::Bottom => (PopupAnchor::TopLeft, PopupGravity::TopRight),
@@ -179,10 +189,7 @@ pub fn options(place: &Place, panel: Size<Pixels>, bar: &Window, grab: bool) -> 
         window_background: WindowBackgroundAppearance::Transparent,
         kind: WindowKind::AnchoredPopup(PopupOptions {
             parent: bar.window_handle(),
-            anchor_rect: Bounds::new(
-                point(left, px(0.0)),
-                size(px(1.0), bar.viewport_size().height),
-            ),
+            anchor_rect: Bounds::new(point(left, top), size(px(1.0), taken)),
             anchor,
             gravity,
             // The shadow may leave the screen; the panel never does.
