@@ -15,6 +15,7 @@ mod motions;
 mod network;
 mod notices;
 mod pointers;
+mod printers;
 mod programs;
 mod region;
 mod screens;
@@ -74,6 +75,7 @@ pub enum Page {
     Sound,
     Keyboard,
     Pointers,
+    Printers,
     Power,
     Appearance,
     Bar,
@@ -104,6 +106,7 @@ const GROUPS: [(&str, &[Page]); 6] = [
             Page::Sound,
             Page::Keyboard,
             Page::Pointers,
+            Page::Printers,
             Page::Power,
         ],
     ),
@@ -131,7 +134,9 @@ impl Page {
         let vesper = desktop::is_vesper(cx);
         let pages = GROUPS.into_iter().flat_map(|(_, pages)| pages);
         let pages = pages.copied();
-        pages.filter(move |page| vesper || !page.only_in_vesper())
+        // Without CUPS there is nothing to change.
+        let works = |page: &Page| *page != Page::Printers || vesper_system::printers::are_there();
+        pages.filter(move |page| (vesper || !page.only_in_vesper()) && works(page))
     }
 
     /// What only the compositor of Vesper does.
@@ -140,6 +145,7 @@ impl Page {
             self,
             Page::Network
                 | Page::Bluetooth
+                | Page::Printers
                 | Page::Appearance
                 | Page::Bar
                 | Page::Motions
@@ -165,6 +171,7 @@ impl Page {
             Page::About => t!("about.title"),
             Page::Keyboard => t!("keyboard.title"),
             Page::Pointers => t!("pointers.title"),
+            Page::Printers => t!("printers.title"),
             Page::Power => t!("settings.power"),
             Page::Appearance => t!("settings.appearance"),
             Page::Bar => t!("settings.bar"),
@@ -193,6 +200,7 @@ impl Page {
             Page::About => t!("about.about"),
             Page::Keyboard => t!("keyboard.about"),
             Page::Pointers => t!("pointers.about"),
+            Page::Printers => t!("printers.about"),
             Page::Power => t!("launcher.about_power"),
             Page::Appearance => t!("launcher.about_appearance"),
             Page::Bar => t!("launcher.about_bar"),
@@ -217,6 +225,7 @@ impl Page {
             Page::Programs => IconName::AppWindow,
             Page::Region => IconName::Clock,
             Page::Access => IconName::Accessibility,
+            Page::Printers => IconName::Printer,
             Page::About => IconName::Info,
             Page::Keyboard => IconName::Keyboard,
             Page::Pointers => IconName::Mouse,
@@ -244,6 +253,7 @@ impl Page {
             Page::Programs => &programs::WORDS,
             Page::Region => &region::WORDS,
             Page::Access => &access::WORDS,
+            Page::Printers => &printers::WORDS,
             Page::About => &about::WORDS,
             Page::Keyboard => &keyboard::WORDS,
             Page::Pointers => &pointers::WORDS,
@@ -420,6 +430,7 @@ struct SettingsView {
     notices: Option<Entity<notices::Page>>,
     /// These read the computer, so they are made the first time that they are seen.
     screens: Option<Entity<screens::Page>>,
+    printers: Option<Entity<printers::Page>>,
     network: Option<Entity<network::Page>>,
     bluetooth: Option<Entity<bluetooth::Page>>,
     programs: Option<Entity<programs::Page>>,
@@ -490,6 +501,7 @@ impl SettingsView {
             sounds: sounds::Page::new(window, cx),
             notices: notices::Page::new(window, cx),
             screens: None,
+            printers: None,
             network: None,
             bluetooth: None,
             programs: None,
@@ -510,6 +522,9 @@ impl SettingsView {
         match page {
             Page::Screens if self.screens.is_none() => {
                 self.screens = Some(cx.new(|cx| screens::Page::new(window, cx)));
+            }
+            Page::Printers if self.printers.is_none() => {
+                self.printers = Some(cx.new(printers::Page::new));
             }
             Page::Network if self.network.is_none() => {
                 self.network = network::Page::new(window, cx);
@@ -756,6 +771,7 @@ impl Render for SettingsView {
             Page::Bluetooth => one(&self.bluetooth),
             Page::Programs => one(&self.programs),
             Page::Access => access::page(&settings, cx),
+            Page::Printers => one(&self.printers),
             Page::About => one(&self.about),
             Page::Region => {
                 let language = SearchableSelect::new("language", &self.language);
@@ -917,6 +933,15 @@ fn note(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .text_size(px(metrics::PANEL_SECTION_TEXT))
         .text_color(cx.palette().fg_muted)
         .child(text.into())
+        .into_any_element()
+}
+
+/// Under what the administrator did not allow.
+fn not_changed(cx: &App) -> AnyElement {
+    div()
+        .text_size(px(metrics::PANEL_SECTION_TEXT))
+        .text_color(cx.palette().danger)
+        .child(t!("settings.not_changed").into_owned())
         .into_any_element()
 }
 

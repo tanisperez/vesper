@@ -46,7 +46,7 @@ where
         path: path.as_str(),
         interface: USER,
     };
-    bus.call(user, method, body).await.map(drop)
+    bus.call_allowed(user, method, body).await
 }
 
 pub async fn rename(login: &str, name: &str) -> zbus::Result<()> {

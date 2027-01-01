@@ -71,6 +71,7 @@ These are the ones of Arch Linux, tried on a CachyOS without a desktop:
 | `xdg-desktop-portal-gtk`, `xdg-desktop-portal-wlr` | The dialogs to choose a file, and sharing the screen |
 | `polkit-kde-agent` | It asks for the password of the administrator |
 | `plasma-integration` | Optional: the colors of Vesper in the Qt programs |
+| `cups`, `avahi` | Optional: the printers, with their page in the settings |
 
 The network, Bluetooth, the sound and the battery come from NetworkManager, BlueZ, PipeWire or PulseAudio, and UPower
 with power-profiles-daemon. What is not there has no icon in the bar.

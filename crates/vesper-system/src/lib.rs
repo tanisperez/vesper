@@ -22,6 +22,7 @@ pub mod password;
 pub mod pictures;
 pub mod players;
 pub mod power;
+pub mod printers;
 pub mod recents;
 pub mod session;
 pub mod sound;

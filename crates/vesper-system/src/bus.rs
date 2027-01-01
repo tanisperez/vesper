@@ -9,6 +9,7 @@ use async_channel::{Receiver, Sender};
 use futures_util::StreamExt as _;
 use futures_util::future::{BoxFuture, Either, select};
 use futures_util::stream::select_all;
+use zbus::proxy::MethodFlags;
 use zbus::{
     Connection, DynamicType, MatchRule, Message, MessageStream, OwnedObjectPath, OwnedVariant,
     Variant,
@@ -83,6 +84,28 @@ impl Bus {
         self.0
             .call_method(Some(service), path, Some(interface), method, body)
             .await
+    }
+
+    /// The same for what the administrator may have to allow, whose password is asked for. It waits for the user.
+    /// For the services that have nothing in `body` to say so.
+    pub async fn call_allowed<B>(
+        &self,
+        object: Object<'_>,
+        method: &str,
+        body: &B,
+    ) -> zbus::Result<()>
+    where
+        B: serde::Serialize + DynamicType + Sync,
+    {
+        let Object {
+            service,
+            path,
+            interface,
+        } = object;
+        let proxy = zbus::Proxy::new(&self.0, service, path, interface).await?;
+        let flags = MethodFlags::ALLOW_INTERACTIVE_AUTH;
+        let answer = proxy.call_with_flags::<_, _, ()>(method, flags, body).await;
+        answer.map(drop)
     }
 
     /// Empty when the service does not run or has no such object.

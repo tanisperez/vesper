@@ -9,7 +9,7 @@ use telaio_ui::components::LabeledRow;
 use vesper_system::computer::{self, Answer, Time};
 
 use super::controls::{Choice, halo};
-use super::part;
+use super::{not_changed, part};
 use crate::state::settings::Settings;
 
 /// What the search of the settings finds here.
@@ -27,6 +27,8 @@ const SECOND: &str = "second";
 pub struct Page {
     /// None until it is read, and without its service.
     time: Option<Time>,
+    /// The last change was not accepted.
+    failed: bool,
     zone: Entity<Choice>,
     hours: Entity<Choice>,
     week: Entity<Choice>,
@@ -83,6 +85,7 @@ impl Page {
         };
         let page = Self {
             time: None,
+            failed: false,
             zone: Choice::free("zone", true, change, window, cx),
             hours: pair(
                 "clock-hours",
@@ -141,10 +144,14 @@ impl Page {
     ) {
         let done = cx.background_spawn(set);
         cx.spawn_in(window, async move |page, cx| {
-            if let Err(error) = done.await {
+            let done = done.await;
+            if let Err(error) = &done {
                 log::warn!("the clock of the computer stays as it was: {error}");
             }
-            let _ = page.update_in(cx, |page, window, cx| page.read(window, cx));
+            let _ = page.update_in(cx, |page, window, cx| {
+                page.failed = done.is_err();
+                page.read(window, cx);
+            });
         })
         .detach();
     }
@@ -169,6 +176,7 @@ impl Page {
         v_flex()
             .gap(px(18.0))
             .children(time)
+            .children(self.failed.then(|| not_changed(cx)))
             .child(part(
                 t!("region.region"),
                 [

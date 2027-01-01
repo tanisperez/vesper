@@ -357,3 +357,8 @@ settings.search_nothing:
   es: "Ninguna página lo tiene"
   gl: "Ningunha páxina o ten"
   it: "Nessuna pagina lo contiene"
+settings.not_changed:
+  en: "It was not changed. The administrator has to allow it."
+  es: "No se ha cambiado. Tiene que permitirlo el administrador."
+  gl: "Non se cambiou. Ten que permitilo o administrador."
+  it: "Non è stato modificato. L'amministratore deve consentirlo."

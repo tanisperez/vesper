@@ -10,7 +10,7 @@ use telaio_ui::PaletteExt as _;
 use telaio_ui::components::{LabeledRow, SecondaryButton};
 use vesper_system::computer::{self, Computer};
 
-use super::part;
+use super::{not_changed, part};
 use crate::theme::metrics;
 use crate::views::field;
 
@@ -30,6 +30,8 @@ pub struct Page {
     name: Entity<InputState>,
     /// The administrator is being asked.
     renaming: bool,
+    /// The last name was not accepted.
+    failed: bool,
 }
 
 /// `16 GB`, with one decimal when it is small.
@@ -76,6 +78,7 @@ impl Page {
             computer: None,
             name,
             renaming: false,
+            failed: false,
         };
         page.read(window, cx);
         page
@@ -113,10 +116,14 @@ impl Page {
         cx.notify();
         let done = cx.background_spawn(async move { computer::rename(&name).await });
         cx.spawn_in(window, async move |page, cx| {
-            if let Err(error) = done.await {
+            let done = done.await;
+            if let Err(error) = &done {
                 log::warn!("the computer keeps its name: {error}");
             }
-            let _ = page.update_in(cx, |page, window, cx| page.read(window, cx));
+            let _ = page.update_in(cx, |page, window, cx| {
+                page.failed = done.is_err();
+                page.read(window, cx);
+            });
         })
         .detach();
     }
@@ -171,6 +178,7 @@ impl Render for Page {
                     cx,
                 ))
             })
+            .children(self.failed.then(|| not_changed(cx)))
     }
 }
 

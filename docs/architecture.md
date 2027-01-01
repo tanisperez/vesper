@@ -220,6 +220,8 @@ bars. The services wait for the changes to be told and never ask from time to ti
   applications follow them too. A kind of file, such as the pictures, is many types: a change moves the ones that
   opened with the same application, and the ones that the user gave to another stay. `xdg-mime` says what opens a type
   that no list has.
+- **Printers**: `printers` runs the programs of CUPS, and its page is only there when they are. The ones near are asked
+  for when the user wants to add one, never before. Only the ones that speak IPP are offered, which need no driver.
 - **Computer**: the zone, the clock from the network and the name are of `timedated` and `hostnamed`, which ask for
   the password of the administrator. They are read when their page opens, and again after each change.
 
