@@ -34,8 +34,8 @@ use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::selection::ext_data_control::DataControlState;
 use smithay::wayland::selection::primary_selection::PrimarySelectionState;
 use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
-use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
+use smithay::wayland::shell::xdg::{PopupSurface, XdgShellState};
 use smithay::wayland::shm::ShmState;
 use smithay::wayland::single_pixel_buffer::SinglePixelBufferState;
 use smithay::wayland::socket::ListeningSocketSource;
@@ -59,7 +59,7 @@ use crate::lock::Lock;
 use crate::render::Painter;
 use crate::rest::Rest;
 use crate::session::Session;
-use crate::windows::Managed;
+use crate::windows::{Desktop, Managed};
 
 /// What is known of each program that connects.
 #[derive(Default)]
@@ -126,7 +126,7 @@ pub struct Vesper {
     pub last_window: u32,
     /// The numbers of the windows, the last used first.
     pub recent: Vec<u32>,
-    pub desktops: usize,
+    pub desktops: Vec<Desktop>,
     pub desktop: usize,
     /// Where the window that is being dragged would go.
     pub preview: Option<(Zone, Rectangle<i32, Logical>)>,
@@ -138,6 +138,8 @@ pub struct Vesper {
     pub link: Link,
     pub lock: Lock,
     pub popups: PopupManager,
+    /// The open menus that have the keyboard.
+    pub menus: Vec<PopupSurface>,
     pub lists: Lists,
     pub captures: Captures,
 
@@ -170,8 +172,6 @@ pub struct Vesper {
     _globals: Globals,
 }
 
-/// The mockups have three.
-const DESKTOPS: usize = 3;
 const REPEAT_DELAY: i32 = 400;
 const REPEAT_RATE: i32 = 30;
 
@@ -249,7 +249,7 @@ impl Vesper {
             windows: Vec::new(),
             last_window: 0,
             recent: Vec::new(),
-            desktops: DESKTOPS,
+            desktops: Desktop::initial(),
             desktop: 0,
             preview: None,
             splits: Vec::new(),
@@ -258,6 +258,7 @@ impl Vesper {
             link: Link::default(),
             lock: Lock::default(),
             popups: PopupManager::default(),
+            menus: Vec::new(),
             lists: Lists::new(&dh),
             captures: Captures::new(&dh),
             seat,
@@ -302,6 +303,7 @@ impl Vesper {
     pub fn after_events(&mut self) {
         self.space.refresh();
         self.popups.cleanup();
+        self.after_menus();
         self.awake.retain(smithay::utils::IsAlive::alive);
         let kept_on = self.is_kept_on();
         self.idle.set_is_inhibited(kept_on);
@@ -310,6 +312,16 @@ impl Vesper {
         self.tell_lists();
         if let Err(error) = self.display.flush_clients() {
             log::warn!("could not answer the programs: {error}");
+        }
+    }
+
+    /// The window in use gets the keyboard again when the last menu closes. Smithay would leave it to who opened the
+    /// menu, which may be the bar.
+    fn after_menus(&mut self) {
+        let before = self.menus.len();
+        self.menus.retain(PopupSurface::alive);
+        if before > 0 && self.menus.is_empty() {
+            self.focus_active();
         }
     }
 

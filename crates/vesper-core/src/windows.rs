@@ -48,6 +48,12 @@ pub fn marks(desktops: &[Desktop]) -> Vec<String> {
     marks.collect()
 }
 
+/// The name of the desktop at `place`, or nothing when it only has its number.
+pub fn own_name(place: usize, desktop: &Desktop) -> Option<&str> {
+    let name = desktop.name.trim();
+    (!name.is_empty() && name.parse() != Ok(place + 1)).then_some(name)
+}
+
 /// What a click asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Click {

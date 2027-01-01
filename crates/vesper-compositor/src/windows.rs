@@ -4,6 +4,7 @@
 //! `recent` that is there.
 
 use std::cell::Cell;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use smithay::desktop::{Space, Window, WindowSurface, layer_map_for_output};
 use smithay::output::Output;
@@ -13,6 +14,7 @@ use smithay::utils::{Logical, Point, SERIAL_COUNTER, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::seat::WaylandFocus as _;
 use smithay::wayland::shell::xdg::{SurfaceCachedState, XdgToplevelSurfaceData};
+use vesper_core::desktops::{INITIAL, MOST, Named, destinations};
 use vesper_core::layout::{self, Area, Arrow, Edges, Split, Zone};
 
 use crate::choosing::Choosing;
@@ -24,6 +26,31 @@ use crate::state::{Vesper, rectangle};
 pub const TITLE_BAR: i32 = 40;
 /// How far from the window the pointer takes its edge.
 pub const BORDER: i32 = 8;
+
+/// A virtual desktop.
+#[derive(Debug)]
+pub struct Desktop {
+    /// Never used twice.
+    pub id: u32,
+    /// Empty when it only has its number.
+    pub name: String,
+}
+
+impl Desktop {
+    fn next_id() -> u32 {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// The ones of a session until the shell says which ones it wants.
+    pub fn initial() -> Vec<Self> {
+        let desktop = |_| Self {
+            id: Self::next_id(),
+            name: String::new(),
+        };
+        (0..INITIAL).map(desktop).collect()
+    }
+}
 
 /// How a window is on its screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -391,10 +418,16 @@ impl Vesper {
     }
 
     pub fn show_desktop(&mut self, desktop: usize) {
-        if desktop >= self.desktops || desktop == self.desktop {
+        if desktop >= self.desktops.len() || desktop == self.desktop {
             return;
         }
         self.desktop = desktop;
+        self.show_windows();
+        self.look_under_pointer();
+    }
+
+    /// Puts the windows of the desktop in use on the screen, and only them.
+    fn show_windows(&mut self) {
         let shown: Vec<_> = self.space.elements().cloned().collect();
         for window in shown {
             self.space.unmap_elem(&window);
@@ -405,12 +438,46 @@ impl Vesper {
             self.map(id);
         }
         self.focus_active();
-        self.look_under_pointer();
+    }
+
+    /// Changes the desktops, with their windows.
+    pub fn set_desktops(&mut self, now: &[Named]) {
+        let now = &now[..now.len().min(MOST)];
+        if now.is_empty() {
+            return;
+        }
+        let count = self.desktops.len();
+        let places = destinations(count, now);
+        let mut before: Vec<Option<Desktop>> = self.desktops.drain(..).map(Some).collect();
+        for named in now {
+            let was = named.was.and_then(|was| before.get_mut(was)?.take());
+            self.desktops.push(Desktop {
+                id: was.map_or_else(Desktop::next_id, |desktop| desktop.id),
+                name: named.name.clone(),
+            });
+        }
+        let place = |desktop: usize| places.get(desktop).copied().unwrap_or_default();
+        let stays =
+            |desktop: usize| now.get(place(desktop)).and_then(|now| now.was) == Some(desktop);
+        for managed in &mut self.windows {
+            managed.desktop = place(managed.desktop);
+        }
+        self.splits.retain_mut(|(_, desktop, _)| {
+            let stays = stays(*desktop);
+            *desktop = place(*desktop);
+            stays
+        });
+        self.desktop = place(self.desktop);
+        // The one in use may have the windows of one that is gone.
+        if !(0..count).all(stays) {
+            self.show_windows();
+            self.look_under_pointer();
+        }
     }
 
     /// Takes the window in use to another desktop, and goes with it.
     pub fn move_to_desktop(&mut self, id: u32, desktop: usize) {
-        if desktop >= self.desktops {
+        if desktop >= self.desktops.len() {
             return;
         }
         if let Some(managed) = self.managed_mut(id) {

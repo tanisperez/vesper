@@ -1,5 +1,7 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
+mod desktops;
+
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
@@ -19,6 +21,7 @@ use telaio_ui::components::{
 use telaio_ui::{PaletteExt as _, ThemeChoice};
 use vesper_core::bar::{Position, Shape};
 
+use self::desktops::Desktops;
 use crate::state::locale::LanguageChoice;
 use crate::state::looks::LooksChoice;
 use crate::state::settings::{Settings, language_key};
@@ -39,16 +42,23 @@ impl Global for Opened {}
 pub enum Page {
     Appearance,
     Bar,
+    Desktops,
     Power,
 }
 
 impl Page {
-    const ALL: [Page; 3] = [Page::Appearance, Page::Bar, Page::Power];
+    const ALL: [Page; 4] = [Page::Appearance, Page::Bar, Page::Desktops, Page::Power];
+
+    /// What only the compositor of Vesper does.
+    fn only_in_vesper(self) -> bool {
+        !matches!(self, Page::Appearance | Page::Bar)
+    }
 
     fn name(self) -> String {
         match self {
             Page::Appearance => t!("settings.appearance"),
             Page::Bar => t!("settings.bar"),
+            Page::Desktops => t!("settings.desktops"),
             Page::Power => t!("settings.power"),
         }
         .into_owned()
@@ -58,6 +68,7 @@ impl Page {
         match self {
             Page::Appearance => IconName::Sun,
             Page::Bar => IconName::Minus,
+            Page::Desktops => IconName::LayoutGrid,
             Page::Power => IconName::BatteryFull,
         }
     }
@@ -74,21 +85,29 @@ pub fn icon(pixels: f32, cx: &App) -> Option<Arc<RenderImage>> {
 
 /// Opens the window, or brings it to the front.
 pub fn open(cx: &mut App) {
-    open_at(Page::Appearance, false, cx);
+    open_at(Page::Appearance, None, cx);
 }
 
 /// The same, at one of its pages.
 pub fn open_page(page: Page, cx: &mut App) {
-    open_at(page, true, cx);
+    open_at(page, Some(None), cx);
 }
 
-/// An open window only changes of page when `turn` says so.
-fn open_at(page: Page, turn: bool, cx: &mut App) {
+/// The page of the desktops, with the name of one ready to change.
+pub fn open_desktop(place: usize, cx: &mut App) {
+    open_at(Page::Desktops, Some(Some(place)), cx);
+}
+
+/// An open window only changes of page with `turn`, which may say the desktop to name.
+fn open_at(page: Page, turn: Option<Option<usize>>, cx: &mut App) {
     if let Some((opened, view)) = cx.default_global::<Opened>().0.clone() {
         let shown = opened.update(cx, |_, window, cx| {
             window.activate_window();
-            if turn {
-                let _ = view.update(cx, |view, cx| view.show(page, cx));
+            if let Some(desktop) = turn {
+                let _ = view.update(cx, |view, cx| {
+                    view.show(page, cx);
+                    view.edit(desktop, window, cx);
+                });
             }
         });
         if shown.is_ok() {
@@ -113,6 +132,7 @@ fn open_at(page: Page, turn: bool, cx: &mut App) {
             cx.global::<Settings>().theme == ThemeChoice::System
         });
         let view = cx.new(|cx| SettingsView::new(page, window, cx));
+        view.update(cx, |view, cx| view.edit(turn.flatten(), window, cx));
         if let Some(own) = window.window_handle().downcast::<Root>() {
             cx.default_global::<Opened>().0 = Some((own, view.downgrade()));
         }
@@ -130,6 +150,7 @@ struct SettingsView {
     page: Page,
     icon: Option<Arc<RenderImage>>,
     language: SelectHandle,
+    desktops: Entity<Desktops>,
     scroll: ScrollHandle,
     _picked: Subscription,
 }
@@ -152,6 +173,7 @@ impl SettingsView {
             page,
             icon: icon(2.0 * metrics::SETTINGS_ICON, cx),
             language,
+            desktops: cx.new(|cx| Desktops::new(window, cx)),
             scroll: ScrollHandle::new(),
             _picked: picked,
         }
@@ -163,13 +185,19 @@ impl SettingsView {
         cx.notify();
     }
 
+    fn edit(&self, desktop: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(place) = desktop {
+            self.desktops
+                .update(cx, |desktops, cx| desktops.edit(place, window, cx));
+        }
+    }
+
     fn pages(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
         let palette = cx.palette();
-        // Another desktop turns the screens off by itself.
         let vesper = desktop::is_vesper(cx);
         let pages = Page::ALL
             .into_iter()
-            .filter(|page| vesper || *page != Page::Power);
+            .filter(|page| vesper || !page.only_in_vesper());
         let pages = pages.map(|page| {
             let selected = page == self.page;
             h_flex()
@@ -318,11 +346,7 @@ impl SettingsView {
                 ],
                 cx,
             ),
-            div()
-                .text_size(px(metrics::PANEL_SECTION_TEXT))
-                .text_color(palette.fg_muted)
-                .child(t!("settings.power_about").into_owned())
-                .into_any_element(),
+            note(t!("settings.power_about"), cx),
         ]
     }
 }
@@ -334,7 +358,12 @@ impl Render for SettingsView {
         let parts = match self.page {
             Page::Appearance => self.appearance(&settings, cx),
             Page::Bar => self.bar(&settings, cx),
+            Page::Desktops => vec![self.desktops.clone().into_any_element()],
             Page::Power => self.power(&settings, cx),
+        };
+        let action = match self.page {
+            Page::Desktops => Some(desktops::add_button(cx)),
+            _ => None,
         };
         let icon = self.icon.clone();
         let title = window::title_bar(window, cx)
@@ -361,10 +390,17 @@ impl Render for SettingsView {
             .py(px(24.0))
             .gap(px(18.0))
             .child(
-                div()
-                    .text_size(px(18.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(self.page.name()),
+                h_flex()
+                    .flex_none()
+                    .min_h(px(metrics::SETTINGS_HEADING))
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_size(px(18.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(self.page.name()),
+                    )
+                    .children(action),
             )
             // Without it a low window would press the parts instead of scrolling.
             .children(parts.into_iter().map(|part| div().flex_none().child(part)));
@@ -428,6 +464,15 @@ fn section(
         .gap(px(10.0))
         .child(SectionHeading::new(title).description(about))
         .child(content)
+        .into_any_element()
+}
+
+/// What a page says under its settings.
+fn note(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+    div()
+        .text_size(px(metrics::PANEL_SECTION_TEXT))
+        .text_color(cx.palette().fg_muted)
+        .child(text.into())
         .into_any_element()
 }
 

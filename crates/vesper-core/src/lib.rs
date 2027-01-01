@@ -6,6 +6,7 @@ pub mod bluetooth;
 pub mod calendar;
 pub mod choosing;
 pub mod clock;
+pub mod desktops;
 pub mod entry;
 pub mod kdeglobals;
 pub mod layout;

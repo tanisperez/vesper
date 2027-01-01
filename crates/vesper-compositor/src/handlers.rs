@@ -407,7 +407,7 @@ impl XdgShellHandler for Vesper {
 impl Vesper {
     /// Gives the keyboard to a menu, which closes with a click out of it.
     fn give_popup(&mut self, surface: PopupSurface, serial: Serial) {
-        let popup = PopupKind::Xdg(surface);
+        let popup = PopupKind::Xdg(surface.clone());
         let Ok(root) = find_popup_root_surface(&popup) else {
             return;
         };
@@ -438,6 +438,7 @@ impl Vesper {
             return;
         }
         pointer.set_grab(self, PopupPointerGrab::new(&grab), serial, Focus::Keep);
+        self.menus.push(surface);
     }
 }
 

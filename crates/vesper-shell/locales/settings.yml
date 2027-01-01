@@ -161,3 +161,40 @@ settings.never:
   es: "Nunca"
   gl: "Nunca"
   it: "Mai"
+
+# The page of the desktops.
+settings.desktops:
+  en: "Desktops"
+  es: "Escritorios"
+  gl: "Escritorios"
+  it: "Desktop"
+settings.desktops_about:
+  en: "Drag them to change their order, up to nine. When one is removed, its windows go to the one before it."
+  es: "Se arrastran para cambiar el orden, hasta nueve. Al quitar uno, sus ventanas pasan al anterior."
+  gl: "Arrástranse para cambiar a orde, ata nove. Ao quitar un, as súas xanelas pasan ao anterior."
+  it: "Si trascinano per cambiare l'ordine, fino a nove. Quando se ne rimuove uno, le sue finestre passano al precedente."
+settings.remove_desktop:
+  en: "Remove %{name}"
+  es: "Quitar %{name}"
+  gl: "Quitar %{name}"
+  it: "Rimuovi %{name}"
+settings.in_the_bar:
+  en: "In the bar"
+  es: "En la barra"
+  gl: "Na barra"
+  it: "Nella barra"
+settings.in_the_bar_about:
+  en: "The name always shows when the pointer rests on the number"
+  es: "El nombre se ve siempre al pasar el ratón por el número"
+  gl: "O nome vese sempre ao pasar o rato polo número"
+  it: "Il nome si vede sempre passando il mouse sul numero"
+settings.numbers:
+  en: "Numbers"
+  es: "Números"
+  gl: "Números"
+  it: "Numeri"
+settings.names:
+  en: "Names"
+  es: "Nombres"
+  gl: "Nomes"
+  it: "Nomi"

@@ -8,6 +8,7 @@ use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Position, Shape};
+use vesper_core::desktops::{self, INITIAL};
 use vesper_core::shortcuts::{Command, Keys, Shortcuts};
 
 use super::looks::LooksChoice;
@@ -51,6 +52,10 @@ pub struct Settings {
     /// The ones of the start menu, in order.
     pub start: Vec<String>,
     pub shortcuts: Shortcuts,
+    /// The names of the desktops of Vesper, in order. An empty one is called by its number.
+    pub desktops: Vec<String>,
+    /// Whether the bar shows their names, and not their numbers.
+    pub desktop_names: bool,
 }
 
 impl Default for Settings {
@@ -72,6 +77,8 @@ impl Default for Settings {
                 .map(|id| id.to_string())
                 .collect(),
             shortcuts: Shortcuts::default(),
+            desktops: vec![String::new(); INITIAL],
+            desktop_names: false,
         }
     }
 }
@@ -159,6 +166,17 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             set(power, "lock", settings.lock_when_off);
         }
     }
+    let desktops = |settings: &Settings| (settings.desktops.clone(), settings.desktop_names);
+    if desktops(&old) != desktops(settings)
+        && let Some(desktops) = table(root, "desktops")
+    {
+        if old.desktops != settings.desktops {
+            set(desktops, "names", list(settings.desktops.iter()));
+        }
+        if old.desktop_names != settings.desktop_names {
+            set(desktops, "show_names", settings.desktop_names);
+        }
+    }
     if old.shortcuts != settings.shortcuts
         && let Some(table) = table(root, "shortcuts")
     {
@@ -242,6 +260,12 @@ fn parse(text: &str) -> Settings {
     };
     let pinned = ids(of_bar("pinned"));
     let start = ids(table.get("start").and_then(|start| start.get("pinned")));
+    let desktops = table.get("desktops").and_then(toml::Value::as_table);
+    let of_desktops = |key: &str| desktops.and_then(|desktops| desktops.get(key));
+    let mut names = ids(of_desktops("names")).filter(|names| !names.is_empty());
+    if let Some(names) = &mut names {
+        names.truncate(desktops::MOST);
+    }
     Settings {
         language: value("language")
             .and_then(LanguageChoice::parse)
@@ -274,6 +298,10 @@ fn parse(text: &str) -> Settings {
             .get("shortcuts")
             .and_then(toml::Value::as_table)
             .map_or(defaults.shortcuts, shortcuts),
+        desktops: names.unwrap_or(defaults.desktops),
+        desktop_names: of_desktops("show_names")
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(defaults.desktop_names),
     }
 }
 
@@ -368,6 +396,8 @@ lock = false
             position: Position::Bottom,
             shape: Shape::Floating,
             pinned: vec!["b".to_string(), "a".to_string()],
+            desktops: vec!["Work".to_string(), String::new()],
+            desktop_names: true,
             ..Settings::default()
         };
         for old in ["", "bar = 3\ntheme = 1", "bar = { shape = \"full\" }"] {

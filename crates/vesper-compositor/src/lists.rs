@@ -40,6 +40,24 @@ struct Told {
     outputs: Vec<Output>,
 }
 
+/// What was told of a desktop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ToldDesktop {
+    id: u32,
+    name: String,
+    place: usize,
+    active: bool,
+}
+
+impl ToldDesktop {
+    fn state(&self) -> DesktopState {
+        match self.active {
+            true => DesktopState::Active,
+            false => DesktopState::empty(),
+        }
+    }
+}
+
 struct Listener {
     manager: ZwlrForeignToplevelManagerV1,
     windows: HashMap<u32, (ZwlrForeignToplevelHandleV1, Told)>,
@@ -48,9 +66,7 @@ struct Listener {
 struct Watcher {
     manager: ExtWorkspaceManagerV1,
     group: ExtWorkspaceGroupHandleV1,
-    desktops: Vec<ExtWorkspaceHandleV1>,
-    /// The desktop in use that was told, and the screens.
-    told: Option<usize>,
+    desktops: Vec<(ExtWorkspaceHandleV1, ToldDesktop)>,
     outputs: Vec<Output>,
 }
 
@@ -58,7 +74,7 @@ pub struct Lists {
     listeners: Vec<Listener>,
     watchers: Vec<Watcher>,
     /// What a program asked of the desktops, until it says that it is all.
-    asked: HashMap<ClientId, usize>,
+    asked: HashMap<ClientId, u32>,
 }
 
 impl Lists {
@@ -211,13 +227,28 @@ impl Vesper {
         *old = new.clone();
     }
 
+    fn desktops_now(&self) -> Vec<ToldDesktop> {
+        let desktops = self.desktops.iter().enumerate();
+        let told = desktops.map(|(place, desktop)| ToldDesktop {
+            id: desktop.id,
+            name: match desktop.name.trim() {
+                "" => (place + 1).to_string(),
+                name => name.to_string(),
+            },
+            place,
+            active: place == self.desktop,
+        });
+        told.collect()
+    }
+
     fn tell_desktops(&self, watcher: &mut Watcher) {
         let Some(client) = watcher.manager.client() else {
             return;
         };
         let outputs: Vec<Output> = self.space.outputs().cloned().collect();
-        let same = watcher.told == Some(self.desktop) && watcher.outputs == outputs;
-        if same && watcher.desktops.len() == self.desktops {
+        let now: Vec<ToldDesktop> = self.desktops_now();
+        let same = now.iter().eq(watcher.desktops.iter().map(|(_, told)| told));
+        if same && watcher.outputs == outputs {
             return;
         }
         for output in outputs
@@ -237,34 +268,51 @@ impl Vesper {
                 watcher.group.output_leave(&output);
             }
         }
-        for number in watcher.desktops.len()..self.desktops {
+        watcher.desktops.retain(|(handle, told)| {
+            let stays = now.iter().any(|desktop| desktop.id == told.id);
+            if !stays {
+                watcher.group.workspace_leave(handle);
+                handle.removed();
+            }
+            stays
+        });
+        for desktop in now {
+            let place = desktop.place;
+            let known = watcher.desktops.iter_mut();
+            let known = known.into_iter().find(|(_, told)| told.id == desktop.id);
+            if let Some((handle, told)) = known {
+                if told.name != desktop.name {
+                    handle.name(desktop.name.clone());
+                }
+                if told.place != place {
+                    handle.coordinates(bytes(&[place as u32]));
+                }
+                if told.active != desktop.active {
+                    handle.state(desktop.state());
+                }
+                *told = desktop;
+                continue;
+            }
             let version = watcher.manager.version();
-            let handle = client.create_resource::<ExtWorkspaceHandleV1, usize, Self>(
+            let handle = client.create_resource::<ExtWorkspaceHandleV1, u32, Self>(
                 &self.display,
                 version,
-                number,
+                desktop.id,
             );
             let Ok(handle) = handle else {
                 return;
             };
             watcher.manager.workspace(&handle);
-            handle.id(format!("vesper-{number}"));
-            handle.name((number + 1).to_string());
-            handle.coordinates(bytes(&[number as u32]));
+            handle.id(format!("vesper-{}", desktop.id));
+            handle.name(desktop.name.clone());
+            handle.coordinates(bytes(&[place as u32]));
             handle.capabilities(WorkspaceCapabilities::Activate);
-            handle.state(DesktopState::empty());
+            handle.state(desktop.state());
             watcher.group.workspace_enter(&handle);
-            watcher.desktops.push(handle);
+            watcher.desktops.push((handle, desktop));
         }
-        for (number, handle) in watcher.desktops.iter().enumerate() {
-            if watcher.told == Some(number) && number != self.desktop {
-                handle.state(DesktopState::empty());
-            } else if watcher.told != Some(number) && number == self.desktop {
-                handle.state(DesktopState::Active);
-            }
-        }
+        watcher.desktops.sort_by_key(|(_, told)| told.place);
         watcher.manager.done();
-        watcher.told = Some(self.desktop);
         watcher.outputs = outputs;
     }
 }
@@ -371,7 +419,6 @@ impl GlobalDispatch<ExtWorkspaceManagerV1, ()> for Vesper {
             manager,
             group,
             desktops: Vec::new(),
-            told: None,
             outputs: Vec::new(),
         });
     }
@@ -394,7 +441,10 @@ impl Dispatch<ExtWorkspaceManagerV1, ()> for Vesper {
         match request {
             ext_workspace_manager_v1::Request::Commit => {
                 if let Some(desktop) = state.lists.asked.remove(&client.id()) {
-                    state.show_desktop(desktop);
+                    let mut desktops = state.desktops.iter();
+                    if let Some(place) = desktops.position(|known| known.id == desktop) {
+                        state.show_desktop(place);
+                    }
                 }
             }
             ext_workspace_manager_v1::Request::Stop => {
@@ -422,18 +472,18 @@ impl Dispatch<ExtWorkspaceGroupHandleV1, ()> for Vesper {
     }
 }
 
-impl Dispatch<ExtWorkspaceHandleV1, usize> for Vesper {
+impl Dispatch<ExtWorkspaceHandleV1, u32> for Vesper {
     fn request(
         state: &mut Self,
         client: &Client,
         _: &ExtWorkspaceHandleV1,
         request: ext_workspace_handle_v1::Request,
-        number: &usize,
+        desktop: &u32,
         _: &DisplayHandle,
         _: &mut DataInit<'_, Self>,
     ) {
         if let ext_workspace_handle_v1::Request::Activate = request {
-            state.lists.asked.insert(client.id(), *number);
+            state.lists.asked.insert(client.id(), *desktop);
         }
     }
 }

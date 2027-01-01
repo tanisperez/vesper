@@ -23,9 +23,37 @@ const OPEN_AFTER: Duration = Duration::from_millis(400);
 /// How long it stays when the pointer goes away, enough to reach it.
 const CLOSE_AFTER: Duration = Duration::from_millis(180);
 
+/// What the pointer rests on, by its place in the bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    App(usize),
+    Desktop(usize),
+}
+
+impl Target {
+    fn name(self, tasks: &Tasks) -> Option<String> {
+        match self {
+            Target::App(index) => {
+                let item = tasks.bar.items().nth(index)?;
+                Some(item.shortcut.application.name.clone())
+            }
+            Target::Desktop(place) => {
+                let desktop = tasks.desktops.get(place)?;
+                Some(super::bar::desktop_name(place, desktop))
+            }
+        }
+    }
+
+    fn windows(self, tasks: &Tasks) -> Vec<(u64, bool)> {
+        match self {
+            Target::App(index) => tasks.bar.windows_at(index),
+            Target::Desktop(_) => Vec::new(),
+        }
+    }
+}
+
 struct Open {
-    /// The application, by its place in the bar.
-    index: usize,
+    target: Target,
     window: WindowHandle<Hint>,
 }
 
@@ -33,52 +61,52 @@ struct Open {
 #[derive(Default)]
 pub struct Hints {
     open: Option<Open>,
-    /// The bar and the application under the pointer.
-    wanted: Option<(WindowId, usize)>,
+    /// The bar and what is under the pointer.
+    wanted: Option<(WindowId, Target)>,
     /// What waits to open or to close it.
     waiting: Option<Task<()>>,
 }
 
 impl Global for Hints {}
 
-/// The pointer arrived at an application.
-pub fn enter(index: usize, place: Place, tasks: Entity<Tasks>, window: &Window, cx: &mut App) {
+/// The pointer arrived at an application or a desktop.
+pub fn enter(target: Target, place: Place, tasks: Entity<Tasks>, window: &Window, cx: &mut App) {
     if panel::any_open(cx) {
         return;
     }
     let bar = window.window_handle();
     let hints = cx.default_global::<Hints>();
-    hints.wanted = Some((bar.window_id(), index));
+    hints.wanted = Some((bar.window_id(), target));
     let wait = match &hints.open {
-        Some(open) if open.index == index => return hints.waiting = None,
+        Some(open) if open.target == target => return hints.waiting = None,
         Some(_) => Duration::ZERO,
         None => OPEN_AFTER,
     };
     let waiting = cx.spawn(async move |cx| {
         cx.background_executor().timer(wait).await;
         let wanted =
-            |cx: &mut App| cx.default_global::<Hints>().wanted == Some((bar.window_id(), index));
+            |cx: &mut App| cx.default_global::<Hints>().wanted == Some((bar.window_id(), target));
         if !cx.update(wanted) {
             return;
         }
         // Before it opens, because its size depends on them.
-        let asked = bar.update(cx, |_, window, cx| ask(index, tasks.read(cx), window, cx));
+        let asked = bar.update(cx, |_, window, cx| ask(target, tasks.read(cx), window, cx));
         let pictures = match asked {
             Ok(Some(pictures)) => pictures.await,
             _ => Vec::new(),
         };
         if cx.update(wanted) {
             let _ = bar.update(cx, |_, window, cx| {
-                open(index, pictures, &place, tasks, window, cx);
+                open(target, pictures, &place, tasks, window, cx);
             });
         }
     });
     cx.default_global::<Hints>().waiting = Some(waiting);
 }
 
-/// The pointer left an application, maybe for another one that it already reached.
-pub fn leave_app(index: usize, window: &Window, cx: &mut App) {
-    let left = (window.window_handle().window_id(), index);
+/// The pointer left one of them, maybe for another one that it already reached.
+pub fn leave_it(target: Target, window: &Window, cx: &mut App) {
+    let left = (window.window_handle().window_id(), target);
     if cx.default_global::<Hints>().wanted == Some(left) {
         leave(cx);
     }
@@ -127,8 +155,8 @@ pub fn close(cx: &mut App) {
 type Picture = Option<Arc<RenderImage>>;
 
 /// Asks for the pictures of the windows of an application. `None` when they are not going to show.
-fn ask(index: usize, tasks: &Tasks, bar: &Window, cx: &App) -> Option<Task<Vec<Picture>>> {
-    let windows = tasks.bar.windows_at(index);
+fn ask(target: Target, tasks: &Tasks, bar: &Window, cx: &App) -> Option<Task<Vec<Picture>>> {
+    let windows = target.windows(tasks);
     let screen = bar.display(cx).map(|screen| screen.bounds().size.width);
     let room = screen.unwrap_or(bar.viewport_size().width);
     if windows.len() < 2 || cards_size(windows.len()).width > room {
@@ -154,8 +182,26 @@ fn cards_size(count: usize) -> Size<Pixels> {
     size(px(count * width + gaps + around), px(height + around))
 }
 
+/// How wide a text of one line is.
+pub fn text_width(text: String, text_size: f32, weight: FontWeight, window: &Window) -> Pixels {
+    let run = TextRun {
+        len: text.len(),
+        font: Font {
+            weight,
+            ..font(telaio_ui::Fonts::default().ui_family)
+        },
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let system = window.text_system();
+    let line = system.shape_line(text.into(), px(text_size), &[run], None);
+    line.width()
+}
+
 fn open(
-    index: usize,
+    target: Target,
     pictures: Vec<Picture>,
     place: &Place,
     tasks: Entity<Tasks>,
@@ -163,33 +209,17 @@ fn open(
     cx: &mut App,
 ) {
     let shown = tasks.read(cx);
-    let Some(name) = shown
-        .bar
-        .items()
-        .nth(index)
-        .map(|item| item.shortcut.application.name.clone())
-    else {
+    let Some(name) = target.name(shown) else {
         return;
     };
-    let windows = shown.bar.windows_at(index).len();
+    let windows = target.windows(shown).len();
     // They may have changed meanwhile, and without any picture the list says more.
     let shows = pictures.len() == windows && pictures.iter().any(Option::is_some);
     let pictures = if shows { pictures } else { Vec::new() };
     let room = match windows {
         0 | 1 => {
-            let run = TextRun {
-                len: name.len(),
-                font: font(telaio_ui::Fonts::default().ui_family),
-                color: Hsla::default(),
-                background_color: None,
-                underline: None,
-                strikethrough: None,
-            };
-            let size = px(metrics::HINT_TEXT);
-            let line = bar
-                .text_system()
-                .shape_line(name.into(), size, &[run], None);
-            let width = line.width() + px(2.0 * (metrics::HINT_PADDING + 1.0));
+            let text = text_width(name, metrics::HINT_TEXT, FontWeight::NORMAL, bar);
+            let width = text + px(2.0 * (metrics::HINT_PADDING + 1.0));
             gpui_kit::size(width.ceil(), px(metrics::HINT_HEIGHT))
         }
         count if shows => cards_size(count),
@@ -207,7 +237,7 @@ fn open(
     let position = place.position;
     let options = panel::options(place, room, bar, false);
     let opened = cx.open_window(options, move |_, cx| {
-        cx.new(|cx| Hint::new(index, pictures, room, position, tasks, cx))
+        cx.new(|cx| Hint::new(target, pictures, room, position, tasks, cx))
     });
     let opening = cx.spawn(async move |cx| {
         let Ok(window) = opened.await else {
@@ -215,7 +245,7 @@ fn open(
         };
         cx.update(|cx| {
             let hints = cx.default_global::<Hints>();
-            hints.open = Some(Open { index, window });
+            hints.open = Some(Open { target, window });
             // The pointer may have left while it opened.
             if hints.wanted.is_none() {
                 leave(cx);
@@ -226,7 +256,7 @@ fn open(
 }
 
 pub struct Hint {
-    index: usize,
+    target: Target,
     /// Of its windows, in their order. Empty when there are none to show.
     pictures: Vec<Picture>,
     size: Size<Pixels>,
@@ -236,7 +266,7 @@ pub struct Hint {
 
 impl Hint {
     fn new(
-        index: usize,
+        target: Target,
         pictures: Vec<Picture>,
         size: Size<Pixels>,
         position: Position,
@@ -246,7 +276,7 @@ impl Hint {
         // The windows and the applications may change under it.
         cx.observe(&tasks, |_, _, cx| cx.defer(close)).detach();
         Self {
-            index,
+            target,
             pictures,
             size,
             position,
@@ -344,10 +374,8 @@ impl Render for Hint {
             }
         }
         let tasks = self.tasks.read(cx);
-        let windows = tasks.bar.windows_at(self.index);
-        let name = tasks.bar.items().nth(self.index);
-        let name = name.map(|item| item.shortcut.application.name.clone());
-        let name = name.unwrap_or_default();
+        let windows = self.target.windows(tasks);
+        let name = self.target.name(tasks).unwrap_or_default();
         let frame = v_flex()
             .size_full()
             .bg(palette.overlay)

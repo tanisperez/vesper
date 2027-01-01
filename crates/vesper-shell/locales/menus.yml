@@ -120,3 +120,35 @@ keys.end:
   es: "Fin"
   gl: "Fin"
   it: "Fine"
+
+# The menu of a desktop.
+menu.rename:
+  en: "Change the name…"
+  es: "Cambiar el nombre…"
+  gl: "Cambiar o nome…"
+  it: "Cambia il nome…"
+menu.move_left:
+  en: "Move to the left"
+  es: "Mover a la izquierda"
+  gl: "Mover á esquerda"
+  it: "Sposta a sinistra"
+menu.move_right:
+  en: "Move to the right"
+  es: "Mover a la derecha"
+  gl: "Mover á dereita"
+  it: "Sposta a destra"
+menu.add_desktop:
+  en: "Add a desktop"
+  es: "Añadir un escritorio"
+  gl: "Engadir un escritorio"
+  it: "Aggiungi un desktop"
+menu.remove_desktop:
+  en: "Remove this desktop"
+  es: "Quitar este escritorio"
+  gl: "Quitar este escritorio"
+  it: "Rimuovi questo desktop"
+menu.desktop_settings:
+  en: "Desktop settings…"
+  es: "Ajustes de escritorios…"
+  gl: "Axustes dos escritorios…"
+  it: "Impostazioni dei desktop…"

@@ -7,6 +7,7 @@ use std::io::{Error, ErrorKind, Read, Result, Write};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::desktops::Named;
 use crate::layout::Area;
 use crate::shortcuts::{Keys, Shortcuts};
 
@@ -87,6 +88,8 @@ pub enum Request {
     Waiting(Vec<Waiting>),
     /// What each combination of keys does.
     Shortcuts(Shortcuts),
+    /// The desktops, in their order. The windows of the ones that are gone go to another.
+    Desktops(Vec<Named>),
     /// The next keys are for a shortcut, until it says that they are not.
     Listen(bool),
     /// When nobody uses the computer for these minutes, the screens go off, and the session may be locked. With 0

@@ -16,14 +16,15 @@ use vesper_core::bar::{HEIGHT, Position, Shape};
 use vesper_core::battery::{Battery, Level};
 use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
+use vesper_core::desktops::{self, Change};
 use vesper_core::shortcuts::Command;
 use vesper_core::sound::Volume;
-use vesper_core::windows::{Desktop, marks};
+use vesper_core::windows::{Desktop, marks, own_name};
 
 use super::battery::BatteryPanel;
 use super::bluetooth::BluetoothPanel;
 use super::calendar::Calendar;
-use super::hint;
+use super::hint::{self, Target};
 use super::menu::{self, Row};
 use super::notices::NoticesPanel;
 use super::panel::{self, Kind, Panels};
@@ -136,6 +137,8 @@ impl Bar {
         cx.observe_in(&shared.wifi, window, Self::refresh).detach();
         cx.observe_in(&shared.bluetooth, window, Self::refresh)
             .detach();
+        cx.observe_global_in::<Settings>(window, |bar, window, cx| bar.fit(window, cx))
+            .detach();
         // The button of the open panel stays lit.
         cx.observe_global::<Panels>(|_, cx| cx.notify()).detach();
         // One that opens later finds everything as it is, without a change that gives it its width.
@@ -182,6 +185,36 @@ impl Bar {
         }
     }
 
+    /// What each desktop shows: its name when the settings say so, or its number.
+    fn desktop_marks(&self, cx: &App) -> Vec<String> {
+        let desktops = self.desktops(cx);
+        let places = desktops.iter().enumerate();
+        if cx.global::<Settings>().desktop_names {
+            let names = places.map(|(place, desktop)| match own_name(place, desktop) {
+                Some(name) => name.to_string(),
+                None => (place + 1).to_string(),
+            });
+            return names.collect();
+        }
+        match desktop::is_vesper(cx) {
+            true => places.map(|(place, _)| (place + 1).to_string()).collect(),
+            false => marks(desktops),
+        }
+    }
+
+    fn desktop_widths(&self, window: &Window, cx: &App) -> Vec<f32> {
+        let widths = self.desktop_marks(cx).into_iter().map(|mark| {
+            let size = metrics::STATUS_TEXT;
+            let text = hint::text_width(mark, size, FontWeight::MEDIUM, window);
+            let width = f32::from(text.ceil()) + 2.0 * metrics::DESKTOP_PADDING;
+            width.clamp(metrics::DESKTOP, metrics::DESKTOP_MAX)
+        });
+        match cx.global::<Settings>().desktop_names {
+            true => widths.collect(),
+            false => vec![metrics::DESKTOP; widths.len()],
+        }
+    }
+
     /// Gives a floating bar the width of what it shows. The compositor decides the one of a full bar.
     fn fit(&self, window: &mut Window, cx: &App) {
         if self.shape == Shape::Full {
@@ -197,7 +230,7 @@ impl Bar {
         let width = px(metrics::floating_width(
             apps,
             self.bell_width(cx)
-                + metrics::desktops_width(self.desktops(cx).len())
+                + metrics::desktops_width(&self.desktop_widths(window, cx))
                 + metrics::status_width(icons, self.battery(cx).is_some()),
         ));
         if window.viewport_size().width != width {
@@ -273,14 +306,14 @@ impl Bar {
             .when(hovered, |button| {
                 button.on_hover(move |over, window, cx| {
                     if !over {
-                        return hint::leave_app(index, window, cx);
+                        return hint::leave_it(Target::App(index), window, cx);
                     }
                     let place = panel::Place {
                         button: bounds.get(),
                         position,
                         shape,
                     };
-                    hint::enter(index, place, pointed.clone(), window, cx);
+                    hint::enter(Target::App(index), place, pointed.clone(), window, cx);
                 })
             })
             .on_click(move |_, _, cx| {
@@ -355,6 +388,47 @@ impl Bar {
             window,
             cx,
         );
+    }
+
+    /// The menu of a desktop of Vesper.
+    fn desktop_menu(&self, place: usize, left: Pixels, window: &Window, cx: &mut App) {
+        let count = cx.global::<Settings>().desktops.len();
+        let does = |icon, name: std::borrow::Cow<'static, str>, change: Change| {
+            menu::item(icon, name, move |window, cx| {
+                desktop::change(&change, window, cx);
+            })
+        };
+        let rename = menu::item(IconName::Pencil, t!("menu.rename"), move |_, cx| {
+            settings::open_desktop(place, cx);
+        });
+        let to = |to| Change::Move { from: place, to };
+        let before = does(
+            IconName::ArrowLeft,
+            t!("menu.move_left"),
+            to(place.saturating_sub(1)),
+        );
+        let after = does(IconName::ArrowRight, t!("menu.move_right"), to(place + 1));
+        let add = does(IconName::Plus, t!("menu.add_desktop"), Change::Add);
+        let remove = does(
+            IconName::Trash,
+            t!("menu.remove_desktop"),
+            Change::Remove(place),
+        );
+        let all = menu::item(IconName::Settings2, t!("menu.desktop_settings"), |_, cx| {
+            settings::open_page(settings::Page::Desktops, cx);
+        });
+        let rows = vec![
+            rename.into(),
+            before.disabled(place == 0).into(),
+            after.disabled(place + 1 >= count).into(),
+            Row::Line,
+            add.disabled(count >= desktops::MOST).into(),
+            remove.danger().disabled(count < 2).into(),
+            Row::Line,
+            all.into(),
+        ];
+        let (width, place) = (metrics::DESKTOP_MENU, self.place());
+        menu::open(rows, left, width, None, place, window, cx);
     }
 
     /// The menu of the bar itself.
@@ -586,11 +660,25 @@ impl Bar {
             .child(star(metrics::START_STAR, palette.accent_text))
     }
 
-    fn pager(&self, hovered: bool, cx: &App) -> Option<impl IntoElement + use<>> {
+    fn pager(
+        &self,
+        hovered: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
         let palette = cx.palette();
         let desktops = self.desktops(cx);
-        let named = desktops.iter().zip(marks(desktops)).enumerate();
-        let buttons = named.map(|(place, (desktop, mark))| {
+        let marks = self.desktop_marks(cx).into_iter();
+        let marks = marks.zip(self.desktop_widths(window, cx));
+        let named = desktops.iter().zip(marks).enumerate();
+        let vesper = desktop::is_vesper(cx);
+        // One that already shows its name does not say it again.
+        let names = !cx.global::<Settings>().desktop_names;
+        let (position, shape) = (self.position, self.shape);
+        let buttons = named.map(|(place, (desktop, (mark, width)))| {
+            let bounds = Rc::new(Cell::new(Bounds::default()));
+            let (drawn, menu) = (bounds.clone(), bounds.clone());
+            let pointed = self.shared.tasks.clone();
             let (tasks, id) = (self.shared.tasks.clone(), desktop.id);
             let color = match desktop.active {
                 true => palette.accent_text,
@@ -599,13 +687,12 @@ impl Bar {
             h_flex()
                 .id(("desktop", place))
                 .role(Role::Button)
-                .aria_label(match desktop.name.is_empty() {
-                    true => t!("bar.desktop", number = place + 1).into_owned(),
-                    false => desktop.name.clone(),
-                })
+                .aria_label(desktop_name(place, desktop))
+                .relative()
                 .aria_selected(desktop.active)
                 .flex_none()
-                .size(px(metrics::DESKTOP))
+                .w(px(width))
+                .h(px(metrics::DESKTOP))
                 .justify_center()
                 .rounded(px(metrics::RADIUS_SM))
                 .text_size(px(metrics::STATUS_TEXT))
@@ -615,8 +702,41 @@ impl Bar {
                 .when(hovered && !desktop.active, |button| {
                     button.hover(|style| style.bg(palette.hover))
                 })
-                .child(mark)
-                .on_click(move |_, _, cx| tasks.read(cx).show(id))
+                .active(|style| style.bg(palette.pressed))
+                .child(div().px(px(2.0)).min_w_0().truncate().child(mark))
+                .child(
+                    canvas(move |at, _, _| drawn.set(at), |_, (), _, _| {})
+                        .absolute()
+                        .size_full(),
+                )
+                .when(hovered && names, |button| {
+                    button.on_hover(move |over, window, cx| {
+                        let target = Target::Desktop(place);
+                        if !over {
+                            return hint::leave_it(target, window, cx);
+                        }
+                        let place = panel::Place {
+                            button: bounds.get(),
+                            position,
+                            shape,
+                        };
+                        hint::enter(target, place, pointed.clone(), window, cx);
+                    })
+                })
+                .when(vesper, |button| {
+                    button.on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |bar, _, window, cx| {
+                            cx.stop_propagation();
+                            hint::close(cx);
+                            bar.desktop_menu(place, menu.get().left(), window, cx);
+                        }),
+                    )
+                })
+                .on_click(move |_, _, cx| {
+                    hint::close(cx);
+                    tasks.read(cx).show(id);
+                })
         });
         let buttons: Vec<_> = buttons.collect();
         (!buttons.is_empty()).then(|| {
@@ -825,7 +945,7 @@ impl Render for Bar {
             .child(line(cx))
             .children(self.apps(hovered, cx))
             .child(div().flex_1())
-            .children(self.pager(hovered, cx))
+            .children(self.pager(hovered, window, cx))
             .children(self.wifi(hovered, window, cx))
             .children(self.bluetooth(hovered, window, cx))
             .children(
@@ -838,6 +958,14 @@ impl Render for Bar {
             )
             .child(self.clock(hovered, window, cx))
             .children(self.bell(hovered, window, cx))
+    }
+}
+
+/// How a desktop is called.
+pub fn desktop_name(place: usize, desktop: &Desktop) -> String {
+    match own_name(place, desktop) {
+        Some(name) => name.to_string(),
+        None => t!("bar.desktop", number = place + 1).into_owned(),
     }
 }
 

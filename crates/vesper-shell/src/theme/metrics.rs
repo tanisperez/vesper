@@ -132,6 +132,9 @@ pub const PICTURE_CARD: (f32, f32) = (
 /// The button of a desktop, and the space at both sides of all of them.
 pub const DESKTOP: f32 = 24.0;
 pub const DESKTOPS_PADDING: f32 = 4.0;
+/// On each side of its name, when it shows it.
+pub const DESKTOP_PADDING: f32 = 8.0;
+pub const DESKTOP_MAX: f32 = 140.0;
 /// The button of the start menu and the line after it.
 pub const START_BUTTON: f32 = 40.0;
 pub const START_STAR: f32 = 18.0;
@@ -204,6 +207,12 @@ pub const MENU_HINT: f32 = 12.0;
 pub const MENU_ICON: f32 = 14.0;
 pub const APP_MENU: f32 = 256.0;
 pub const BAR_MENU: f32 = 268.0;
+pub const DESKTOP_MENU: f32 = 256.0;
+/// The title of a page of the settings, which may have a button.
+pub const SETTINGS_HEADING: f32 = 30.0;
+/// The rows of the desktops in the settings.
+pub const DESKTOP_ROW: f32 = 48.0;
+pub const DESKTOP_NAME: (f32, f32) = (280.0, 30.0);
 /// The applications to pin. The height is the most it may have.
 pub const PICK_PANEL: (f32, f32) = (340.0, 466.0);
 pub const PICK_LIST: f32 = 360.0;
@@ -239,12 +248,12 @@ pub fn floating_width(apps: usize, status: f32) -> f32 {
     2.0 * (BAR_PADDING + BAR_BORDER) + start + apps + FLOATING_GAP + BAR_GAP + status + CLOCK_WIDTH
 }
 
-/// The width of the desktops, with the line after them.
-pub fn desktops_width(count: usize) -> f32 {
-    match count {
+/// The width of the desktops, with the line after them. Each one has the width of its button.
+pub fn desktops_width(buttons: &[f32]) -> f32 {
+    match buttons.len() {
         0 => 0.0,
-        _ => {
-            let buttons = count as f32 * (DESKTOP + BAR_GAP) - BAR_GAP;
+        count => {
+            let buttons = buttons.iter().sum::<f32>() + (count - 1) as f32 * BAR_GAP;
             buttons + 2.0 * DESKTOPS_PADDING + START_LINE_SPACE + 2.0 * BAR_GAP
         }
     }
@@ -282,8 +291,11 @@ mod tests {
 
     #[test]
     fn the_desktops_only_take_room_when_they_are_there() {
-        assert_eq!(desktops_width(0), 0.0);
-        assert_eq!(desktops_width(3), 3.0 * 24.0 + 2.0 * 2.0 + 8.0 + 13.0 + 4.0);
+        assert_eq!(desktops_width(&[]), 0.0);
+        assert_eq!(
+            desktops_width(&[DESKTOP; 3]),
+            3.0 * 24.0 + 2.0 * 2.0 + 8.0 + 13.0 + 4.0
+        );
     }
 
     #[test]

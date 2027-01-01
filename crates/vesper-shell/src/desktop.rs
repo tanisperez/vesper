@@ -9,6 +9,7 @@ use gpui_kit::layer_shell::{KeyboardInteractivity, Layer};
 use gpui_kit::*;
 use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
+use vesper_core::desktops::{self, Change};
 use vesper_core::link::{Colors, Event, Press, Request};
 use vesper_core::shortcuts::Keys;
 use vesper_system::captures::{self, Texts};
@@ -18,7 +19,7 @@ use vesper_system::{brightness, players, power};
 
 use crate::state::settings::Settings;
 use crate::views::{Choices, Notices, Power, Shared, Sound, Wallpaper};
-use crate::{bars, screens, views};
+use crate::{bars, live, screens, views};
 
 /// The name of the wallpaper for the compositor.
 const WALLPAPER: &str = "vesper-wallpaper";
@@ -50,6 +51,10 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     tell(rest, cx);
     tell(
         |settings| Request::Shortcuts(settings.shortcuts.clone()),
+        cx,
+    );
+    ask(
+        &Request::Desktops(desktops::same(&cx.global::<Settings>().desktops)),
         cx,
     );
     let choices = cx.new(|_| Choices::new(shared.faces.clone()));
@@ -180,6 +185,19 @@ fn tell_notices(notices: &Entity<Notices>, cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// Changes the desktops, with their windows.
+pub fn change(change: &Change, window: &mut Window, cx: &mut App) {
+    let names = &cx.global::<Settings>().desktops;
+    let now = desktops::changed(names, change);
+    if now == desktops::same(names) {
+        return;
+    }
+    ask(&Request::Desktops(now.clone()), cx);
+    live::change(window, cx, |settings| {
+        settings.desktops = now.into_iter().map(|desktop| desktop.name).collect();
+    });
 }
 
 /// When the screens go off.

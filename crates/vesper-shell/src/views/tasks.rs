@@ -19,6 +19,12 @@ use crate::theme::metrics;
 /// The application of the monitor of resources.
 const MONITOR: &str = "codes.tanis.latexo";
 
+/// The place of the desktop in use, for who does not see the rest.
+#[derive(PartialEq)]
+pub struct InUse(pub Option<usize>);
+
+impl Global for InUse {}
+
 pub struct Tasks {
     pub bar: Taskbar,
     /// The virtual desktops, in their order.
@@ -107,6 +113,10 @@ impl Tasks {
             session.desktops.len()
         );
         self.desktops = session.desktops;
+        let now = InUse(self.desktops.iter().position(|desktop| desktop.active));
+        if cx.try_global() != Some(&now) {
+            cx.set_global(now);
+        }
         for app_id in self.bar.update(session.windows) {
             if app_id == settings::APP_ID {
                 let shortcut = Shortcut {
