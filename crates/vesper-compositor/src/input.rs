@@ -29,7 +29,7 @@ use vesper_core::shortcuts::{Command, Held, Keys, SUPER};
 use crate::choosing::{Choosing, NAMESPACE};
 use crate::focus::KeyboardFocus;
 use crate::grabs::edge_cursor;
-use crate::keys::{self, Action, Choose};
+use crate::keys::{self, Action, Choose, Paste};
 use crate::motion::Fate;
 use crate::render::{Button, button_at};
 use crate::state::Vesper;
@@ -249,6 +249,7 @@ impl Vesper {
             (Command::Launcher, _) => self.link.tell(Told::Launcher),
             (Command::Monitor, _) => self.link.tell(Told::Monitor),
             (Command::Files, _) => self.link.tell(Told::Files),
+            (Command::Clipboard, _) => self.link.tell(Told::Clipboard),
             (Command::Lock, _) => self.lock(),
             (Command::Capture, _) => self.capture_for_user(),
             (Command::Desktop, _) => self.show_desktop(place),
@@ -278,6 +279,47 @@ impl Vesper {
             (Command::FullScreen, Some(id)) => self.toggle(id, Place::FullScreen),
             // They need a window, or are another action.
             _ => {}
+        }
+    }
+
+    /// Presses the keys that paste, once the user let go of theirs and a window has the keyboard.
+    pub fn paste(&mut self) {
+        let Some(Paste { terminal, until }) = self.keys.paste else {
+            return;
+        };
+        if self.lock.is_on() || Instant::now() > until {
+            self.keys.paste = None;
+            return;
+        }
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let window = matches!(keyboard.current_focus(), Some(KeyboardFocus::Window(_)));
+        if !window || !keyboard.pressed_keys().is_empty() {
+            return;
+        }
+        self.keys.paste = None;
+        let letter = keyboard.with_xkb_state(self, |context| {
+            let xkb = context.xkb().lock().ok()?;
+            let layout = xkb.active_layout();
+            let writes = |code: &u32| {
+                let keys = xkb.raw_syms_for_key_in_layout((*code).into(), layout);
+                keys.first() == Some(&Keysym::v)
+            };
+            (keys::FIRST..=keys::LAST).find(writes)
+        });
+        let mut codes = vec![keys::CONTROL];
+        codes.extend(terminal.then_some(keys::SHIFT));
+        // The layouts of other alphabets have no V, and the programs look at the key.
+        codes.push(letter.unwrap_or(keys::V));
+        let time = self.clock.now().as_millis();
+        let down = codes.iter().map(|code| (*code, KeyState::Pressed));
+        let up = codes.iter().rev().map(|code| (*code, KeyState::Released));
+        for (code, state) in down.chain(up) {
+            let serial = SERIAL_COUNTER.next_serial();
+            keyboard.input::<(), _>(self, code.into(), state, serial, time, |_, _, _| {
+                FilterResult::Forward
+            });
         }
     }
 

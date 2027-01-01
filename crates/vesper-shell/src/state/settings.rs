@@ -9,6 +9,7 @@ use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Position, Shape, Sizes};
+use vesper_core::clips::Remember;
 use vesper_core::desktops::{self, INITIAL};
 use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
 use vesper_core::motion::{Motion, Motions, Timed};
@@ -48,6 +49,8 @@ pub struct Settings {
     pub position: Position,
     pub shape: Shape,
     pub bar_sizes: Sizes,
+    /// What is remembered of what is copied.
+    pub clipboard: Remember,
     /// How big everything is on a screen, as a percentage, by its key. The others have the usual one.
     pub scales: BTreeMap<String, u16>,
     /// The ids of the applications of the bar, in order.
@@ -76,6 +79,7 @@ impl Default for Settings {
             position: Position::default(),
             shape: Shape::default(),
             bar_sizes: Sizes::default(),
+            clipboard: Remember::default(),
             scales: BTreeMap::new(),
             pinned: PINNED.map(str::to_string).to_vec(),
             start: PINNED
@@ -169,6 +173,23 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         }
         if old.pinned != settings.pinned {
             set(bar, "pinned", list(settings.pinned.iter()));
+        }
+    }
+    if old.clipboard != settings.clipboard
+        && let Some(table) = table(root, "clipboard")
+    {
+        let (old, new) = (old.clipboard, settings.clipboard);
+        if old.on != new.on {
+            set(table, "remember", new.on);
+        }
+        if old.pictures != new.pictures {
+            set(table, "pictures", new.pictures);
+        }
+        if old.most != new.most {
+            set(table, "size", new.most as i64);
+        }
+        if old.after != new.after {
+            set(table, "keep_after_session", new.after);
         }
     }
     if old.scales != settings.scales
@@ -371,6 +392,10 @@ fn parse(text: &str) -> Settings {
             .and_then(Shape::parse)
             .unwrap_or(defaults.shape),
         bar_sizes: bar.map_or(defaults.bar_sizes, sizes),
+        clipboard: table
+            .get("clipboard")
+            .and_then(toml::Value::as_table)
+            .map_or(defaults.clipboard, clipboard),
         scales: table
             .get("screens")
             .and_then(toml::Value::as_table)
@@ -392,6 +417,19 @@ fn parse(text: &str) -> Settings {
             .get("animations")
             .and_then(toml::Value::as_table)
             .map_or(defaults.motions, motions),
+    }
+}
+
+fn clipboard(table: &toml::Table) -> Remember {
+    const MOST: i64 = 1000;
+    let usual = Remember::default();
+    let switch = |key: &str| table.get(key).and_then(toml::Value::as_bool);
+    let most = table.get("size").and_then(toml::Value::as_integer);
+    Remember {
+        on: switch("remember").unwrap_or(usual.on),
+        pictures: switch("pictures").unwrap_or(usual.pictures),
+        most: most.map_or(usual.most, |most| most.clamp(1, MOST) as usize),
+        after: switch("keep_after_session").unwrap_or(usual.after),
     }
 }
 
@@ -511,6 +549,10 @@ shape = "round"
 height = 50
 icon_size = "big"
 pinned = ["a", 1, "b"]
+[clipboard]
+pictures = false
+size = -4
+keep_after_session = 1
 [screens]
 old = 3
 "DEL U2723" = { scale = 125 }
@@ -537,6 +579,11 @@ mode = "saver"
             theme: ThemeChoice::Dark,
             position: Position::Bottom,
             bar_sizes: Sizes::default().with_height(50),
+            clipboard: Remember {
+                pictures: false,
+                most: 1,
+                ..Remember::default()
+            },
             scales: BTreeMap::from([("DEL U2723".to_string(), 125)]),
             pinned: vec!["a".to_string(), "b".to_string()],
             start: vec!["c".to_string()],
@@ -567,6 +614,12 @@ mode = "saver"
             color_theme: ColorTheme::BlueMoon,
             applications_theme: LooksChoice::Off,
             bar_sizes: Sizes::default().with_icon(40).with_height(70),
+            clipboard: Remember {
+                on: false,
+                pictures: false,
+                most: 200,
+                after: true,
+            },
             scales: BTreeMap::from([("A \"b\" 1".to_string(), 150), ("c.d".to_string(), 100)]),
             energy: {
                 let mut energy = Energy::default();

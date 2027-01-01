@@ -41,6 +41,8 @@ pub enum Event {
     Monitor,
     /// The keys of the file explorer.
     Files,
+    /// The keys of what was copied lately.
+    Clipboard,
     /// The keys that the user pressed for a shortcut, or nothing when they changed their mind.
     Heard(Option<Keys>),
     /// What the key under Escape writes.
@@ -109,6 +111,10 @@ pub enum Request {
     Close(u32),
     /// They clicked out of them.
     Cancel,
+    /// Pastes in the window in use, as soon as it has the keyboard. In a terminal Ctrl+V is for what runs inside.
+    Paste {
+        terminal: bool,
+    },
     /// Locks the session.
     Lock,
     /// Ends the session, with everything that is open.

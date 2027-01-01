@@ -3,6 +3,7 @@
 ```
 vesper-shell (gpui)  ──> vesper-system  ──> vesper-core
       │              ──> vesper-windows ──> vesper-core
+      │              ──> vesper-clipboard > vesper-core
       └──> vesper-cli
 
 vesper (Smithay)     ──> vesper-core          starts vesper-shell
@@ -13,6 +14,7 @@ vesper (Smithay)     ──> vesper-core          starts vesper-shell
 | `vesper-core` | The model: position and shape of the bar, the minutes of the clock, the battery, what a click does | No |
 | `vesper-system` | The desktop entries, starting an application, the battery of `/sys` | Yes |
 | `vesper-windows` | The open windows, and bringing one to the front or minimizing it | Wayland |
+| `vesper-clipboard` | What the programs copy, copying it again, and keeping it on the disk | Wayland, files |
 | `vesper-cli` | `--help`, `--version` and who Vesper is (`IDENTITY`) | Output only |
 | `vesper-compositor` | The compositor, whose program is `vesper`: screens, keys, windows, X11 | Everything |
 | `vesper-shell` | The windows. `state/` has the settings and the texts, `views/` the bar | Settings |
@@ -197,6 +199,27 @@ that they were pressed.
   (`vesper_core::uses`). It is in `uses.json`, in the folder of the state, and never leaves the computer.
 - **The sums** are of `vesper_core::sum`, without any library. A percentage is of what comes before: `100 + 10%` is 110.
 
+## What was copied
+
+It opens with Super+V, only in the session of Vesper. Its window and the one of the launcher are made of the same
+pieces, `views/finder.rs` and `state/finder.rs`.
+
+- **Who hears it.** `vesper-clipboard` has a Wayland connection of its own and uses `ext_data_control_v1`. It reads each
+  thing when it is copied, because it is lost when its program closes.
+- **What is never kept.** What its program marks as secret with `x-kde-passwordManagerHint`, as the password managers
+  do. What the history itself copies has a mark too, so it is not read again.
+- **Where it is.** In memory, with at most 128 MiB of pictures. Only what is pinned goes to the disk, or all of it with
+  `keep_after_session`. Only the user can read those files.
+- **The lock closes it**, as it does with the launcher.
+
+Pasting, step by step, with a text and a terminal:
+
+1. Enter copies the text again, so it is what any program would paste.
+2. The shell asks the compositor to paste (`Request::Paste`) and closes its window. It knows that the window in use is a
+   terminal by the category of its desktop entry.
+3. The compositor waits until that window has the keyboard and no key is down. After 3 seconds it gives up.
+4. It presses Ctrl+Shift+V. In the other programs it is Ctrl+V.
+
 ## The energy
 
 There are three groups of settings: plugged in, on battery and with a low battery. `vesper_core::energy` has them, and
@@ -294,6 +317,7 @@ and the size of a screen come from `screens::area`, which has what the composito
 | `~/.config/vesper/settings.toml` | The settings. Read when the shell starts, and written when they change in their window. Only the values that change are touched |
 | `~/.local/state/vesper/vesper.log` | The log |
 | `~/.local/state/vesper/uses.json` | How much each application is used, for the launcher |
+| `~/.local/state/vesper/clipboard/` | What stays of what was copied. It is not there when nothing stays |
 | `/var/lib/vesper/last` | Who entered last from the login, and to what |
 
 ## Known limits

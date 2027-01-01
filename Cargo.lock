@@ -8008,6 +8008,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "vesper-clipboard"
+version = "0.1.0-dev"
+dependencies = [
+ "image",
+ "log",
+ "rustix 1.1.7",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
+ "vesper-core",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
 name = "vesper-compositor"
 version = "0.1.0-dev"
 dependencies = [
@@ -8050,6 +8066,7 @@ dependencies = [
  "toml_edit 0.25.22+spec-1.1.0",
  "uuid",
  "vesper-cli",
+ "vesper-clipboard",
  "vesper-core",
  "vesper-system",
  "vesper-windows",

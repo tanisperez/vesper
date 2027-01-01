@@ -5,8 +5,10 @@ mod battery;
 mod bluetooth;
 mod calendar;
 mod choices;
+mod clips;
 mod faces;
 mod field;
+mod finder;
 mod gate;
 mod hint;
 mod launcher;
@@ -28,6 +30,7 @@ use gpui_kit::Entity;
 
 pub use bar::{Bar, window_options};
 pub use choices::Choices;
+pub use clips::ClipsWindow;
 pub use faces::Faces;
 pub use gate::{Entered, GateView, State as GateState, keyboard as gate_keyboard};
 pub use launcher::Launcher;

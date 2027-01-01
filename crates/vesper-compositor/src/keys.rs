@@ -39,6 +39,22 @@ pub enum Choose {
 /// The key under Escape, whatever the layout writes with it.
 pub const UNDER_ESCAPE: u32 = 41 + 8;
 
+/// The codes of XKB, 8 over the ones of the kernel.
+pub const FIRST: u32 = 9;
+pub const LAST: u32 = 255;
+pub const CONTROL: u32 = 29 + 8;
+pub const SHIFT: u32 = 42 + 8;
+/// Where it is in the usual layouts.
+pub const V: u32 = 47 + 8;
+
+/// What was chosen of what was copied, until it can be pasted.
+#[derive(Debug, Clone, Copy)]
+pub struct Paste {
+    pub terminal: bool,
+    /// Nobody expects it after a while.
+    pub until: Instant,
+}
+
 /// `switching` is with Alt held. The other windows to choose from only take a few keys, and the rest goes on.
 pub fn choose(shift: bool, code: u32, raw: Keysym, switching: bool) -> Option<Choose> {
     match raw {
@@ -68,6 +84,7 @@ pub struct Keys {
     /// When the key of the start menu was pressed. The bar cannot ask for the keyboard before a first click on it,
     /// so its menu gets it without asking.
     pub menu: Option<Instant>,
+    pub paste: Option<Paste>,
 }
 
 impl Action {

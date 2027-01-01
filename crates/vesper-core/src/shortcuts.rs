@@ -19,6 +19,8 @@ pub enum Command {
     Monitor,
     /// The file explorer.
     Files,
+    /// What was copied lately.
+    Clipboard,
     /// The desktop at one side.
     Beside,
     Desktop,
@@ -51,13 +53,14 @@ impl Group {
 
 impl Command {
     /// In the order of the settings.
-    pub const ALL: [Command; 18] = [
+    pub const ALL: [Command; 19] = [
         Command::Menu,
         Command::Launcher,
         Command::App,
         Command::Another,
         Command::Monitor,
         Command::Files,
+        Command::Clipboard,
         Command::Beside,
         Command::Desktop,
         Command::MoveBeside,
@@ -81,6 +84,7 @@ impl Command {
             Command::Another => "another_window",
             Command::Monitor => "monitor",
             Command::Files => "files",
+            Command::Clipboard => "clipboard",
             Command::Beside => "desktop_beside",
             Command::Desktop => "desktop",
             Command::MoveBeside => "move_beside",
@@ -107,7 +111,8 @@ impl Command {
             | Command::App
             | Command::Another
             | Command::Monitor
-            | Command::Files => Group::Bar,
+            | Command::Files
+            | Command::Clipboard => Group::Bar,
             Command::Beside | Command::Desktop | Command::MoveBeside | Command::MoveToDesktop => {
                 Group::Desktops
             }
@@ -146,6 +151,7 @@ impl Command {
             Command::Another => &["Super+Shift+Number"],
             Command::Monitor => &["Ctrl+Shift+Escape"],
             Command::Files => &["Super+e"],
+            Command::Clipboard => &["Super+v"],
             Command::Beside => &["Ctrl+Super+Sides"],
             Command::Desktop => &["Ctrl+Super+Number"],
             Command::MoveBeside => &["Ctrl+Super+Shift+Sides"],
@@ -432,6 +438,7 @@ mod tests {
             ("Alt+F4", Some((Command::Close, 0))),
             ("Ctrl+Shift+Escape", Some((Command::Monitor, 0))),
             ("Super+e", Some((Command::Files, 0))),
+            ("Super+v", Some((Command::Clipboard, 0))),
             ("Escape", None),
         ] {
             assert_eq!(found(&all, text), expected, "{text}");

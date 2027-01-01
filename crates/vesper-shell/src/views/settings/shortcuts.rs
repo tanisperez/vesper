@@ -41,6 +41,7 @@ fn name(command: Command) -> String {
         Command::Another => t!("shortcuts.another_window"),
         Command::Monitor => t!("menu.monitor"),
         Command::Files => t!("shortcuts.files"),
+        Command::Clipboard => t!("clipboard.title"),
         Command::Beside => t!("shortcuts.desktop_beside"),
         Command::Desktop => t!("shortcuts.desktop"),
         Command::MoveBeside => t!("shortcuts.move_beside"),

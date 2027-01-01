@@ -2,31 +2,29 @@
 //! and makes sums. Everything that it shows is in memory before it opens, so it opens at once.
 
 use std::path::PathBuf;
-use std::time::Instant;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
-use gpui_kit::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
-use telaio_ui::components::{KeyCap, ScrollbarOverlay, edit_menu_area, no_input_menu};
-use telaio_ui::{PaletteExt as _, ThemeChoice};
+use telaio_ui::PaletteExt as _;
 use vesper_core::sum::{self, Writing};
 use vesper_system::applications;
 use vesper_system::session::Request;
 
 use super::settings::{self, Page};
 use super::start::{self, Start};
-use super::{FILES, Shared, Tasks, panel, tasks};
-use crate::desktop;
-use crate::state::launcher::{Item, Line, List, Named, Row, Sources, Title};
+use super::{FILES, Shared, Tasks, finder, panel, tasks};
+use crate::state::finder::Row;
+use crate::state::launcher::{Item, Line, List, Named, Sources, Title};
 use crate::state::locale;
 use crate::state::settings::Settings;
 use crate::state::taskbar::Shortcut;
 use crate::state::uses;
 use crate::theme::metrics;
+use crate::{clipboard, desktop};
 
 const NAMESPACE: &str = "vesper-launcher";
 /// The actions that show before searching: lock, suspend and turn off.
@@ -83,21 +81,12 @@ impl Launcher {
     }
 
     fn open(&mut self, leaving: bool, cx: &mut Context<Self>) {
-        let asked = Instant::now();
-        panel::close(cx);
         self.opening = true;
         let (shared, launcher) = (self.shared.clone(), cx.entity());
-        let choice = cx.global::<Settings>().theme;
-        let opened = cx.open_window(options(), move |window, cx| {
-            choice.apply(Some(window), cx);
-            telaio_app::window::follow_system_appearance(window, |cx| {
-                cx.global::<Settings>().theme == ThemeChoice::System
-            });
-            window.on_next_frame(move |_, _| {
-                log::debug!("the launcher opened in {:?}", asked.elapsed());
-            });
-            cx.new(|cx| LauncherView::new(shared, launcher, leaving, window, cx))
-        });
+        let build = move |window: &mut Window, cx: &mut Context<LauncherView>| {
+            LauncherView::new(shared, launcher, leaving, window, cx)
+        };
+        let opened = finder::open(NAMESPACE, build, cx);
         cx.spawn(async move |this, cx| {
             let opened = opened.await;
             let _ = this.update(cx, |this, cx| {
@@ -112,26 +101,6 @@ impl Launcher {
             });
         })
         .detach();
-    }
-}
-
-/// Over the whole screen, so a click out of the launcher is of this window too, and closes it.
-fn options() -> WindowOptions {
-    WindowOptions {
-        titlebar: None,
-        focus: true,
-        window_bounds: Some(WindowBounds::Windowed(Bounds::default())),
-        app_id: Some(vesper_cli::IDENTITY.app_id.to_string()),
-        window_background: WindowBackgroundAppearance::Transparent,
-        kind: WindowKind::LayerShell(LayerShellOptions {
-            namespace: NAMESPACE.to_string(),
-            layer: Layer::Overlay,
-            anchor: Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT,
-            exclusive_zone: Some(px(-1.0)),
-            keyboard_interactivity: KeyboardInteractivity::Exclusive,
-            ..Default::default()
-        }),
-        ..Default::default()
     }
 }
 
@@ -556,7 +525,7 @@ impl LauncherView {
             "o" if ctrl => self.act(Act::Show, window, cx),
             "delete" if ctrl => self.act(Act::Forget, window, cx),
             // What is selected in the field is copied as in any other.
-            "c" if ctrl && !self.has_selection(window, cx) => match self.sum {
+            "c" if ctrl && !finder::has_selection(&self.input, window, cx) => match self.sum {
                 Some(_) => self.copy_sum(cx),
                 None => self.act(Act::Copy, window, cx),
             },
@@ -564,13 +533,6 @@ impl LauncherView {
         }
         cx.stop_propagation();
         cx.notify();
-    }
-
-    fn has_selection(&self, window: &mut Window, cx: &mut App) -> bool {
-        self.input.update(cx, |input, cx| {
-            let selection = input.selected_text_range(true, window, cx);
-            selection.is_some_and(|selection| !selection.range.is_empty())
-        })
     }
 
     fn point(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
@@ -582,10 +544,7 @@ impl LauncherView {
 
     fn step(&mut self, down: bool) {
         self.list.step(down);
-        let from = -f32::from(self.scroll.offset().y);
-        if let Some(from) = self.list.reveal(from, metrics::LAUNCHER_LIST) {
-            self.scroll.set_offset(point(px(0.0), px(-from)));
-        }
+        finder::reveal(&self.list, &self.scroll);
     }
 
     fn toggle_menu(&mut self, cx: &mut Context<Self>) {
@@ -595,31 +554,6 @@ impl LauncherView {
             _ => None,
         };
         cx.notify();
-    }
-
-    fn field(&self, cx: &App) -> Div {
-        let palette = cx.palette();
-        h_flex()
-            .flex_none()
-            .h(px(metrics::LAUNCHER_FIELD))
-            .px(px(18.0))
-            .gap(px(12.0))
-            .border_b_1()
-            .border_color(palette.border)
-            .child(
-                Icon::new(IconName::Search)
-                    .with_size(px(19.0))
-                    .text_color(palette.fg_muted),
-            )
-            .child(
-                edit_menu_area(&self.input).flex_1().min_w_0().child(
-                    Input::new(&self.input)
-                        .context_menu(no_input_menu())
-                        .appearance(false)
-                        .text_size(px(metrics::LAUNCHER_FIELD_TEXT))
-                        .p_0(),
-                ),
-            )
     }
 
     fn picture(&self, item: Item, cx: &App) -> AnyElement {
@@ -651,23 +585,7 @@ impl LauncherView {
         let (name, about) = self.words(line.item, cx);
         let selected = self.list.selected == place;
         let item = line.item;
-        h_flex()
-            .id(("line", place))
-            .role(Role::Button)
-            .aria_label(name.clone())
-            .aria_selected(selected)
-            .flex_none()
-            .h(px(metrics::LAUNCHER_LINE))
-            .px(px(10.0))
-            .gap(px(12.0))
-            .rounded(px(metrics::RADIUS_MD))
-            .map(|row| match selected {
-                true => row.bg(palette.accent_subtle),
-                false if self.points => row
-                    .hover(|style| style.bg(palette.hover))
-                    .active(|style| style.bg(palette.pressed)),
-                false => row,
-            })
+        finder::line(place, name.clone(), selected, self.points, cx)
             .child(
                 h_flex()
                     .flex_none()
@@ -703,31 +621,11 @@ impl LauncherView {
             .into_any_element()
     }
 
-    /// Only the rows that are seen, in the place that they have in the whole list.
     fn rows(&self, cx: &Context<Self>) -> Div {
-        let palette = cx.palette();
-        let from = -f32::from(self.scroll.offset().y);
-        // The list may be shorter than before, and gpui moves it back after this.
-        let last = (self.list.height() - metrics::LAUNCHER_LIST).max(0.0);
-        let (rows, top) = self
-            .list
-            .seen(from.clamp(0.0, last), metrics::LAUNCHER_LIST);
-        let rows = rows.map(|row| match self.list.row(row) {
-            Row::Title(title) => h_flex()
-                .flex_none()
-                .h(px(metrics::LAUNCHER_TITLE))
-                .px(px(10.0))
-                .text_size(px(metrics::PANEL_SECTION_TEXT))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.fg_muted)
-                .child(title_name(*title))
-                .into_any_element(),
-            Row::Line(line) => self.line(self.list.line_at(row).unwrap_or_default(), line, cx),
-        });
-        div()
-            .relative()
-            .h(px(self.list.height()))
-            .child(v_flex().absolute().top(px(top)).w_full().children(rows))
+        finder::rows(&self.list, &self.scroll, |place, row| match row {
+            Row::Title(title) => finder::title(title_name(*title), cx).into_any_element(),
+            Row::Line(line) => self.line(place, line, cx),
+        })
     }
 
     fn sum(&self, sum: f64, cx: &App) -> Div {
@@ -743,15 +641,7 @@ impl LauncherView {
                 .child(text)
         };
         v_flex()
-            .child(
-                h_flex()
-                    .h(px(metrics::LAUNCHER_TITLE))
-                    .px(px(10.0))
-                    .text_size(px(metrics::PANEL_SECTION_TEXT))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(palette.fg_muted)
-                    .child(t!("launcher.sum").into_owned()),
-            )
+            .child(finder::title(t!("launcher.sum").into_owned(), cx))
             .child(
                 h_flex()
                     .h(px(metrics::LAUNCHER_SUM))
@@ -770,7 +660,6 @@ impl LauncherView {
     }
 
     fn footer(&self, cx: &Context<Self>) -> Div {
-        let palette = cx.palette();
         let chosen = self.list.chosen();
         let (left, verb) = match (self.asking, self.sum) {
             (Some(request), _) => (
@@ -786,163 +675,38 @@ impl LauncherView {
                 chosen.map(|item| verb(Some(item))),
             ),
         };
-        let verb = verb.map(|verb| {
-            h_flex()
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .text_color(palette.fg)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(verb),
-                )
-                .child(KeyCap::new(t!("start.enter").into_owned()).small())
-        });
-        let more = (!self.list.is_empty()).then(|| {
-            h_flex()
-                .gap(px(8.0))
-                .child(div().w(px(1.0)).h(px(16.0)).bg(palette.border_strong))
-                .child(
-                    h_flex()
-                        .id("actions")
-                        .role(Role::Button)
-                        .px(px(6.0))
-                        .h(px(26.0))
-                        .gap(px(6.0))
-                        .rounded(px(metrics::RADIUS_SM))
-                        .hover(|style| style.bg(palette.hover))
-                        .child(t!("launcher.actions").into_owned())
-                        .child(KeyCap::new("Ctrl").small())
-                        .child(KeyCap::new("K").small())
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_menu(cx))),
-                )
-        });
-        h_flex()
-            .flex_none()
-            .h(px(metrics::LAUNCHER_FOOTER))
-            .px(px(14.0))
-            .gap(px(8.0))
-            .bg(palette.surface)
-            .border_t_1()
-            .border_color(palette.border)
-            .rounded_b(px(metrics::RADIUS_LG))
-            .text_size(px(metrics::PANEL_SECTION_TEXT))
-            .text_color(palette.fg_muted)
-            .child(start::star(16.0, palette.accent_text))
-            .child(div().flex_1().min_w_0().truncate().child(left))
-            .children(verb)
-            .children(more)
+        let more = cx.listener(|this, _: &ClickEvent, _, cx| this.toggle_menu(cx));
+        finder::footer(left, verb, (!self.list.is_empty()).then_some(more), cx)
     }
 
-    fn menu(&self, selected: usize, cx: &Context<Self>) -> AnyElement {
-        let palette = cx.palette();
+    fn menu(&self, selected: usize, cx: &Context<Self>) -> Stateful<Div> {
         let chosen = self.list.chosen();
         let name = chosen.map(|item| self.words(item, cx).0);
         let acts = self.acts(cx).into_iter().enumerate().map(|(place, act)| {
-            let keys = act.keys().into_iter().map(|key| KeyCap::new(key).small());
-            h_flex()
-                .id(("act", place))
-                .role(Role::MenuItem)
-                .h(px(metrics::PANEL_ROW))
-                .px(px(10.0))
-                .justify_between()
-                .rounded(px(metrics::RADIUS_SM))
-                .map(|row| match place == selected {
-                    true => row.bg(palette.accent_subtle),
-                    false => row.hover(|style| style.bg(palette.hover)),
-                })
-                .child(self.act_name(act, cx))
-                .child(h_flex().gap(px(3.0)).children(keys))
+            let name = self.act_name(act, cx);
+            finder::act(place, place == selected, name, act.keys(), cx)
                 .on_click(cx.listener(move |this, _, window, cx| this.act(act, window, cx)))
+                .into_any_element()
         });
-        v_flex()
-            .id("menu")
-            .role(Role::Menu)
-            .occlude()
-            .absolute()
-            .right(px(10.0))
-            .bottom(px(metrics::LAUNCHER_FOOTER + 10.0))
-            .w(px(metrics::LAUNCHER_MENU))
-            .p(px(6.0))
-            .rounded(px(metrics::RADIUS_LG))
-            .border_1()
-            .border_color(palette.border_strong)
-            .bg(palette.overlay)
-            .shadow(palette.shadow.clone())
-            .child(
-                h_flex()
-                    .h(px(28.0))
-                    .px(px(10.0))
-                    .text_size(px(metrics::PANEL_SECTION_TEXT))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(palette.fg_muted)
-                    .child(div().truncate().child(name.unwrap_or_default())),
-            )
-            .children(acts)
-            .into_any_element()
+        finder::menu(name, acts, cx)
     }
 }
 
 impl Render for LauncherView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.palette().clone();
         let content = match self.sum {
             Some(sum) => self.sum(sum, cx).into_any_element(),
-            None if self.list.is_empty() => h_flex()
-                .h(px(metrics::LAUNCHER_LIST))
-                .justify_center()
-                .text_size(px(14.0))
-                .text_color(palette.fg_muted)
-                .child(t!("launcher.nothing").into_owned())
-                .into_any_element(),
+            None if self.list.is_empty() => {
+                finder::nothing(t!("launcher.nothing").into_owned(), cx).into_any_element()
+            }
             None => self.rows(cx).into_any_element(),
         };
-        let list = div()
-            .relative()
-            .flex_1()
-            .min_h_0()
-            .child(
-                div()
-                    .id("list")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .child(
-                        div()
-                            .pl(px(metrics::PANEL_PADDING))
-                            .pr(px(metrics::SCROLLBAR_GUTTER))
-                            .child(content),
-                    ),
-            )
-            .child(ScrollbarOverlay::new(&self.scroll));
-        let (width, height) = metrics::LAUNCHER;
-        let panel = v_flex()
-            .id("launcher")
-            .role(Role::Dialog)
-            .aria_label(t!("launcher.title").into_owned())
-            .relative()
-            .w(px(width))
-            .h(px(height))
-            .rounded(px(metrics::RADIUS_LG))
-            .border_1()
-            .border_color(palette.border_strong)
-            .bg(palette.overlay)
-            .shadow(palette.shadow.clone())
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(self.field(cx))
-            .child(list)
+        let frame = finder::frame("launcher", t!("launcher.title").into_owned(), cx)
+            .child(finder::field(&self.input, IconName::Search, cx))
+            .child(finder::scrolled(content, &self.scroll).flex_1())
             .child(self.footer(cx))
             .children(self.menu.map(|selected| self.menu(selected, cx)));
-        // A little over the middle, and whole in a low screen.
-        let free = (f32::from(window.viewport_size().height) - height).max(0.0);
-        div()
-            .size_full()
-            .flex()
-            .justify_center()
-            .items_start()
-            .pt(px((free * metrics::LAUNCHER_TOP).round()))
-            .font_family(telaio_ui::Fonts::default().ui_family)
-            .text_size(px(metrics::PANEL_TEXT))
-            .text_color(palette.fg)
+        finder::placed(frame, window, cx)
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                 this.point(event.position, cx);
             }))
@@ -951,12 +715,11 @@ impl Render for LauncherView {
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.close(cx)),
             )
-            .child(panel)
     }
 }
 
 fn copy(text: String, cx: &mut App) {
-    cx.write_to_clipboard(ClipboardItem::new_string(text));
+    clipboard::copy_text(text, cx);
 }
 
 fn writing(cx: &App) -> Writing {

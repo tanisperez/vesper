@@ -216,6 +216,14 @@ impl Taskbar {
         self.shortcuts().flat_map(windows).collect()
     }
 
+    /// The application in use.
+    pub fn active(&self) -> Option<&Application> {
+        let window = self.windows.iter().find(|window| window.active)?;
+        let mut shortcuts = self.shortcuts();
+        let found = shortcuts.find(|shortcut| owns(shortcut, window));
+        found.map(|shortcut| &shortcut.application)
+    }
+
     /// The names of the windows of each application, in the order of the bar.
     pub fn app_ids(&self) -> Vec<Vec<String>> {
         let ids = |shortcut| {

@@ -18,8 +18,10 @@ use vesper_system::{brightness, players, power};
 
 use crate::energy::Keeper;
 use crate::state::settings::Settings;
-use crate::views::{Choices, FILES, Launcher, MONITOR, Notices, Power, Shared, Sound, Wallpaper};
-use crate::{bars, energy, live, screens, views};
+use crate::views::{
+    Choices, ClipsWindow, FILES, Launcher, MONITOR, Notices, Power, Shared, Sound, Wallpaper,
+};
+use crate::{bars, clipboard, energy, live, screens, views};
 
 /// The name of the wallpaper for the compositor.
 const WALLPAPER: &str = "vesper-wallpaper";
@@ -62,6 +64,8 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     );
     let choices = cx.new(|_| Choices::new(shared.faces.clone()));
     let launcher = cx.new(|cx| Launcher::new(shared.clone(), cx));
+    let history = clipboard::keep_history(shared.tasks.clone(), cx);
+    let clips = cx.new(|_| ClipsWindow::new(shared.clone(), history));
     tell_notices(&shared.notices, cx);
     let sound = shared.sound.clone();
     let power = shared.power.clone();
@@ -94,6 +98,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                 Event::Captured { width, height } => captured((width, height), pixels, cx),
                 Event::Locked(locked) => {
                     launcher.update(cx, Launcher::close);
+                    clips.update(cx, ClipsWindow::close);
                     keeper.update(cx, |keeper, _| keeper.set_locked(locked));
                     locked_now(locked, cx);
                 }
@@ -112,7 +117,14 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                         false => tasks.click(place, cx),
                     }
                 }
-                Event::Launcher => launcher.update(cx, Launcher::toggle),
+                Event::Launcher => {
+                    clips.update(cx, ClipsWindow::close);
+                    launcher.update(cx, Launcher::toggle);
+                }
+                Event::Clipboard => {
+                    launcher.update(cx, Launcher::close);
+                    clips.update(cx, ClipsWindow::toggle);
+                }
                 Event::Monitor => tasks.read(cx).open(MONITOR, cx),
                 Event::Files => tasks.read(cx).open(FILES, cx),
                 Event::Menu { x, y } => bars::toggle_start(point(px(x as f32), px(y as f32)), cx),

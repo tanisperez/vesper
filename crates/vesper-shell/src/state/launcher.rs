@@ -1,14 +1,12 @@
 //! What the launcher shows: where each line is, and how the selection moves.
 
-use std::ops::Range;
-
 use vesper_core::search::{Place, find};
 use vesper_system::recents::Recent;
 use vesper_system::session::Request;
 
-use super::start::{Marks, application};
+use super::finder;
+use super::start::application;
 use super::taskbar::Shortcut;
-use crate::theme::metrics;
 
 /// The applications before searching that go first.
 const SUGGESTED: usize = 5;
@@ -57,47 +55,11 @@ pub struct Sources<'a> {
     pub first_actions: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Line {
-    pub item: Item,
-    pub marks: Marks,
-}
-
-impl From<Item> for Line {
-    fn from(item: Item) -> Self {
-        let marks = Vec::new();
-        Self { item, marks }
-    }
-}
-
-/// What the list has, from the top.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Row {
-    Title(Title),
-    Line(Line),
-}
-
-impl Row {
-    fn height(&self) -> f32 {
-        match self {
-            Row::Title(_) => metrics::LAUNCHER_TITLE,
-            Row::Line(_) => metrics::LAUNCHER_LINE,
-        }
-    }
-}
+pub type Line = finder::Line<Item>;
+pub type List = finder::List<Item, Title>;
 
 /// How well it answers, the best ones first: by its name before by what it is, and by where.
 type Rank = (bool, Place);
-
-#[derive(Debug, Default)]
-pub struct List {
-    rows: Vec<Row>,
-    /// The row of each line.
-    lines: Vec<usize>,
-    /// Where each row starts, and the end of the last one.
-    tops: Vec<f32>,
-    pub selected: usize,
-}
 
 impl List {
     pub fn new(search: &str, sources: &Sources) -> Self {
@@ -112,94 +74,6 @@ impl List {
             .iter()
             .map(|(request, _)| Item::Action(*request).into());
         Self::with([(Title::Actions, lines.collect())])
-    }
-
-    fn with(sections: impl IntoIterator<Item = (Title, Vec<Line>)>) -> Self {
-        let mut list = Self::default();
-        for (title, lines) in sections {
-            if !lines.is_empty() {
-                list.rows.push(Row::Title(title));
-            }
-            for line in lines {
-                list.lines.push(list.rows.len());
-                list.rows.push(Row::Line(line));
-            }
-        }
-        let mut top = 0.0;
-        list.tops.push(top);
-        for row in &list.rows {
-            top += row.height();
-            list.tops.push(top);
-        }
-        list
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.lines.is_empty()
-    }
-
-    pub fn chosen(&self) -> Option<Item> {
-        let row = self.lines.get(self.selected)?;
-        match &self.rows[*row] {
-            Row::Line(line) => Some(line.item),
-            Row::Title(_) => None,
-        }
-    }
-
-    /// The next line, or the one before. After the last one comes the first.
-    pub fn step(&mut self, down: bool) {
-        let count = self.lines.len().max(1);
-        self.selected = match down {
-            true => (self.selected + 1) % count,
-            false => (self.selected + count - 1) % count,
-        };
-    }
-
-    /// Selects the same thing as in another list, when it is still there.
-    pub fn select(&mut self, item: Option<Item>) {
-        let is =
-            |row: &usize| matches!(&self.rows[*row], Row::Line(line) if Some(line.item) == item);
-        self.selected = self.lines.iter().position(is).unwrap_or(0);
-    }
-
-    pub fn height(&self) -> f32 {
-        self.tops.last().copied().unwrap_or_default()
-    }
-
-    /// Where the list has to start so the selected line is seen whole, in a place of that height. Nothing when it is.
-    pub fn reveal(&self, from: f32, place: f32) -> Option<f32> {
-        let row = *self.lines.get(self.selected)?;
-        // The name of its part comes with the first one.
-        let first = match row.checked_sub(1) {
-            Some(before) if matches!(self.rows[before], Row::Title(_)) => before,
-            _ => row,
-        };
-        let (top, end) = (self.tops[first], self.tops[row + 1]);
-        if top < from {
-            Some(top)
-        } else if end > from + place {
-            Some(end - place)
-        } else {
-            None
-        }
-    }
-
-    /// The rows that are seen from there, each one with its place, and the line that it is.
-    pub fn seen(&self, from: f32, place: f32) -> (Range<usize>, f32) {
-        let first = self.tops.partition_point(|top| *top <= from);
-        let first = first.saturating_sub(1).min(self.rows.len());
-        let end = self.tops.partition_point(|top| *top < from + place);
-        let end = end.clamp(first, self.rows.len());
-        (first..end, self.tops[first])
-    }
-
-    pub fn row(&self, row: usize) -> &Row {
-        &self.rows[row]
-    }
-
-    /// Which one of the lines is in a row.
-    pub fn line_at(&self, row: usize) -> Option<usize> {
-        self.lines.binary_search(&row).ok()
     }
 }
 
@@ -296,7 +170,9 @@ mod tests {
     use pretty_assertions::assert_eq;
     use vesper_system::applications::Application;
 
+    use super::super::finder::Row;
     use super::*;
+    use crate::theme::metrics;
 
     fn shortcut(name: &str, about: &str) -> Shortcut {
         Shortcut {

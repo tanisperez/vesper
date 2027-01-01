@@ -60,6 +60,13 @@ The mockup of each panel ends in a link to its settings. It is left out until th
 line with the keys 40. The list has the scrollbar of telaio. The arrows go round, and Enter does what the line of the
 keys says. The pointer marks nothing until it moves. What closes the applications asks for a second Enter.
 
+## What was copied
+
+The same window, lines and keys of the launcher. The list takes 432 px, and at its right is the whole of what is
+selected, with 24 px lines under it: where it was copied, when, and how much it is. What was copied in a terminal, the
+links and the colors are in the monospaced font. A click selects, and two paste. It opens with the last thing that was
+copied, and not with the pinned ones over it. Deleting everything is apart from the other actions.
+
 ## Settings
 
 | Part | Size | Style |
@@ -75,6 +82,7 @@ keys says. The pointer marks nothing until it moves. What closes the application
 | Desktops | Rows of 48 px that are dragged by their grip, field of 280 px | The one in use, its number in `accent_text` over `accent_subtle` |
 | Animations | In each row, telaio's `NumberStepper` and a switch | A switch over all of them |
 | Shortcuts | Rows of 34 px, keys of 20 px | While it waits for the keys, a box of `accent`. Keys that are taken, `danger_subtle` under the row |
+| Clipboard | A switch or a list of 100 px in each row | The button over them leaves what is pinned |
 | Energy | Tabs of 30 px for each group, lists of 190 px | `accent_subtle` for the one of now. What the computer does not have is not shown |
 
 It opens with the button of the start menu or by its name in the search. Only the pages that work are shown.

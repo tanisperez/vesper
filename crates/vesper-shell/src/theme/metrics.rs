@@ -171,6 +171,12 @@ pub const LAUNCHER_ICON: f32 = 28.0;
 pub const LAUNCHER_SIGN: f32 = 19.0;
 pub const LAUNCHER_SUM: f32 = 112.0;
 pub const LAUNCHER_MENU: f32 = 320.0;
+/// The list of what was copied, and at its side the selected thing.
+pub const CLIPS_LIST: f32 = 432.0;
+pub const CLIP_PICTURE: (f32, f32) = (304.0, 286.0);
+pub const CLIP_COLOR: f32 = 22.0;
+pub const CLIP_WHOLE_COLOR: f32 = 120.0;
+pub const CLIP_DETAIL: f32 = 24.0;
 
 /// What separates a panel from the bar, and from the end of a bar that reaches the edge.
 pub const PANEL_GAP: f32 = 8.0;

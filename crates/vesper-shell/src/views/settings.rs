@@ -1,5 +1,6 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
+mod clips;
 mod desktops;
 mod energy;
 mod motions;
@@ -31,7 +32,7 @@ use crate::state::locale::LanguageChoice;
 use crate::state::looks::LooksChoice;
 use crate::state::settings::{Settings, language_key};
 use crate::theme::metrics;
-use crate::{desktop, live};
+use crate::{clipboard, desktop, live};
 
 /// What the window calls itself, so the bar tells it from the others.
 pub const APP_ID: &str = "codes.tanis.vesper.settings";
@@ -51,17 +52,19 @@ pub enum Page {
     Desktops,
     Motions,
     Shortcuts,
+    Clipboard,
     Power,
 }
 
 impl Page {
-    pub const ALL: [Page; 7] = [
+    pub const ALL: [Page; 8] = [
         Page::Appearance,
         Page::Bar,
         Page::Screens,
         Page::Desktops,
         Page::Motions,
         Page::Shortcuts,
+        Page::Clipboard,
         Page::Power,
     ];
 
@@ -78,6 +81,7 @@ impl Page {
             Page::Desktops => t!("settings.desktops"),
             Page::Motions => t!("motions.title"),
             Page::Shortcuts => t!("shortcuts.title"),
+            Page::Clipboard => t!("clipboard.title"),
             Page::Power => t!("settings.power"),
         }
         .into_owned()
@@ -92,6 +96,7 @@ impl Page {
             Page::Desktops => t!("launcher.about_desktops"),
             Page::Motions => t!("launcher.about_motions"),
             Page::Shortcuts => t!("launcher.about_shortcuts"),
+            Page::Clipboard => t!("launcher.about_clipboard"),
             Page::Power => t!("launcher.about_power"),
         }
         .into_owned()
@@ -105,6 +110,7 @@ impl Page {
             Page::Desktops => IconName::LayoutGrid,
             Page::Motions => IconName::ChevronsRight,
             Page::Shortcuts => IconName::Keyboard,
+            Page::Clipboard => IconName::Clipboard,
             Page::Power => IconName::BatteryFull,
         }
     }
@@ -189,6 +195,7 @@ struct SettingsView {
     desktops: Entity<Desktops>,
     keyboard: Entity<Keyboard>,
     bar_sizes: Entity<BarSizes>,
+    clips: Entity<clips::Page>,
     /// Another desktop has its own.
     energy: Option<Entity<energy::Page>>,
     scroll: ScrollHandle,
@@ -209,6 +216,15 @@ impl SettingsView {
             set_options(&this.language, languages(), false, window, cx);
             pick(&this.language, language_key(choice), window, cx);
         });
+        // Its button knows whether there is something to delete.
+        if let Some(history) = clipboard::history(cx) {
+            cx.observe(&history, |this, _, cx| {
+                if this.page == Page::Clipboard {
+                    cx.notify();
+                }
+            })
+            .detach();
+        }
         Self {
             page,
             icon: icon(2.0 * metrics::SETTINGS_ICON, cx),
@@ -216,6 +232,7 @@ impl SettingsView {
             desktops: cx.new(|cx| Desktops::new(window, cx)),
             keyboard: cx.new(|cx| Keyboard::new(window, cx)),
             bar_sizes: cx.new(|cx| BarSizes::new(window, cx)),
+            clips: cx.new(|cx| clips::Page::new(window, cx)),
             energy: crate::energy::keeper(cx)
                 .map(|keeper| cx.new(|cx| energy::Page::new(keeper, window, cx))),
             scroll: ScrollHandle::new(),
@@ -369,6 +386,7 @@ impl Render for SettingsView {
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
             Page::Motions => motions::page(&settings, cx),
             Page::Shortcuts => vec![self.keyboard.clone().into_any_element()],
+            Page::Clipboard => vec![self.clips.clone().into_any_element()],
             Page::Power => {
                 let page = self.energy.clone();
                 page.map(IntoElement::into_any_element)
@@ -381,6 +399,7 @@ impl Render for SettingsView {
             Page::Desktops => Some(desktops::add_button(cx)),
             Page::Motions => Some(motions::initial_button(cx)),
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),
+            Page::Clipboard => Some(clips::clear_button(cx)),
             Page::Power => Some(energy::initial_button(cx)),
             Page::Appearance | Page::Screens => None,
         };

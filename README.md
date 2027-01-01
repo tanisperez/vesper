@@ -36,6 +36,7 @@ In KDE Plasma the notifications are still the ones of Plasma, and the bell does 
 | Super+Q, Alt+F4 | Close the window |
 | Ctrl+Shift+Escape | The monitor of resources, Latexo |
 | Super+E | The file explorer, Hórreo |
+| Super+V | What was copied lately: texts, pictures and files. Enter pastes the selected one |
 | Super+L | Lock the session |
 | Print | Keep a picture of the screen in the folder of the pictures |
 
@@ -103,6 +104,12 @@ shape = "full"           # full, floating
 height = 44              # 36 to 72 pixels
 icon_size = 24           # 16 to 56. The bar grows when they do not fit
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
+
+[clipboard]
+remember = true          # keep what is copied, for Super+V
+pictures = true
+size = 100               # how many things. The pinned ones do not count
+keep_after_session = false  # if not, only what is pinned stays
 
 [screens."DEL DELL U2723 ABC"]   # the page of the screens writes the name of each one
 scale = 125              # 100, 125, 150, 175, 200, as long as enough fits

@@ -1,7 +1,9 @@
 //! The logic of the shell in plain Rust, tested without a window.
 
+pub mod clips;
 pub mod date;
 pub mod energy;
+pub mod finder;
 pub mod gate;
 pub mod keys;
 pub mod launcher;

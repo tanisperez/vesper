@@ -1,0 +1,214 @@
+_version: 2
+
+# What was copied lately.
+clipboard.title:
+  en: "Clipboard"
+  es: "Portapapeles"
+  gl: "Portapapeles"
+  it: "Appunti"
+clipboard.search:
+  en: "Search what was copied"
+  es: "Busca en lo que has copiado"
+  gl: "Busca no que copiaches"
+  it: "Cerca in ciò che hai copiato"
+clipboard.pinned:
+  en: "Pinned"
+  es: "Fijado"
+  gl: "Fixado"
+  it: "Fissati"
+clipboard.today:
+  en: "Today"
+  es: "Hoy"
+  gl: "Hoxe"
+  it: "Oggi"
+clipboard.yesterday:
+  en: "Yesterday"
+  es: "Ayer"
+  gl: "Onte"
+  it: "Ieri"
+clipboard.before:
+  en: "Before"
+  es: "Antes"
+  gl: "Antes"
+  it: "Prima"
+clipboard.empty:
+  en: "What is copied shows here"
+  es: "Lo que se copie aparece aquí"
+  gl: "O que se copie aparece aquí"
+  it: "Ciò che si copia appare qui"
+clipboard.nothing:
+  en: "Nothing was copied with that text"
+  es: "No hay nada copiado con ese texto"
+  gl: "Non hai nada copiado con ese texto"
+  it: "Non c'è nulla di copiato con quel testo"
+clipboard.off:
+  en: "What is copied is not remembered. It can be changed in the settings."
+  es: "No se recuerda lo que se copia. Se puede cambiar en los ajustes."
+  gl: "Non se lembra o que se copia. Pódese cambiar nos axustes."
+  it: "Ciò che si copia non viene ricordato. Si può cambiare nelle impostazioni."
+clipboard.text:
+  en: "Text"
+  es: "Texto"
+  gl: "Texto"
+  it: "Testo"
+clipboard.link:
+  en: "Link"
+  es: "Enlace"
+  gl: "Ligazón"
+  it: "Link"
+clipboard.color:
+  en: "Color"
+  es: "Color"
+  gl: "Cor"
+  it: "Colore"
+clipboard.picture:
+  en: "Picture"
+  es: "Imagen"
+  gl: "Imaxe"
+  it: "Immagine"
+clipboard.files:
+  en: "Files"
+  es: "Archivos"
+  gl: "Ficheiros"
+  it: "File"
+clipboard.picture_of:
+  en: "Picture of %{width} x %{height}"
+  es: "Imagen de %{width} x %{height}"
+  gl: "Imaxe de %{width} x %{height}"
+  it: "Immagine di %{width} x %{height}"
+clipboard.files_of:
+  en: "%{count} files of %{folder}"
+  es: "%{count} archivos de %{folder}"
+  gl: "%{count} ficheiros de %{folder}"
+  it: "%{count} file di %{folder}"
+clipboard.files_count:
+  en: "%{count} files"
+  es: "%{count} archivos"
+  gl: "%{count} ficheiros"
+  it: "%{count} file"
+clipboard.file:
+  en: "1 file"
+  es: "1 archivo"
+  gl: "1 ficheiro"
+  it: "1 file"
+clipboard.letter:
+  en: "1 character"
+  es: "1 carácter"
+  gl: "1 carácter"
+  it: "1 carattere"
+clipboard.letters:
+  en: "%{count} characters"
+  es: "%{count} caracteres"
+  gl: "%{count} caracteres"
+  it: "%{count} caratteri"
+clipboard.lines:
+  en: "%{lines} lines, %{count} characters"
+  es: "%{lines} líneas, %{count} caracteres"
+  gl: "%{lines} liñas, %{count} caracteres"
+  it: "%{lines} righe, %{count} caratteri"
+clipboard.from:
+  en: "Copied from"
+  es: "Copiado de"
+  gl: "Copiado de"
+  it: "Copiato da"
+clipboard.when:
+  en: "When"
+  es: "Cuándo"
+  gl: "Cando"
+  it: "Quando"
+clipboard.paste:
+  en: "Paste"
+  es: "Pegar"
+  gl: "Pegar"
+  it: "Incolla"
+clipboard.plain:
+  en: "Paste without format"
+  es: "Pegar sin formato"
+  gl: "Pegar sen formato"
+  it: "Incolla senza formato"
+clipboard.copy:
+  en: "Copy without pasting"
+  es: "Copiar sin pegar"
+  gl: "Copiar sen pegar"
+  it: "Copia senza incollare"
+clipboard.pin:
+  en: "Pin"
+  es: "Fijar"
+  gl: "Fixar"
+  it: "Fissa"
+clipboard.unpin:
+  en: "Unpin"
+  es: "Quitar de lo fijado"
+  gl: "Quitar do fixado"
+  it: "Non fissare più"
+clipboard.open_link:
+  en: "Open the link"
+  es: "Abrir el enlace"
+  gl: "Abrir a ligazón"
+  it: "Apri il link"
+clipboard.open_files:
+  en: "Open the files"
+  es: "Abrir los archivos"
+  gl: "Abrir os ficheiros"
+  it: "Apri i file"
+clipboard.forget:
+  en: "Delete from the history"
+  es: "Borrar del historial"
+  gl: "Borrar do historial"
+  it: "Elimina dalla cronologia"
+clipboard.forget_all:
+  en: "Delete all but the pinned"
+  es: "Borrar todo menos lo fijado"
+  gl: "Borrar todo menos o fixado"
+  it: "Elimina tutto tranne i fissati"
+# Its page of the settings.
+clipboard.settings.history:
+  en: "History"
+  es: "Historial"
+  gl: "Historial"
+  it: "Cronologia"
+clipboard.settings.remember:
+  en: "Remember what is copied"
+  es: "Recordar lo que se copia"
+  gl: "Lembrar o que se copia"
+  it: "Ricordare ciò che si copia"
+clipboard.settings.remember_about:
+  en: "It opens with %{keys}"
+  es: "Se abre con %{keys}"
+  gl: "Ábrese con %{keys}"
+  it: "Si apre con %{keys}"
+clipboard.settings.pictures:
+  en: "Pictures too"
+  es: "También las imágenes"
+  gl: "Tamén as imaxes"
+  it: "Anche le immagini"
+clipboard.settings.most:
+  en: "How many things"
+  es: "Cuántas cosas"
+  gl: "Cantas cousas"
+  it: "Quante cose"
+clipboard.settings.most_about:
+  en: "What is pinned does not count and is not deleted"
+  es: "Lo fijado no cuenta y no se borra"
+  gl: "O fixado non conta e non se borra"
+  it: "Ciò che è fissato non conta e non si elimina"
+clipboard.settings.after:
+  en: "Keep it when the session ends"
+  es: "Guardarlo al cerrar la sesión"
+  gl: "Gardalo ao pechar a sesión"
+  it: "Conservarla alla fine della sessione"
+clipboard.settings.after_about:
+  en: "If not, only what is pinned stays"
+  es: "Si no, al salir solo queda lo fijado"
+  gl: "Se non, ao saír só queda o fixado"
+  it: "Altrimenti resta solo ciò che è fissato"
+clipboard.settings.clear:
+  en: "Delete the history"
+  es: "Borrar el historial"
+  gl: "Borrar o historial"
+  it: "Elimina la cronologia"
+clipboard.settings.note:
+  en: "What a password manager marks as secret is never kept. The history does not leave this computer."
+  es: "Lo que un gestor de contraseñas marca como secreto no se guarda nunca. El historial no sale de este equipo."
+  gl: "O que un xestor de contrasinais marca como segredo non se garda nunca. O historial non sae deste equipo."
+  it: "Ciò che un gestore di password segna come segreto non viene mai conservato. La cronologia non esce da questo computer."

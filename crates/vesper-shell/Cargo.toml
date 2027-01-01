@@ -26,6 +26,7 @@ rust-i18n = { workspace = true }
 chrono = { workspace = true }
 async-channel = { workspace = true }
 vesper-core = { path = "../vesper-core" }
+vesper-clipboard = { path = "../vesper-clipboard" }
 vesper-system = { path = "../vesper-system" }
 vesper-windows = { path = "../vesper-windows" }
 vesper-cli = { path = "../vesper-cli" }

@@ -4,12 +4,16 @@ use std::net::Shutdown;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, Sender};
+use std::time::{Duration, Instant};
 
 use smithay::reexports::calloop::channel::{self, Event as Received};
 use vesper_core::link::{self, Event, Request};
 
-use crate::keys::Choose;
+use crate::keys::{Choose, Paste};
 use crate::state::Vesper;
+
+/// The time that the user has to let go of the keys.
+const PASTING: Duration = Duration::from_secs(3);
 
 /// Nothing is told without a shell.
 #[derive(Default)]
@@ -115,6 +119,10 @@ impl Vesper {
                 }
             }
             Request::Cancel => self.choose(Choose::Cancel),
+            Request::Paste { terminal } => {
+                let until = Instant::now() + PASTING;
+                self.keys.paste = Some(Paste { terminal, until });
+            }
             Request::Lock => self.lock(),
             Request::LogOut => self.signal.stop(),
             Request::Unlock => self.unlock(),

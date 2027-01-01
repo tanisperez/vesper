@@ -322,6 +322,7 @@ impl Vesper {
         let kept_on = self.is_kept_on();
         self.idle.set_is_inhibited(kept_on);
         self.end_motions();
+        self.paste();
         self.tell_scales();
         self.draw();
         self.give_captures(None);

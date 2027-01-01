@@ -26,6 +26,8 @@ pub struct Application {
     pub keywords: Vec<String>,
     /// Whether the menus show it.
     pub listed: bool,
+    /// It is a terminal, where Ctrl+V is for the program inside.
+    pub terminal: bool,
 }
 
 impl Application {
@@ -39,6 +41,7 @@ impl Application {
             about: None,
             keywords: Vec::new(),
             listed: false,
+            terminal: false,
         }
     }
 
@@ -209,6 +212,8 @@ fn parse(id: &str, text: &str, language: &str, path: &Path) -> Option<Applicatio
             .collect(),
         listed: value("NoDisplay") != Some("true")
             && shown_in(value("OnlyShowIn"), value("NotShowIn"), &desktops()),
+        terminal: value("Categories")
+            .is_some_and(|all| all.split(';').any(|one| one == "TerminalEmulator")),
     })
 }
 

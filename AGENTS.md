@@ -36,7 +36,7 @@ the live page before changing it or writing UI, never a local copy.
 ## Architecture
 
 See `docs/architecture.md`. In short: `vesper-core` (no IO), `vesper-system` (what is read from the
-computer, no gpui), `vesper-windows` (the open windows, no gpui), `vesper-compositor` (Smithay, no gpui), `vesper-cli`, and `vesper-shell` with `state/`, `theme/` and `views/`.
+computer, no gpui), `vesper-windows` (the open windows, no gpui), `vesper-clipboard` (what is copied, no gpui), `vesper-compositor` (Smithay, no gpui), `vesper-cli`, and `vesper-shell` with `state/`, `theme/` and `views/`.
 
 ## Rules
 
