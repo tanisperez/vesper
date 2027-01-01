@@ -2,6 +2,7 @@
 
 mod about;
 mod bar;
+mod bluetooth;
 mod captures;
 mod clips;
 mod controls;
@@ -9,6 +10,7 @@ mod desktops;
 mod energy;
 mod keyboard;
 mod motions;
+mod network;
 mod notices;
 mod pointers;
 mod programs;
@@ -62,6 +64,8 @@ impl Global for Opened {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
+    Network,
+    Bluetooth,
     Screens,
     Sound,
     Keyboard,
@@ -81,7 +85,11 @@ pub enum Page {
 }
 
 /// The pages together by what they are about.
-const GROUPS: [(&str, &[Page]); 5] = [
+const GROUPS: [(&str, &[Page]); 6] = [
+    (
+        "settings.group_connections",
+        &[Page::Network, Page::Bluetooth],
+    ),
     (
         "settings.group_computer",
         &[
@@ -120,7 +128,9 @@ impl Page {
     fn only_in_vesper(self) -> bool {
         !matches!(
             self,
-            Page::Appearance
+            Page::Network
+                | Page::Bluetooth
+                | Page::Appearance
                 | Page::Bar
                 | Page::Motions
                 | Page::Sound
@@ -135,6 +145,8 @@ impl Page {
             Page::Screens => t!("settings.screens"),
             Page::Sound => t!("sound.title"),
             Page::Notices => t!("notices.title"),
+            Page::Network => t!("network.title"),
+            Page::Bluetooth => t!("bluetooth.title"),
             Page::Programs => t!("programs.title"),
             Page::Region => t!("region.title"),
             Page::About => t!("about.title"),
@@ -158,6 +170,8 @@ impl Page {
             Page::Screens => t!("launcher.about_screens"),
             Page::Sound => t!("sound.about"),
             Page::Notices => t!("notices.about"),
+            Page::Network => t!("network.about"),
+            Page::Bluetooth => t!("bluetooth.about"),
             Page::Programs => t!("programs.about"),
             Page::Region => t!("region.about"),
             Page::About => t!("about.about"),
@@ -180,6 +194,8 @@ impl Page {
             Page::Screens => IconName::Monitor,
             Page::Sound => IconName::Volume2,
             Page::Notices => IconName::Bell,
+            Page::Network => IconName::Wifi,
+            Page::Bluetooth => IconName::Bluetooth,
             Page::Programs => IconName::AppWindow,
             Page::Region => IconName::Clock,
             Page::About => IconName::Info,
@@ -202,6 +218,8 @@ impl Page {
             Page::Screens => &["settings.scale"],
             Page::Sound => &sounds::WORDS,
             Page::Notices => &notices::WORDS,
+            Page::Network => &network::WORDS,
+            Page::Bluetooth => &bluetooth::WORDS,
             Page::Programs => &programs::WORDS,
             Page::Region => &region::WORDS,
             Page::About => &about::WORDS,
@@ -369,6 +387,8 @@ struct SettingsView {
     sounds: Option<Entity<sounds::Page>>,
     notices: Option<Entity<notices::Page>>,
     /// These read the computer, so they are made the first time that they are seen.
+    network: Option<Entity<network::Page>>,
+    bluetooth: Option<Entity<bluetooth::Page>>,
     programs: Option<Entity<programs::Page>>,
     region: Option<Entity<region::Page>>,
     about: Option<Entity<about::Page>>,
@@ -434,6 +454,8 @@ impl SettingsView {
             captures: cx.new(|cx| captures::Page::new(window, cx)),
             sounds: sounds::Page::new(window, cx),
             notices: notices::Page::new(window, cx),
+            network: None,
+            bluetooth: None,
             programs: None,
             region: None,
             about: None,
@@ -448,6 +470,12 @@ impl SettingsView {
     /// Makes the page when it is the first time.
     fn prepare(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         match page {
+            Page::Network if self.network.is_none() => {
+                self.network = network::Page::new(window, cx);
+            }
+            Page::Bluetooth if self.bluetooth.is_none() => {
+                self.bluetooth = bluetooth::Page::new(cx);
+            }
             Page::Programs if self.programs.is_none() => {
                 self.programs = Some(cx.new(|cx| programs::Page::new(window, cx)));
             }
@@ -462,6 +490,9 @@ impl SettingsView {
                 self.about = Some(page);
             }
             _ => {}
+        }
+        if let Some(bluetooth) = &self.bluetooth {
+            bluetooth.update(cx, |this, cx| this.look(page == Page::Bluetooth, cx));
         }
     }
 
@@ -663,6 +694,8 @@ impl Render for SettingsView {
             Page::Captures => vec![self.captures.clone().into_any_element()],
             Page::Sound => one(&self.sounds),
             Page::Notices => one(&self.notices),
+            Page::Network => one(&self.network),
+            Page::Bluetooth => one(&self.bluetooth),
             Page::Programs => one(&self.programs),
             Page::About => one(&self.about),
             Page::Region => {
@@ -801,7 +834,7 @@ fn section(
 /// Some settings under a small title.
 fn part(
     title: impl Into<SharedString>,
-    lines: impl IntoIterator<Item = LabeledRow>,
+    lines: impl IntoIterator<Item = impl IntoElement>,
     cx: &App,
 ) -> AnyElement {
     v_flex()
@@ -828,8 +861,43 @@ fn note(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// A thing of the computer, with its picture and what is done with it.
+fn thing(
+    icon: impl IntoElement,
+    name: impl Into<SharedString>,
+    detail: Option<String>,
+    end: impl IntoElement,
+    cx: &App,
+) -> AnyElement {
+    let palette = cx.palette();
+    let detail = detail.map(|detail| {
+        div()
+            .truncate()
+            .text_size(px(metrics::PANEL_SECTION_TEXT))
+            .text_color(palette.fg_muted)
+            .child(detail)
+    });
+    h_flex()
+        .gap(px(14.0))
+        .child(div().flex_none().text_color(palette.fg_muted).child(icon))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(name.into()),
+                )
+                .children(detail),
+        )
+        .child(div().flex_none().child(end))
+        .into_any_element()
+}
+
 /// Settings of one line each, together in a box.
-fn rows(rows: impl IntoIterator<Item = LabeledRow>, cx: &App) -> AnyElement {
+fn rows(rows: impl IntoIterator<Item = impl IntoElement>, cx: &App) -> AnyElement {
     let palette = cx.palette();
     let rows = rows.into_iter().enumerate().map(|(index, row)| {
         v_flex()

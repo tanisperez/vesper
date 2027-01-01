@@ -188,6 +188,13 @@ pub fn objects(path: &'static str) -> zbus::Result<MatchRule<'static>> {
         .build()
 }
 
+/// Does in another thread what waits for a program or a disk, without stopping the service.
+pub async fn apart<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let (done, answer) = async_channel::bounded(1);
+    std::thread::spawn(move || done.try_send(work()));
+    answer.recv().await.ok()
+}
+
 /// Runs both halves of a service: `follow`, which says whether nobody listens any more, and `answer`.
 pub async fn until_one_ends(follow: impl Future<Output = bool>, answer: impl Future<Output = ()>) {
     let (follow, answer) = (std::pin::pin!(follow), std::pin::pin!(answer));

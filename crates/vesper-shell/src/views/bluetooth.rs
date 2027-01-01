@@ -18,6 +18,19 @@ pub struct BluetoothPanel {
     focus: FocusHandle,
 }
 
+pub fn icon(kind: Kind) -> IconName {
+    match kind {
+        Kind::Headphones => IconName::Headphones,
+        Kind::Speaker => IconName::Speaker,
+        Kind::Mouse => IconName::Mouse,
+        Kind::Keyboard => IconName::Keyboard,
+        Kind::Gamepad => IconName::Gamepad2,
+        Kind::Phone => IconName::Smartphone,
+        Kind::Computer => IconName::Laptop,
+        Kind::Other => IconName::Bluetooth,
+    }
+}
+
 impl BluetoothPanel {
     pub fn new(
         position: Position,
@@ -36,16 +49,7 @@ impl BluetoothPanel {
     }
 
     fn device(&self, device: &Device, cx: &App) -> impl IntoElement + use<> {
-        let icon = match device.kind {
-            Kind::Headphones => IconName::Headphones,
-            Kind::Speaker => IconName::Speaker,
-            Kind::Mouse => IconName::Mouse,
-            Kind::Keyboard => IconName::Keyboard,
-            Kind::Gamepad => IconName::Gamepad2,
-            Kind::Phone => IconName::Smartphone,
-            Kind::Computer => IconName::Laptop,
-            Kind::Other => IconName::Bluetooth,
-        };
+        let icon = icon(device.kind);
         let detail = match (device.connected, device.battery) {
             (true, _) if device.busy => Some(t!("bluetooth.disconnecting")),
             (true, Some(battery)) => Some(t!("bluetooth.battery", percent = battery)),

@@ -52,6 +52,7 @@ pub type Power = Service<vesper_core::battery::Power, vesper_system::power::Requ
 
 pub type Wifi = Service<vesper_core::wifi::Wifi, vesper_system::wifi::Request>;
 pub type Bluetooth = Service<vesper_core::bluetooth::Bluetooth, vesper_system::bluetooth::Request>;
+pub type Network = Service<vesper_core::network::Network, vesper_system::network::Request>;
 pub type Notices = Service<vesper_core::notices::Notices, vesper_system::notices::Request>;
 pub type Sound = Service<vesper_core::sound::Sound, vesper_system::sound::Request>;
 

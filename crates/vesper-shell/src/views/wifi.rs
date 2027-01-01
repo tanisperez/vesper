@@ -19,6 +19,11 @@ use crate::theme::metrics;
 
 pub struct WifiPanel {
     position: Position,
+    networks: Entity<Networks>,
+}
+
+/// The networks around, each one in its row, and the question for a password. The panel and the settings have it.
+pub struct Networks {
     wifi: Entity<Wifi>,
     focus: FocusHandle,
     question: Option<Question>,
@@ -44,8 +49,17 @@ impl WifiPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let focus = cx.focus_handle();
+        let networks = cx.new(|cx| Networks::new(wifi, window, cx));
+        let focus = networks.read(cx).focus.clone();
         focus.focus(window, cx);
+        cx.observe(&networks, |_, _, cx| cx.notify()).detach();
+        Self { position, networks }
+    }
+}
+
+impl Networks {
+    pub fn new(wifi: Entity<Wifi>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
         cx.observe_in(&wifi, window, |this, _, window, cx| {
             this.follow(window, cx);
             cx.notify();
@@ -53,7 +67,6 @@ impl WifiPanel {
         .detach();
         wifi.read(cx).ask(Request::Scan);
         let mut this = Self {
-            position,
             wifi,
             focus,
             question: None,
@@ -341,35 +354,39 @@ pub fn status_icon(wifi: &State, size: f32) -> AnyElement {
     }
 }
 
-impl Render for WifiPanel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+/// Why there are no networks, when there are none.
+fn empty(state: &State) -> Option<String> {
+    let text = match (state.blocked, state.enabled) {
+        (true, _) => t!("wifi.blocked"),
+        (_, false) => t!("wifi.off"),
+        _ if state.networks.is_empty() => t!("wifi.none"),
+        _ => return None,
+    };
+    Some(text.into_owned())
+}
+
+/// The switch of the Wi-Fi.
+pub fn switch(wifi: &Entity<Wifi>, cx: &App) -> AnyElement {
+    let (state, wifi) = (&wifi.read(cx).state, wifi.clone());
+    let change = move |on, cx: &mut App| wifi.read(cx).ask(Request::Enable(on));
+    let title = t!("wifi.title").into_owned();
+    panel::switch(title, state.enabled, state.blocked, cx, change).into_any_element()
+}
+
+impl Networks {
+    /// The network in use, and then `most` of the others. It also says whether there are more.
+    pub fn list(&self, most: usize, cx: &Context<Self>) -> (AnyElement, bool) {
         let state = &self.wifi.read(cx).state;
-        let title = t!("wifi.title").into_owned();
-        let wifi = self.wifi.clone();
-        let switch = panel::switch(
-            title.clone(),
-            state.enabled,
-            state.blocked,
-            cx,
-            move |on, cx| {
-                wifi.read(cx).ask(Request::Enable(on));
-            },
-        );
         let used = usize::from(state.current().is_some());
+        let more = state.networks.len() > used + most;
         let mut rows = state
             .networks
             .iter()
             .enumerate()
             .map(|(index, network)| self.network(index, network, cx));
         let current: Vec<_> = rows.by_ref().take(used).collect();
-        let others: Vec<_> = rows.collect();
-        let empty = match (state.blocked, state.enabled) {
-            (true, _) => Some(t!("wifi.blocked")),
-            (_, false) => Some(t!("wifi.off")),
-            _ if state.networks.is_empty() => Some(t!("wifi.none")),
-            _ => None,
-        };
-        let content = v_flex()
+        let others: Vec<_> = rows.take(most).collect();
+        let list = v_flex()
             .gap(px(metrics::PANEL_ROW_GAP))
             .children(current)
             .when(!others.is_empty(), |content| {
@@ -379,7 +396,18 @@ impl Render for WifiPanel {
                 };
                 content.child(panel::section(name, cx)).children(others)
             })
-            .children(empty.map(|text| panel::note(text, cx)));
-        panel::frame(title, switch, content, self.position, &self.focus, cx)
+            .children(empty(state).map(|text| panel::note(text, cx)));
+        (list.into_any_element(), more)
+    }
+}
+
+impl Render for WifiPanel {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = t!("wifi.title").into_owned();
+        let switch = switch(&self.networks.read(cx).wifi, cx);
+        let focus = self.networks.read(cx).focus.clone();
+        let networks = &self.networks;
+        let (list, _) = networks.update(cx, |networks, cx| networks.list(usize::from(u8::MAX), cx));
+        panel::frame(title, switch, list, self.position, &focus, cx)
     }
 }

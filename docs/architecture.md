@@ -208,6 +208,10 @@ bars. The services wait for the changes to be told and never ask from time to ti
   them, as Plasma in KDE, it leaves them there and shows no bell. It keeps the last 100, only in memory.
   The rules of the settings (`notices::Manners`) are applied as each one comes, so the ones that stay off the screen are
   in the bell. The compositor says when the window in front has the whole screen (`Event::FullScreen`).
+- **Network**: the cable, the connection in use and the private networks (`network`) are only followed while their page
+  is open. Their changes go through `nmcli`, which keeps the rest of a connection and its passwords as they were.
+- **Pairing**: the page of the Bluetooth looks for devices only while it is seen. BlueZ asks the agent of `bluetooth`
+  for the code of a device that was chosen there, and the agent refuses any other.
 - **Applications by default**: `defaults` reads and writes `mimeapps.list`, the lists of every desktop, so the other
   applications follow them too. A kind of file, such as the pictures, is many types: a change moves the ones that
   opened with the same application, and the ones that the user gave to another stay. `xdg-mime` says what opens a type

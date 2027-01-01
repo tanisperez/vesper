@@ -1,0 +1,158 @@
+_version: 2
+
+# The page of the network.
+network.title:
+  en: "Network"
+  es: "Red"
+  gl: "Rede"
+  it: "Rete"
+network.about:
+  en: "Wi-Fi, cable, IP address, DNS and VPN"
+  es: "Wi-Fi, cable, dirección IP, DNS y VPN"
+  gl: "Wi-Fi, cable, enderezo IP, DNS e VPN"
+  it: "Wi-Fi, cavo, indirizzo IP, DNS e VPN"
+network.more:
+  en: "Show all the networks"
+  es: "Mostrar todas las redes"
+  gl: "Amosar todas as redes"
+  it: "Mostra tutte le reti"
+network.hidden:
+  en: "Another network"
+  es: "Otra red"
+  gl: "Outra rede"
+  it: "Un'altra rete"
+network.hidden_about:
+  en: "A hidden one, by its name"
+  es: "Una red oculta, por su nombre"
+  gl: "Unha rede oculta, polo seu nome"
+  it: "Una rete nascosta, dal suo nome"
+network.hidden_name:
+  en: "Name of the network"
+  es: "Nombre de la red"
+  gl: "Nome da rede"
+  it: "Nome della rete"
+network.hidden_password:
+  en: "Password, if it has one"
+  es: "Contraseña, si tiene"
+  gl: "Contrasinal, se ten"
+  it: "Password, se presente"
+network.cable:
+  en: "Cable"
+  es: "Cable"
+  gl: "Cable"
+  it: "Cavo"
+network.connected:
+  en: "Connected"
+  es: "Conectado"
+  gl: "Conectado"
+  it: "Collegato"
+network.not_connected:
+  en: "Not connected"
+  es: "Sin conectar"
+  gl: "Sen conectar"
+  it: "Non collegato"
+network.automatic:
+  en: "Connect automatically"
+  es: "Conectar sola"
+  gl: "Conectar soa"
+  it: "Connetti automaticamente"
+network.metered:
+  en: "Limited data"
+  es: "Conexión con límite de datos"
+  gl: "Conexión con límite de datos"
+  it: "Connessione a consumo"
+network.metered_about:
+  en: "The applications that know it use it less"
+  es: "Las aplicaciones que lo saben la usan menos"
+  gl: "As aplicacións que o saben úsana menos"
+  it: "Le applicazioni che lo sanno la usano meno"
+network.address:
+  en: "IP address"
+  es: "Dirección IP"
+  gl: "Enderezo IP"
+  it: "Indirizzo IP"
+network.servers:
+  en: "DNS"
+  es: "DNS"
+  gl: "DNS"
+  it: "DNS"
+network.by_itself:
+  en: "Automatic"
+  es: "Automático"
+  gl: "Automático"
+  it: "Automatico"
+network.by_hand:
+  en: "Manual"
+  es: "Manual"
+  gl: "Manual"
+  it: "Manuale"
+network.own_address:
+  en: "Address"
+  es: "Dirección"
+  gl: "Enderezo"
+  it: "Indirizzo"
+network.own_address_about:
+  en: "With the bits of its network, as 192.168.1.34/24"
+  es: "Con los bits de su red, como 192.168.1.34/24"
+  gl: "Cos bits da súa rede, como 192.168.1.34/24"
+  it: "Con i bit della sua rete, come 192.168.1.34/24"
+network.gateway:
+  en: "Gateway"
+  es: "Puerta de enlace"
+  gl: "Porta de enlace"
+  it: "Gateway"
+network.own_servers:
+  en: "Servers"
+  es: "Servidores"
+  gl: "Servidores"
+  it: "Server"
+network.own_servers_about:
+  en: "With commas between them"
+  es: "Separados por comas"
+  gl: "Separados por comas"
+  it: "Separati da virgole"
+network.apply:
+  en: "Apply"
+  es: "Aplicar"
+  gl: "Aplicar"
+  it: "Applica"
+network.others:
+  en: "More"
+  es: "Más"
+  gl: "Máis"
+  it: "Altro"
+network.vpn:
+  en: "VPN"
+  es: "VPN"
+  gl: "VPN"
+  it: "VPN"
+network.vpn_about:
+  en: "From a WireGuard (.conf) or OpenVPN (.ovpn) file"
+  es: "De un archivo de WireGuard (.conf) u OpenVPN (.ovpn)"
+  gl: "Dun ficheiro de WireGuard (.conf) ou OpenVPN (.ovpn)"
+  it: "Da un file di WireGuard (.conf) o OpenVPN (.ovpn)"
+network.add:
+  en: "Add…"
+  es: "Añadir…"
+  gl: "Engadir…"
+  it: "Aggiungi…"
+network.delete:
+  en: "Delete"
+  es: "Eliminar"
+  gl: "Eliminar"
+  it: "Elimina"
+network.airplane:
+  en: "Airplane mode"
+  es: "Modo avión"
+  gl: "Modo avión"
+  it: "Modalità aereo"
+network.airplane_about:
+  en: "Without Wi-Fi nor Bluetooth"
+  es: "Sin Wi-Fi ni Bluetooth"
+  gl: "Sen Wi-Fi nin Bluetooth"
+  it: "Senza Wi-Fi né Bluetooth"
+network.none:
+  en: "There is no connection"
+  es: "No hay ninguna conexión"
+  gl: "Non hai ningunha conexión"
+  it: "Non c'è nessuna connessione"

@@ -46,3 +46,93 @@ bluetooth.none:
   es: "No hay dispositivos emparejados"
   gl: "Non hai dispositivos emparellados"
   it: "Nessun dispositivo associato"
+bluetooth.about:
+  en: "Your devices, and pairing new ones"
+  es: "Tus dispositivos, y emparejar otros"
+  gl: "Os teus dispositivos, e emparellar outros"
+  it: "I tuoi dispositivi, e associarne altri"
+bluetooth.visible:
+  en: "Visible to others"
+  es: "Visible para otros"
+  gl: "Visible para outros"
+  it: "Visibile agli altri"
+bluetooth.visible_about:
+  en: "While this page is open"
+  es: "Mientras esta página está abierta"
+  gl: "Mentres esta páxina está aberta"
+  it: "Finché questa pagina è aperta"
+bluetooth.yours:
+  en: "Your devices"
+  es: "Tus dispositivos"
+  gl: "Os teus dispositivos"
+  it: "I tuoi dispositivi"
+bluetooth.near:
+  en: "Nearby"
+  es: "Cerca"
+  gl: "Preto"
+  it: "Nelle vicinanze"
+bluetooth.near_none:
+  en: "Nothing around yet. The device has to be in pairing mode."
+  es: "Todavía no hay nada cerca. El dispositivo tiene que estar en modo de emparejamiento."
+  gl: "Aínda non hai nada preto. O dispositivo ten que estar en modo de emparellamento."
+  it: "Ancora niente nelle vicinanze. Il dispositivo deve essere in modalità di associazione."
+bluetooth.looking:
+  en: "Searching…"
+  es: "Buscando…"
+  gl: "Buscando…"
+  it: "Ricerca…"
+bluetooth.not_connected:
+  en: "Not connected"
+  es: "Sin conectar"
+  gl: "Sen conectar"
+  it: "Non collegato"
+bluetooth.disconnect:
+  en: "Disconnect"
+  es: "Desconectar"
+  gl: "Desconectar"
+  it: "Disconnetti"
+bluetooth.battery_only:
+  en: "Battery at %{percent}%"
+  es: "Batería al %{percent} %"
+  gl: "Batería ao %{percent} %"
+  it: "Batteria al %{percent}%"
+bluetooth.forget:
+  en: "Forget"
+  es: "Olvidar"
+  gl: "Esquecer"
+  it: "Dimentica"
+bluetooth.pair:
+  en: "Pair"
+  es: "Emparejar"
+  gl: "Emparellar"
+  it: "Associa"
+bluetooth.pairing:
+  en: "Pairing"
+  es: "Emparejando"
+  gl: "Emparellando"
+  it: "Associazione"
+bluetooth.same_code:
+  en: "Does it show %{code}?"
+  es: "¿Muestra %{code}?"
+  gl: "Amosa %{code}?"
+  it: "Mostra %{code}?"
+bluetooth.write_code:
+  en: "Type %{code} on it, and then Enter"
+  es: "Escribe en él %{code}, y luego Intro"
+  gl: "Escribe nel %{code}, e logo Intro"
+  it: "Scrivi su di esso %{code}, e poi Invio"
+bluetooth.yes:
+  en: "Yes, pair"
+  es: "Sí, emparejar"
+  gl: "Si, emparellar"
+  it: "Sì, associa"
+bluetooth.no:
+  en: "No"
+  es: "No"
+  gl: "Non"
+  it: "No"
+bluetooth.missing:
+  en: "This computer has no Bluetooth"
+  es: "Este equipo no tiene Bluetooth"
+  gl: "Este equipo non ten Bluetooth"
+  it: "Questo computer non ha il Bluetooth"

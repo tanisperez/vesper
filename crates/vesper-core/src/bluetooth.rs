@@ -26,6 +26,16 @@ pub struct Device {
     pub battery: Option<u8>,
 }
 
+/// What a device needs to be paired.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ask {
+    /// The id of the device.
+    pub device: String,
+    pub code: String,
+    /// The user says whether both have the same code. If not, it is written in the device.
+    pub confirm: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Bluetooth {
     /// Whether the computer has it.
@@ -33,6 +43,13 @@ pub struct Bluetooth {
     pub enabled: bool,
     /// The paired ones, by their names.
     pub devices: Vec<Device>,
+    /// The others see the computer.
+    pub visible: bool,
+    /// It is looking for devices.
+    pub looking: bool,
+    /// The ones around that are not paired, by their names.
+    pub near: Vec<Device>,
+    pub asks: Option<Ask>,
 }
 
 impl Bluetooth {

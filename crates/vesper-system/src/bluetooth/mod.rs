@@ -1,5 +1,7 @@
 //! The Bluetooth, from BlueZ.
 
+mod agent;
+
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -8,7 +10,9 @@ use futures_util::future::{Either, select};
 use futures_util::stream::FuturesUnordered;
 use futures_util::{FutureExt as _, StreamExt as _};
 use vesper_core::bluetooth::{Bluetooth, Device, Kind};
-use zbus::Variant;
+use zbus::{ObjectPath, Variant};
+
+use agent::Agent;
 
 use crate::bus::{self, Bus, Object, Objects, Properties, get};
 
@@ -25,6 +29,27 @@ pub enum Request {
     /// A device, by its id.
     Connect(String),
     Disconnect(String),
+    /// The others see the computer.
+    Show(bool),
+    /// Looks for the devices around.
+    Look(bool),
+    Pair(String),
+    /// Whether the code that the state asks about is the one of the device.
+    Confirm(bool),
+    Forget(String),
+}
+
+impl Request {
+    /// The device that it keeps busy.
+    fn device(&self) -> Option<&String> {
+        match self {
+            Request::Connect(id)
+            | Request::Disconnect(id)
+            | Request::Pair(id)
+            | Request::Forget(id) => Some(id),
+            Request::Enable(_) | Request::Show(_) | Request::Look(_) | Request::Confirm(_) => None,
+        }
+    }
 }
 
 /// The devices that are connecting or disconnecting: BlueZ does not say it.
@@ -45,14 +70,17 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Bluetooth>) {
     };
     let busy = Busy::default();
     let (nudge, nudges) = async_channel::unbounded();
-    let (own, known) = (bus.clone(), busy.clone());
+    let agent = Agent::new(nudge.clone());
+    let (own, known, asking) = (bus.clone(), busy.clone(), agent.clone());
     let follow = async move {
         let rules = [bus::changes(ROOT), bus::objects("/")];
         let read = |bus: Bus| {
-            let busy = known.clone();
+            let (busy, agent) = (known.clone(), asking.clone());
             async move {
                 let objects = bus.objects(SERVICE, "/").await;
-                state(&objects, |id| busy.change(|busy| busy.contains(id)))
+                let mut state = state(&objects, |id| busy.change(|busy| busy.contains(id)));
+                state.asks = agent.asks();
+                state
             }
             .boxed()
         };
@@ -75,19 +103,21 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Bluetooth>) {
                 Either::Left((Err(_), _)) => return,
                 Either::Right(_) => continue,
             };
+            if let Request::Confirm(same) = next {
+                agent.answer(same);
+                continue;
+            }
             let (bus, busy, nudge) = (bus.clone(), busy.clone(), nudge.clone());
+            let agent = agent.clone();
             running.push(async move {
-                let device = match &next {
-                    Request::Enable(_) => None,
-                    Request::Connect(id) | Request::Disconnect(id) => Some(id.clone()),
-                };
+                let device = next.device().cloned();
                 if let Some(id) = &device
                     && !busy.change(|busy| busy.insert(id.clone()))
                 {
                     return;
                 }
                 let _ = nudge.try_send(());
-                if let Err(error) = answer(&bus, &next).await {
+                if let Err(error) = answer(&bus, &agent, &next).await {
                     log::warn!("could not change the Bluetooth: {error}");
                 }
                 if let Some(id) = &device {
@@ -100,28 +130,65 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Bluetooth>) {
     bus::until_one_ends(follow, answer).await;
 }
 
-async fn answer(bus: &Bus, request: &Request) -> zbus::Result<()> {
+async fn answer(bus: &Bus, agent: &Agent, request: &Request) -> zbus::Result<()> {
     let device = |path| Object {
         service: SERVICE,
         path,
         interface: DEVICE,
     };
     match request {
-        Request::Enable(enable) => {
+        Request::Enable(on) => set_adapter(bus, "Powered", *on).await,
+        Request::Show(on) => set_adapter(bus, "Discoverable", *on).await,
+        Request::Look(on) => {
             let objects = bus.objects(SERVICE, "/").await;
             let Some((path, _)) = adapter(&objects) else {
                 return Ok(());
             };
-            let adapter = Object {
-                service: SERVICE,
-                path,
-                interface: ADAPTER,
+            let method = match on {
+                true => "StartDiscovery",
+                false => "StopDiscovery",
             };
-            bus.set(adapter, "Powered", Variant::from(*enable)).await
+            bus.call(adapter_at(path), method, &()).await.map(drop)
         }
+        Request::Pair(id) => {
+            agent.register(bus).await?;
+            agent.want(Some(id));
+            let paired = bus.call(device(id), "Pair", &()).await;
+            agent.want(None);
+            paired?;
+            // So it connects by itself from now on.
+            bus.set(device(id), "Trusted", Variant::from(true)).await?;
+            bus.call(device(id), "Connect", &()).await.map(drop)
+        }
+        Request::Forget(id) => {
+            let Some((adapter, _)) = id.rsplit_once('/') else {
+                return Ok(());
+            };
+            let path = ObjectPath::try_from(id.as_str())?;
+            let adapter = adapter_at(adapter);
+            bus.call(adapter, "RemoveDevice", &(path)).await.map(drop)
+        }
+        // It was answered before.
+        Request::Confirm(_) => Ok(()),
         Request::Connect(id) => bus.call(device(id), "Connect", &()).await.map(drop),
         Request::Disconnect(id) => bus.call(device(id), "Disconnect", &()).await.map(drop),
     }
+}
+
+fn adapter_at(path: &str) -> Object<'_> {
+    Object {
+        service: SERVICE,
+        path,
+        interface: ADAPTER,
+    }
+}
+
+async fn set_adapter(bus: &Bus, name: &str, on: bool) -> zbus::Result<()> {
+    let objects = bus.objects(SERVICE, "/").await;
+    let Some((path, _)) = adapter(&objects) else {
+        return Ok(());
+    };
+    bus.set(adapter_at(path), name, Variant::from(on)).await
 }
 
 /// With several, always the same.
@@ -137,28 +204,41 @@ fn state(objects: &Objects, busy: impl Fn(&str) -> bool) -> Bluetooth {
         return Bluetooth::default();
     };
     let enabled = get(properties, "Powered").unwrap_or_default();
-    let mut devices: Vec<Device> = objects
+    let all = objects
         .iter()
         .filter(|(path, _)| enabled && path.as_str().starts_with(&format!("{adapter}/")))
         .filter_map(|(path, interfaces)| {
             let device = interfaces.get(DEVICE)?;
             let battery = interfaces.get(BATTERY);
-            get::<bool>(device, "Paired")?.then(|| Device {
-                id: path.to_string(),
-                // It has the address when the device says no name.
-                name: get(device, "Alias").unwrap_or_default(),
-                kind: kind(&get::<String>(device, "Icon").unwrap_or_default()),
-                connected: get(device, "Connected").unwrap_or_default(),
-                busy: busy(path.as_str()),
-                battery: battery.and_then(|battery| get(battery, "Percentage")),
+            let paired = get::<bool>(device, "Paired")?;
+            // Without a name nobody knows which one it is.
+            (paired || device.contains_key("Name")).then(|| {
+                let own = Device {
+                    id: path.to_string(),
+                    // It has the address when the device says no name.
+                    name: get(device, "Alias").unwrap_or_default(),
+                    kind: kind(&get::<String>(device, "Icon").unwrap_or_default()),
+                    connected: get(device, "Connected").unwrap_or_default(),
+                    busy: busy(path.as_str()),
+                    battery: battery.and_then(|battery| get(battery, "Percentage")),
+                };
+                (paired, own)
             })
-        })
-        .collect();
-    devices.sort_by_cached_key(|device| (device.name.to_lowercase(), device.id.clone()));
+        });
+    let mut all: Vec<(bool, Device)> = all.collect();
+    all.sort_by_cached_key(|(_, device)| (device.name.to_lowercase(), device.id.clone()));
+    let (devices, near): (Vec<_>, Vec<_>) = all.into_iter().partition(|(paired, _)| *paired);
+    let only = |all: Vec<(bool, Device)>| all.into_iter().map(|(_, device)| device).collect();
+    let looking = get(properties, "Discovering").unwrap_or_default();
     Bluetooth {
         present: true,
         enabled,
-        devices,
+        devices: only(devices),
+        visible: enabled && get(properties, "Discoverable").unwrap_or_default(),
+        looking,
+        // The ones of an old search may be gone.
+        near: if looking { only(near) } else { Vec::new() },
+        asks: None,
     }
 }
 
@@ -181,10 +261,8 @@ fn kind(icon: &str) -> Kind {
 mod tests {
     use std::collections::HashMap;
 
-    use pretty_assertions::assert_eq;
-    use zbus::ObjectPath;
-
     use super::*;
+    use pretty_assertions::assert_eq;
 
     fn object(
         path: &'static str,
@@ -213,7 +291,10 @@ mod tests {
         Objects::from([
             object(
                 "/org/bluez/hci0",
-                vec![(ADAPTER, vec![("Powered", powered.into())])],
+                vec![(
+                    ADAPTER,
+                    vec![("Powered", powered.into()), ("Discovering", true.into())],
+                )],
             ),
             object(
                 "/org/bluez/hci0/dev_1",
@@ -228,7 +309,15 @@ mod tests {
             ),
             object(
                 "/org/bluez/hci0/dev_3",
-                vec![(DEVICE, device("Neighbour", false))],
+                vec![(DEVICE, device("00-11-22", false))],
+            ),
+            object(
+                "/org/bluez/hci0/dev_4",
+                vec![(DEVICE, {
+                    let mut named = device("Neighbour", false);
+                    named.push(("Name", "Neighbour".into()));
+                    named
+                })],
             ),
         ])
     }
@@ -244,7 +333,9 @@ mod tests {
             devices,
             [("headset", Some(70), false), ("Mouse", None, true)]
         );
-        assert_eq!(bluetooth.devices[0].kind, Kind::Mouse);
+        assert_eq!(bluetooth.devices[1].kind, Kind::Mouse);
+        let near: Vec<_> = bluetooth.near.iter().map(|device| &device.name).collect();
+        assert_eq!(near, ["Neighbour"]);
     }
 
     #[test]

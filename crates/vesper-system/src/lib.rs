@@ -15,6 +15,7 @@ pub mod desktop;
 pub mod layouts;
 pub mod login;
 pub mod looks;
+pub mod network;
 pub mod notices;
 pub mod password;
 pub mod pictures;

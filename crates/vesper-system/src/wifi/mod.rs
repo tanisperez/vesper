@@ -41,6 +41,8 @@ pub enum Request {
     /// The network with that name. The state asks for its password when none is given nor saved, or when it is
     /// not right.
     Connect(Vec<u8>, Option<Password>),
+    /// One that does not say its name. Without a password it is an open one.
+    Hidden(Vec<u8>, Option<Password>),
     /// What the state asks for.
     Give(Password),
     /// Gives up the network whose password is asked for.
@@ -136,6 +138,7 @@ async fn answer(
             };
             return bus.call(made, "Delete", &()).await.map(drop);
         }
+        Request::Hidden(ssid, password) => return hidden(bus, agent, ssid, password).await,
         Request::Scan => None,
         Request::Connect(ssid, password) => Some((ssid, password)),
     };
@@ -176,6 +179,69 @@ async fn answer(
         .deserialize::<(OwnedObjectPath, OwnedObjectPath)>()?;
     *made = Some(connection);
     Ok(())
+}
+
+/// Enters a network that is not in the list. It is not kept when nobody answers.
+async fn hidden(
+    bus: &Bus,
+    agent: &Agent,
+    ssid: Vec<u8>,
+    password: Option<Password>,
+) -> zbus::Result<()> {
+    let objects = bus.objects(SERVICE, OBJECTS).await;
+    let Some(card) = card(&objects) else {
+        return Ok(());
+    };
+    let mut settings = HashMap::from([(
+        "802-11-wireless",
+        HashMap::from([
+            ("ssid", Variant::from(ssid.clone())),
+            ("hidden", true.into()),
+        ]),
+    )]);
+    if password.is_some() {
+        let security = HashMap::from([("key-mgmt", Variant::from("wpa-psk"))]);
+        settings.insert("802-11-wireless-security", security);
+    }
+    agent.want(&ssid, password);
+    let body = (settings, card, ObjectPath::try_from("/")?);
+    let answer = bus.call(MANAGER, "AddAndActivateConnection", &body).await?;
+    let (saved, active) = answer
+        .body()
+        .deserialize::<(OwnedObjectPath, OwnedObjectPath)>()?;
+    let bus = bus.clone();
+    // It takes long, and its password may be asked for meanwhile.
+    std::thread::spawn(move || {
+        if let Err(error) = async_io::block_on(keep(&bus, &saved, &active)) {
+            log::warn!("could not forget the hidden network: {error}");
+        }
+    });
+    Ok(())
+}
+
+/// Waits for the connection to be on, and deletes it when it ends before.
+async fn keep(bus: &Bus, saved: &OwnedObjectPath, active: &OwnedObjectPath) -> zbus::Result<()> {
+    const ACTIVATING: u32 = 1;
+    const ACTIVATED: u32 = 2;
+    let active = Object {
+        service: SERVICE,
+        path: active.as_str(),
+        interface: ACTIVE,
+    };
+    loop {
+        async_io::Timer::after(std::time::Duration::from_secs(1)).await;
+        match get::<u32>(&bus.properties(active).await, "State") {
+            Some(ACTIVATED) => return Ok(()),
+            Some(ACTIVATING) => {}
+            _ => break,
+        }
+    }
+    let saved = Object {
+        service: SERVICE,
+        path: saved.as_str(),
+        interface: SAVED,
+    };
+    bus.call(saved, "Delete", &()).await.map(drop)
 }
 
 fn card(objects: &Objects) -> Option<&OwnedObjectPath> {
