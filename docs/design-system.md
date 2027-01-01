@@ -66,7 +66,7 @@ The mockup of each panel ends in a link to its settings. It is left out until th
 | What is chosen | Line of 1.5 px, eight handles of 10 px that take the pointer in 20 | `accent_text`, or `accent` in light. Around it, a veil of 58 % |
 | Its size | 24 px high, over it, or inside without room | `surface` |
 | What to take | Buttons of 34 px with their name, 32 px over the edge of the screen | `overlay`. The one in use in `accent_subtle` |
-| What to draw | 800 x 46 px, 12 px under the part, over it or inside | As the other bar. The last button is the primary one |
+| What to draw | 948 x 46 px, 12 px under the part, over it or inside. 800 px when Enter only copies, without the button that does the same | As the other bar. The last button is the primary one |
 | What is drawn | Lines of 3 px, text of 20 px, numbers of 14 px in circles of 28 px | `#f04a4a`, `#ffc53d`, `#5b63e6` or white, the same with any theme |
 
 ## Launcher

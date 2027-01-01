@@ -239,6 +239,12 @@ impl Vesper {
         if exclusive.is_some() && own != exclusive {
             self.focus_keyboard(exclusive);
         }
+        // It may have opened under a pointer that does not move.
+        let at = self.pointer.current_location();
+        let under = self.surface_under(at).map(|(surface, _)| surface);
+        if self.pointer.current_focus() != under {
+            self.look_under_pointer();
+        }
     }
 
     /// Keeps a menu inside of the screen.

@@ -171,6 +171,16 @@ captures.copy:
   es: "Copiar"
   gl: "Copiar"
   it: "Copia"
+captures.copy_keys:
+  en: "Ctrl+C"
+  es: "Ctrl+C"
+  gl: "Ctrl+C"
+  it: "Ctrl+C"
+captures.copy_only:
+  en: "Copy without saving"
+  es: "Copiar sin guardar"
+  gl: "Copiar sen gardar"
+  it: "Copia senza salvare"
 captures.save:
   en: "Save"
   es: "Guardar"

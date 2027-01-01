@@ -124,6 +124,8 @@ pub const TOAST_PICTURE: (f32, f32) = (342.0, 190.0);
 
 /// The tools of a picture of the screen: what is drawn over it, and the height of both bars.
 pub const CAPTURE_TOOLS: (f32, f32) = (800.0, 46.0);
+/// What the button that only copies adds to them.
+pub const CAPTURE_COPY: f32 = 148.0;
 pub const CAPTURE_BUTTON: f32 = 34.0;
 /// From the edge of the screen to what can be taken.
 pub const CAPTURE_EDGE: f32 = 32.0;

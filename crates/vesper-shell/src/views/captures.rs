@@ -305,7 +305,7 @@ impl CaptureView {
             .on_click(cx.listener(|this, _, window, cx| this.undo(window, cx)));
         let undo = hinted::button("undo", undo, t!("captures.undo"));
         let (icon, name) = match cx.global::<Settings>().captures.end {
-            End::Both => (IconName::Copy, t!("captures.copy_and_save")),
+            End::Both => (IconName::Check, t!("captures.copy_and_save")),
             End::Copy => (IconName::Copy, t!("captures.copy")),
             End::Save => (IconName::Download, t!("captures.save")),
         };
@@ -316,6 +316,15 @@ impl CaptureView {
             .on_click(cx.listener(|this, _, window, cx| {
                 this.act(Capture::enter, window, cx);
             }));
+        // Not when Enter does the same.
+        let copy = copies_apart(cx).then(|| {
+            let copy = SecondaryButton::new("copy-button", t!("captures.copy").into_owned())
+                .icon(Icon::new(IconName::Copy))
+                .key_hint(t!("captures.copy_keys").into_owned())
+                .height(metrics::CAPTURE_BUTTON)
+                .on_click(cx.listener(|this, _, _, cx| this.captures.update(cx, Captures::copy)));
+            hinted::hinted(div().id("copy").child(copy), t!("captures.copy_only"))
+        });
         let save = SecondaryButton::new("save-as", t!("captures.save_as").into_owned())
             .icon(Icon::new(IconName::Download))
             .height(metrics::CAPTURE_BUTTON)
@@ -334,7 +343,7 @@ impl CaptureView {
             .absolute()
             .left(px(at.0))
             .top(px(at.1))
-            .w(px(metrics::CAPTURE_TOOLS.0))
+            .w(px(tools_size(cx).0))
             .justify_between()
             .child(
                 h_flex()
@@ -350,6 +359,7 @@ impl CaptureView {
                     .gap(px(6.0))
                     .child(self.cancel(cx))
                     .child(save)
+                    .children(copy)
                     .child(finish),
             )
     }
@@ -467,6 +477,19 @@ fn text(mark: &Mark, input: Option<Entity<InputState>>, corner: (f32, f32), widt
                 .p_0(),
         ),
         None => line.whitespace_nowrap().child(mark.text.clone()),
+    }
+}
+
+/// Whether the button that only copies is another one.
+fn copies_apart(cx: &App) -> bool {
+    cx.global::<Settings>().captures.end != End::Copy
+}
+
+fn tools_size(cx: &App) -> (f32, f32) {
+    let (width, height) = metrics::CAPTURE_TOOLS;
+    match copies_apart(cx) {
+        true => (width + metrics::CAPTURE_COPY, height),
+        false => (width, height),
     }
 }
 
@@ -665,7 +688,7 @@ impl Render for CaptureView {
         let grips = grips.map(|part| handles(local(part), cx));
         let tools = (home && state.has_tools()).then(|| {
             let part = here.unwrap_or(Part::whole(screen));
-            let at = part.tools(metrics::CAPTURE_TOOLS, screen);
+            let at = part.tools(tools_size(cx), screen);
             // While something is drawn the mouse goes through them.
             let tools = self.tools(state, at, cx);
             tools.when(!state.is_dragging(), |tools| tools.occlude())
