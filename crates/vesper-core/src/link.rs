@@ -7,6 +7,7 @@ use std::io::{Error, ErrorKind, Read, Result, Write};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::access::Access;
 use crate::captures::Take;
 use crate::desktops::Named;
 use crate::energy::{Lid, Times};
@@ -205,6 +206,8 @@ pub enum Request {
     Rest(Times),
     /// What the user chose of the screens.
     Arrange(Wanted),
+    /// The help for who cannot use the keys, the mouse or the screen as they are.
+    Access(Access),
     /// How warm the light of the screens is, in kelvins.
     Warmth(u16),
     /// Whether nothing of it happens, because the user said so.

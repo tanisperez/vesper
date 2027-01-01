@@ -78,6 +78,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
         cx,
     );
     tell(|settings| Request::Arrange(settings.screens.clone()), cx);
+    tell(|settings| Request::Access(settings.access), cx);
     night::keep(cx);
     tell(|settings| Request::Motions(settings.motions), cx);
     tell(|settings| Request::Gesture(settings.gesture), cx);

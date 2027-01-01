@@ -497,6 +497,7 @@ impl Vesper {
             screens.away = true;
             screens.manager.pause();
         }
+        self.forget_keys();
         // The keys that were down there are not down here anymore.
         self.keys.kept.clear();
     }
@@ -617,10 +618,7 @@ impl Screens {
         else {
             return Drawn::Off;
         };
-        let elements = match state.mirrored(output) {
-            Some(other) => state.copy_of(&mut self.renderer, &other, output),
-            None => state.elements(&mut self.renderer, output, true),
-        };
+        let elements = state.picture_of(&mut self.renderer, output);
         let drawn = shown.drm.render_frame(
             &mut self.renderer,
             &elements,

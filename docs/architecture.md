@@ -393,12 +393,20 @@ The compositor tells each program the scale of its screen, when it changes and w
 a choice is at 100 %, or at 200 % when it is dense. It is known by what its EDID says, so it keeps its size in another
 plug.
 
+### Help with the keys, the pointer and the screen
+
+`access.rs`, in the compositor, has the real keys before the rest of it. The sticky keys (`vesper_core::access::Sticky`)
+do not tell the release of a modifier until the next key, so the shortcuts and the programs need to know nothing. In a
+locked session the numbers write, because a password may have them. The screen that is made bigger is drawn apart and
+then a part of it, and the captures have it as it is.
+
 gpui only understands the whole scales of a screen, and would say that one at 125 % is half as big as it is. The place
 and the size of a screen come from `screens::area`, which has what the compositor told.
 
 ## What wakes the shell
 
 - One timer, at each change of minute: it updates the time.
+- Another one each minute while the night light follows the sun, and only then.
 - A change in a service.
 - A window that opens, closes or changes its state.
 

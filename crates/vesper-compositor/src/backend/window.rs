@@ -116,7 +116,7 @@ impl Inside {
             };
             let (elements, background) = match state.rest.is_off() {
                 true => (Vec::new(), BLACK),
-                false => (state.elements(renderer, output, true), BACKGROUND),
+                false => (state.picture_of(renderer, output), BACKGROUND),
             };
             let result =
                 self.damage

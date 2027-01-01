@@ -11,6 +11,8 @@ use vesper_core::shortcuts::{ABOVE_TAB, Command, Held, Shortcuts};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Press(Press),
+    /// Everything on the screen bigger, or smaller.
+    Zoom(bool),
     /// Another session of the computer.
     Terminal(i32),
     /// The ones that the user can change, and which one of its keys it was.

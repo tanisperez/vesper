@@ -175,6 +175,12 @@ seconds = 5              # on the screen, when its application does not say it
 in_lock = "names"        # whole, names, nothing
 off = ["codes.tanis.ted"]  # the applications that cannot notify
 
+[accessibility]
+sticky_keys = false      # Shift, Ctrl, Alt and Win, one after another
+slow_keys = false        # a key only counts when it is down for a moment
+mouse_keys = false       # the numbers at the right move the pointer
+zoom = false             # Win + and Win - make the screen bigger and smaller
+
 [programs]
 terminal = ""            # its entry, such as "codes.tanis.tterm.desktop". The one of the system when it is empty
 

@@ -556,33 +556,65 @@ impl Vesper {
         elements
     }
 
-    /// What a screen has, in the middle of another one that shows the same.
-    pub fn copy_of(
-        &mut self,
-        renderer: &mut GlesRenderer,
-        from: &Output,
-        to: &Output,
-    ) -> Vec<Element> {
-        match self.copy(renderer, from, to) {
+    /// What goes on a screen: its own things, the ones of the screen that it repeats, or a part of them made bigger.
+    pub fn picture_of(&mut self, renderer: &mut GlesRenderer, output: &Output) -> Vec<Element> {
+        let copied = match (self.mirrored(output), self.zoom_of(output)) {
+            (Some(other), _) => self.fitted(renderer, &other, output),
+            (None, Some(zoom)) => self.magnified(renderer, output, zoom),
+            (None, None) => return self.elements(renderer, output, true),
+        };
+        match copied {
             Ok(element) => vec![element],
             Err(error) => {
-                log::warn!("{} shows nothing: {error}", to.name());
+                log::warn!("{} shows nothing: {error}", output.name());
                 Vec::new()
             }
         }
     }
 
-    fn copy(
+    /// What a screen has, in the middle of another one.
+    fn fitted(
         &mut self,
         renderer: &mut GlesRenderer,
         from: &Output,
         to: &Output,
     ) -> Result<Element, Failure> {
-        let pixels = |output: &Output| {
-            let mode = output.current_mode().ok_or("it is off")?;
-            Ok::<_, Failure>(output.current_transform().transform_size(mode.size))
-        };
         let (size, room) = (pixels(from)?, pixels(to)?);
+        let part = |room: i32, size: i32| f64::from(room) / f64::from(size.max(1));
+        let times = part(room.w, size.w).min(part(room.h, size.h));
+        let middle =
+            |room: i32, size: i32| ((f64::from(room) - f64::from(size) * times) / 2.0).round();
+        let at = (middle(room.w, size.w) as i32, middle(room.h, size.h) as i32);
+        self.copy(renderer, from, to, at.into(), times)
+    }
+
+    /// The part of a screen around the pointer. The edges of the screen are seen with the pointer on them.
+    fn magnified(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        output: &Output,
+        times: f64,
+    ) -> Result<Element, Failure> {
+        let screen = self.space.output_geometry(output).ok_or("it is off")?;
+        let pointer = self.pointer.current_location() - screen.loc.to_f64();
+        let pointer = pointer.to_physical(output.current_scale().fractional_scale());
+        let size = pixels(output)?;
+        let corner =
+            |at: f64, size: i32| -(at.clamp(0.0, f64::from(size)) * (times - 1.0)).round() as i32;
+        let at = (corner(pointer.x, size.w), corner(pointer.y, size.h));
+        self.copy(renderer, output, output, at.into(), times)
+    }
+
+    /// Draws a screen apart, and gives it from a corner and so many times bigger for another one.
+    fn copy(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        from: &Output,
+        to: &Output,
+        at: Point<i32, Physical>,
+        times: f64,
+    ) -> Result<Element, Failure> {
+        let size = pixels(from)?;
         let elements = self.elements(renderer, from, true);
         let buffer: Size<i32, Pixels> = (size.w, size.h).into();
         let mut texture: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, buffer)?;
@@ -591,13 +623,6 @@ impl Vesper {
         let mut damage = OutputDamageTracker::new(size, scale, Transform::Normal);
         damage.render_output(renderer, &mut target, 0, &elements, BACKGROUND)?;
         drop(target);
-        let part = |room: i32, size: i32| f64::from(room) / f64::from(size.max(1));
-        let fits = part(room.w, size.w).min(part(room.h, size.h));
-        let middle = |room: i32, size: i32| {
-            ((f64::from(room) - f64::from(size) * fits) / 2.0).round() as i32
-        };
-        let at: Point<i32, Physical> = (middle(room.w, size.w), middle(room.h, size.h)).into();
-        // The element has the size of its pixels in the scale of the other screen.
         let whole = TextureRenderElement::from_static_texture(
             Id::new(),
             renderer.context_id(),
@@ -611,8 +636,9 @@ impl Vesper {
             None,
             Kind::Unspecified,
         );
-        let fits = fits / to.current_scale().fractional_scale();
-        Ok(RescaleRenderElement::from_element(whole, at, Scale::from(fits)).into())
+        // The element has the size of its pixels in the scale of its screen.
+        let times = times / to.current_scale().fractional_scale();
+        Ok(RescaleRenderElement::from_element(whole, at, Scale::from(times)).into())
     }
 
     /// A window that is where it goes.
@@ -842,6 +868,12 @@ impl Vesper {
         zone.resize(area, None);
         elements.push(zone.clone().into());
     }
+}
+
+/// The pixels of a screen, as it is turned.
+fn pixels(output: &Output) -> Result<Size<i32, Physical>, Failure> {
+    let mode = output.current_mode().ok_or("it is off")?;
+    Ok(output.current_transform().transform_size(mode.size))
 }
 
 fn shadow(

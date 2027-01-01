@@ -1,6 +1,7 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
 mod about;
+mod access;
 mod backgrounds;
 mod bar;
 mod bluetooth;
@@ -86,6 +87,7 @@ pub enum Page {
     Captures,
     Region,
     User,
+    Access,
     About,
 }
 
@@ -119,7 +121,7 @@ const GROUPS: [(&str, &[Page]); 6] = [
     ),
     (
         "settings.group_system",
-        &[Page::Region, Page::User, Page::About],
+        &[Page::Region, Page::User, Page::Access, Page::About],
     ),
 ];
 
@@ -159,6 +161,7 @@ impl Page {
             Page::Bluetooth => t!("bluetooth.title"),
             Page::Programs => t!("programs.title"),
             Page::Region => t!("region.title"),
+            Page::Access => t!("access.title"),
             Page::About => t!("about.title"),
             Page::Keyboard => t!("keyboard.title"),
             Page::Pointers => t!("pointers.title"),
@@ -186,6 +189,7 @@ impl Page {
             Page::Bluetooth => t!("bluetooth.about"),
             Page::Programs => t!("programs.about"),
             Page::Region => t!("region.about"),
+            Page::Access => t!("access.about"),
             Page::About => t!("about.about"),
             Page::Keyboard => t!("keyboard.about"),
             Page::Pointers => t!("pointers.about"),
@@ -212,6 +216,7 @@ impl Page {
             Page::Bluetooth => IconName::Bluetooth,
             Page::Programs => IconName::AppWindow,
             Page::Region => IconName::Clock,
+            Page::Access => IconName::Accessibility,
             Page::About => IconName::Info,
             Page::Keyboard => IconName::Keyboard,
             Page::Pointers => IconName::Mouse,
@@ -238,6 +243,7 @@ impl Page {
             Page::Bluetooth => &bluetooth::WORDS,
             Page::Programs => &programs::WORDS,
             Page::Region => &region::WORDS,
+            Page::Access => &access::WORDS,
             Page::About => &about::WORDS,
             Page::Keyboard => &keyboard::WORDS,
             Page::Pointers => &pointers::WORDS,
@@ -749,6 +755,7 @@ impl Render for SettingsView {
             Page::Network => one(&self.network),
             Page::Bluetooth => one(&self.bluetooth),
             Page::Programs => one(&self.programs),
+            Page::Access => access::page(&settings, cx),
             Page::About => one(&self.about),
             Page::Region => {
                 let language = SearchableSelect::new("language", &self.language);

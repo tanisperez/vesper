@@ -9,7 +9,7 @@ use smithay::backend::input::{
     PointerMotionEvent, Switch, SwitchState, SwitchToggleEvent,
 };
 use smithay::desktop::{WindowSurfaceType, layer_map_for_output};
-use smithay::input::keyboard::{FilterResult, Keysym, ModifiersState};
+use smithay::input::keyboard::{FilterResult, Keycode, Keysym, ModifiersState};
 use smithay::input::pointer::{
     AxisFrame, ButtonEvent, CursorIcon, CursorImageStatus, GestureHoldBeginEvent,
     GestureHoldEndEvent, GesturePinchBeginEvent, GesturePinchEndEvent, GesturePinchUpdateEvent,
@@ -56,7 +56,8 @@ impl Vesper {
             InputEvent::Keyboard { event }
                 if event.state() == KeyState::Released && self.rest.is_off() =>
             {
-                return self.key::<B>(event, false);
+                let time = event.time_msec();
+                return self.real_key(event.key_code(), event.state(), time, false);
             }
             InputEvent::SwitchToggle { event } => {
                 if event.switch() != Some(Switch::Lid) {
@@ -75,10 +76,16 @@ impl Vesper {
         let woke = self.used();
         self.changed();
         match event {
-            InputEvent::Keyboard { event } => self.key::<B>(&event, woke),
+            InputEvent::Keyboard { event } => {
+                let time = event.time_msec();
+                self.real_key(event.key_code(), event.state(), time, woke);
+            }
             InputEvent::PointerMotion { event } => self.pointer_moved::<B>(&event),
             InputEvent::PointerMotionAbsolute { event } => self.pointer_put::<B>(&event),
-            InputEvent::PointerButton { event } => self.button::<B>(&event),
+            InputEvent::PointerButton { event } => {
+                self.button(event.button_code(), event.state(), event.time_msec());
+                self.end_sticky_click(event.state(), event.time_msec());
+            }
             InputEvent::PointerAxis { event } => self.wheel::<B>(&event),
             event => self.gesture(event),
         }
@@ -86,11 +93,10 @@ impl Vesper {
 
     /// The key that turns the screens on is not for a window that nobody saw. The lock does take it, as the first
     /// letter of the password.
-    fn key<B: InputBackend>(&mut self, event: &B::KeyboardKeyEvent, woke: bool) {
+    pub fn key(&mut self, code: Keycode, pressed: KeyState, time: u32, woke: bool) {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
-        let (code, pressed) = (event.key_code(), event.state());
         let inhibited = keyboard.current_focus().is_some_and(|focus| {
             let surface = focus.wl_surface();
             let inhibitor = surface
@@ -108,7 +114,7 @@ impl Vesper {
             code,
             pressed,
             serial,
-            event.time_msec(),
+            time,
             |state, modifiers, key| {
                 let super_key = matches!(key.modified_sym(), Keysym::Super_L | Keysym::Super_R);
                 let choosing = state.choosing.as_ref().map(Choosing::switching);
@@ -157,6 +163,11 @@ impl Vesper {
                     ctrl, alt, shift, ..
                 } = *modifiers;
                 state.keys.alone = super_key && !ctrl && !alt && !shift && !inhibited;
+                if let Some(bigger) = state.zooms(modifiers, raw) {
+                    state.keys.alone = false;
+                    state.keys.kept.push(code.raw());
+                    return FilterResult::Intercept(Some(Action::Zoom(bigger)));
+                }
                 let action = keys::action(
                     &state.keys.shortcuts,
                     modifiers,
@@ -224,6 +235,7 @@ impl Vesper {
                     backend.change_terminal(number);
                 }
             }
+            (Action::Zoom(bigger), _) => self.zoom(bigger),
             (Action::Press(press), _) => self.link.tell(Told::Press(press)),
             (Action::Switch { same, back, held }, _) => self.start_switching(same, back, held),
             (Action::Choose(choose), _) => self.choose(choose),
@@ -425,7 +437,7 @@ impl Vesper {
         self.pointer_to(self.inside(to), event.time_msec());
     }
 
-    fn pointer_to(&mut self, location: Point<f64, Logical>, time: u32) {
+    pub fn pointer_to(&mut self, location: Point<f64, Logical>, time: u32) {
         let pointer = self.pointer.clone();
         let under = self.surface_under(location);
         let event = MotionEvent {
@@ -586,10 +598,9 @@ impl Vesper {
         moves.then_some(Part::Edge(edges))
     }
 
-    fn button<B: InputBackend>(&mut self, event: &B::PointerButtonEvent) {
+    pub fn button(&mut self, button: u32, state: ButtonState, time: u32) {
         let pointer = self.pointer.clone();
         let serial = SERIAL_COUNTER.next_serial();
-        let (button, state) = (event.button_code(), event.state());
         self.keys.alone = false;
         self.pressed = match state {
             ButtonState::Pressed => self.pressed + 1,
@@ -610,7 +621,7 @@ impl Vesper {
             button,
             state,
             serial,
-            time: event.time_msec(),
+            time,
         };
         pointer.button(self, &event);
         pointer.frame(self);

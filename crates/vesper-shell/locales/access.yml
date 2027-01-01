@@ -1,0 +1,73 @@
+_version: 2
+
+# The page of the accessibility.
+access.title:
+  en: "Accessibility"
+  es: "Accesibilidad"
+  gl: "Accesibilidade"
+  it: "Accessibilità"
+access.about:
+  en: "Help with the screen, the keys and the pointer"
+  es: "Ayuda con la pantalla, las teclas y el puntero"
+  gl: "Axuda coa pantalla, as teclas e o punteiro"
+  it: "Aiuto con lo schermo, i tasti e il puntatore"
+access.see:
+  en: "Seeing"
+  es: "Ver"
+  gl: "Ver"
+  it: "Vista"
+access.zoom:
+  en: "Magnify the screen"
+  es: "Ampliar la pantalla"
+  gl: "Ampliar a pantalla"
+  it: "Ingrandire lo schermo"
+access.zoom_about:
+  en: "Win + and Win -, around the pointer"
+  es: "Win + y Win -, alrededor del puntero"
+  gl: "Win + e Win -, arredor do punteiro"
+  it: "Win + e Win -, intorno al puntatore"
+access.still:
+  en: "Less movement"
+  es: "Menos movimiento"
+  gl: "Menos movemento"
+  it: "Meno movimento"
+access.still_about:
+  en: "Without the animations of the windows and the bar"
+  es: "Sin las animaciones de las ventanas y la barra"
+  gl: "Sen as animacións das xanelas e a barra"
+  it: "Senza le animazioni delle finestre e della barra"
+access.keyboard:
+  en: "Keyboard"
+  es: "Teclado"
+  gl: "Teclado"
+  it: "Tastiera"
+access.sticky:
+  en: "Sticky keys"
+  es: "Teclas especiales"
+  gl: "Teclas especiais"
+  it: "Tasti permanenti"
+access.sticky_about:
+  en: "Shift, Ctrl, Alt and Win, one at a time. Twice, they stay"
+  es: "Mayús, Ctrl, Alt y Win, de una en una. Dos veces, se quedan"
+  gl: "Maiús, Ctrl, Alt e Win, dunha en unha. Dúas veces, quedan"
+  it: "Maiusc, Ctrl, Alt e Win, uno alla volta. Due volte, restano"
+access.slow:
+  en: "Slow keys"
+  es: "Teclas lentas"
+  gl: "Teclas lentas"
+  it: "Tasti lenti"
+access.slow_about:
+  en: "A key only counts when it is down for a moment"
+  es: "Una tecla solo cuenta si se mantiene un momento"
+  gl: "Unha tecla só conta se se mantén un momento"
+  it: "Un tasto conta solo se resta premuto per un momento"
+access.mouse:
+  en: "Move the pointer with the numeric keypad"
+  es: "Mover el puntero con el teclado numérico"
+  gl: "Mover o punteiro co teclado numérico"
+  it: "Muovere il puntatore con il tastierino numerico"
+access.mouse_about:
+  en: "5 clicks and - is the right button. 0 holds it down and . lets it go"
+  es: "El 5 hace clic y el - es el botón derecho. El 0 lo mantiene pulsado y el . lo suelta"
+  gl: "O 5 fai clic e o - é o botón dereito. O 0 mantéñeno premido e o . sóltao"
+  it: "5 fa clic e - è il tasto destro. 0 lo tiene premuto e . lo rilascia"

@@ -128,6 +128,7 @@ impl Vesper {
             Request::Unlock => self.unlock(),
             Request::Rest(times) => self.set_rest(times),
             Request::Arrange(wanted) => self.arrange_as(wanted),
+            Request::Access(access) => self.set_access(access),
             Request::Warmth(light) => self.warm(light),
             Request::KeepOn(on) => self.keep_on(on),
             Request::Screens(true) => self.in_use(),

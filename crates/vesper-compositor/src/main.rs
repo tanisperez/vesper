@@ -2,6 +2,7 @@
 //! the programs. Without another desktop around it uses the screens of the computer. Inside of one it is a
 //! window, to try it.
 
+mod access;
 mod arrangement;
 mod backend;
 mod capture;

@@ -50,6 +50,7 @@ use vesper_core::layout::{Area, Split, Zone};
 use vesper_core::screens;
 
 use crate::Failure;
+use crate::access::Helped;
 use crate::arrangement::Arrangement;
 use crate::backend::{Backend, Drawn};
 use crate::capture::Captures;
@@ -125,6 +126,7 @@ pub struct Vesper {
 
     pub screens: Vec<Screen>,
     pub arrangement: Arrangement,
+    pub helped: Helped,
     /// The windows of the desktop in use that are not minimized, from the back to the front.
     pub space: Space<Window>,
     /// All of them, in the order they opened.
@@ -260,6 +262,7 @@ impl Vesper {
             session: Session::default(),
             screens: Vec::new(),
             arrangement: Arrangement::default(),
+            helped: Helped::default(),
             space: Space::default(),
             windows: Vec::new(),
             last_window: 0,

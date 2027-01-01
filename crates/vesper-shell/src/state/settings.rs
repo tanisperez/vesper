@@ -7,6 +7,7 @@ use std::{fs, io};
 use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
+use vesper_core::access::Access;
 use vesper_core::background::Background;
 use vesper_core::bar::{Pager, Part, Parts, Position, Shape, Sizes};
 use vesper_core::captures::{End, Wishes};
@@ -75,6 +76,7 @@ pub struct Settings {
     pub captures: Wishes,
     /// What the user chose of the screens.
     pub screens: Wanted,
+    pub access: Access,
     /// When their colors are warmer.
     pub night: When,
     /// The ids of the applications of the bar, in order.
@@ -120,6 +122,7 @@ impl Default for Settings {
             clipboard: Remember::default(),
             captures: Wishes::default(),
             screens: Wanted::default(),
+            access: Access::default(),
             night: When::default(),
             pinned: PINNED.map(str::to_string).to_vec(),
             start: PINNED
@@ -318,6 +321,7 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         edit_screens(table, &old.screens, &settings.screens);
     }
     edit_fields(root, &old.night, &settings.night);
+    edit_fields(root, &old.access, &settings.access);
     if old.energy != settings.energy
         && let Some(power) = table(root, "power")
     {
@@ -638,6 +642,7 @@ fn parse(text: &str) -> Settings {
             .get("screens")
             .and_then(toml::Value::as_table)
             .map_or(defaults.screens, screens),
+        access: fields(&table),
         night: fields(&table),
         pinned: pinned.unwrap_or(defaults.pinned),
         start: start.unwrap_or(defaults.start),
@@ -1013,6 +1018,12 @@ mode = "saver"
                     screen.place = Some((0, 1080));
                 });
                 screens
+            },
+            access: Access {
+                sticky: true,
+                slow: true,
+                mouse: true,
+                zoom: true,
             },
             night: When::Sun,
             energy: {
