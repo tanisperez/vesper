@@ -7,6 +7,7 @@ mod calendar;
 mod captures;
 mod choices;
 mod clips;
+mod desk;
 mod faces;
 mod field;
 mod finder;
@@ -36,6 +37,7 @@ pub use bar::{Bar, window_options};
 pub use captures::CaptureView;
 pub use choices::Choices;
 pub use clips::ClipsWindow;
+pub use desk::Desk;
 pub use faces::Faces;
 pub use gate::{Entered, GateView, State as GateState, keyboard as gate_keyboard};
 pub use launcher::Launcher;
@@ -45,7 +47,6 @@ pub use sound::{mute, step as step_volume};
 pub use start::Start;
 pub use tasks::{FILES, MONITOR, Tasks, big_icon_pixels, find, icon_pixels, in_bar, shortcut};
 pub use toasts::Toasts;
-pub use wallpaper::Wallpaper;
 
 pub type Power = Service<vesper_core::battery::Power, vesper_system::power::Request>;
 

@@ -70,6 +70,13 @@ pub async fn tell(
     })
 }
 
+/// Tells something without a picture.
+pub async fn say(title: &str, body: &str) {
+    if let Err(error) = ask(title, body, &[], None).await {
+        log::warn!("{title} is not told: {error}");
+    }
+}
+
 /// The notices get it as a file. It is in the memory, and only the user can read it.
 fn keep_small(picture: &[u8]) -> io::Result<PathBuf> {
     let folder = dirs::runtime_dir().unwrap_or_else(env::temp_dir);

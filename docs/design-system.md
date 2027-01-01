@@ -36,6 +36,16 @@ The desktops, only with two or more, in the way that the user chooses. In the do
 
 Over another compositor the first two are numbers, because it does not say where the windows are.
 
+## The files of the desktop
+
+| Element | Size | Style |
+| --- | --- | --- |
+| Each file | A square 50 px wider than its icon of 48, 68 or 96 px, every 6 px, from 12 px at the left and 14 px out of the bar. In columns | Radius 8. `accent` at 15 % under the pointer. Selected, at 35 % with a line of `accent_text` |
+| Its name | 12.5 px, two lines at most | Over `surface` at 72 %, so it reads on any wallpaper. Selected, without it |
+| The rectangle that selects | | `accent` at 15 % with its line |
+| Menus | 260 px, rows of 28 px, without icons | `overlay`. The other menu of a row opens at its side |
+| Properties | 420 px | `overlay`, in the middle of the screen |
+
 ## Panels
 
 Each icon opens its own panel, never one for everything. Only one is open at a time.

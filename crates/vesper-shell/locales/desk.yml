@@ -1,0 +1,263 @@
+_version: 2
+
+# The files of the desktop, and its menus.
+desk.name:
+  en: "Desktop"
+  es: "Escritorio"
+  gl: "Escritorio"
+  it: "Scrivania"
+desk.open:
+  en: "Open"
+  es: "Abrir"
+  gl: "Abrir"
+  it: "Apri"
+desk.open_with:
+  en: "Open with"
+  es: "Abrir con"
+  gl: "Abrir con"
+  it: "Apri con"
+desk.copy:
+  en: "Copy"
+  es: "Copiar"
+  gl: "Copiar"
+  it: "Copia"
+desk.cut:
+  en: "Cut"
+  es: "Cortar"
+  gl: "Cortar"
+  it: "Taglia"
+desk.rename:
+  en: "Rename"
+  es: "Cambiar nombre"
+  gl: "Cambiar o nome"
+  it: "Rinomina"
+desk.extract:
+  en: "Extract here"
+  es: "Extraer aquí"
+  gl: "Extraer aquí"
+  it: "Estrai qui"
+desk.compress:
+  en: "Compress…"
+  es: "Comprimir…"
+  gl: "Comprimir…"
+  it: "Comprimi…"
+desk.trash:
+  en: "Move to the trash"
+  es: "Mover a la papelera"
+  gl: "Mover ao lixo"
+  it: "Sposta nel cestino"
+desk.show:
+  en: "Show in Hórreo"
+  es: "Mostrar en Hórreo"
+  gl: "Mostrar en Hórreo"
+  it: "Mostra in Hórreo"
+desk.properties:
+  en: "Properties"
+  es: "Propiedades"
+  gl: "Propiedades"
+  it: "Proprietà"
+desk.new_folder:
+  en: "New folder"
+  es: "Nueva carpeta"
+  gl: "Novo cartafol"
+  it: "Nuova cartella"
+desk.new_folder_name:
+  en: "New folder"
+  es: "Nueva carpeta"
+  gl: "Novo cartafol"
+  it: "Nuova cartella"
+desk.new_document:
+  en: "New document"
+  es: "Nuevo documento"
+  gl: "Novo documento"
+  it: "Nuovo documento"
+desk.empty_document:
+  en: "Empty document"
+  es: "Documento vacío"
+  gl: "Documento baleiro"
+  it: "Documento vuoto"
+desk.new_document_name:
+  en: "Document.txt"
+  es: "Documento.txt"
+  gl: "Documento.txt"
+  it: "Documento.txt"
+desk.paste:
+  en: "Paste"
+  es: "Pegar"
+  gl: "Pegar"
+  it: "Incolla"
+desk.sort_by:
+  en: "Sort by"
+  es: "Ordenar por"
+  gl: "Ordenar por"
+  it: "Ordina per"
+desk.by_name:
+  en: "Name"
+  es: "Nombre"
+  gl: "Nome"
+  it: "Nome"
+desk.by_date:
+  en: "Date"
+  es: "Fecha"
+  gl: "Data"
+  it: "Data"
+desk.by_size:
+  en: "Size"
+  es: "Tamaño"
+  gl: "Tamaño"
+  it: "Dimensione"
+desk.by_kind:
+  en: "Type"
+  es: "Tipo"
+  gl: "Tipo"
+  it: "Tipo"
+desk.icon_size:
+  en: "Icon size"
+  es: "Tamaño de los iconos"
+  gl: "Tamaño das iconas"
+  it: "Dimensione delle icone"
+desk.small:
+  en: "Small"
+  es: "Pequeños"
+  gl: "Pequenas"
+  it: "Piccole"
+desk.medium:
+  en: "Medium"
+  es: "Medianos"
+  gl: "Medianas"
+  it: "Medie"
+desk.large:
+  en: "Large"
+  es: "Grandes"
+  gl: "Grandes"
+  it: "Grandi"
+desk.show_files:
+  en: "Show the files"
+  es: "Mostrar los archivos"
+  gl: "Mostrar os ficheiros"
+  it: "Mostra i file"
+desk.open_in_files:
+  en: "Open in Hórreo"
+  es: "Abrir en Hórreo"
+  gl: "Abrir en Hórreo"
+  it: "Apri in Hórreo"
+desk.terminal:
+  en: "Open a terminal here"
+  es: "Abrir terminal aquí"
+  gl: "Abrir un terminal aquí"
+  it: "Apri un terminale qui"
+desk.settings:
+  en: "Settings"
+  es: "Ajustes"
+  gl: "Axustes"
+  it: "Impostazioni"
+desk.not_opened:
+  en: "It could not be opened"
+  es: "No se pudo abrir"
+  gl: "Non se puido abrir"
+  it: "Impossibile aprire"
+desk.not_renamed:
+  en: "The name was not changed"
+  es: "No se cambió el nombre"
+  gl: "Non se cambiou o nome"
+  it: "Il nome non è stato cambiato"
+desk.not_trashed:
+  en: "It did not go to the trash"
+  es: "No se movió a la papelera"
+  gl: "Non se moveu ao lixo"
+  it: "Non è stato spostato nel cestino"
+desk.not_taken:
+  en: "Some files were not copied"
+  es: "Algún archivo no se copió"
+  gl: "Algún ficheiro non se copiou"
+  it: "Alcuni file non sono stati copiati"
+desk.not_made:
+  en: "It could not be created"
+  es: "No se pudo crear"
+  gl: "Non se puido crear"
+  it: "Impossibile creare"
+desk.location:
+  en: "Location"
+  es: "Ubicación"
+  gl: "Localización"
+  it: "Posizione"
+desk.size:
+  en: "Size"
+  es: "Tamaño"
+  gl: "Tamaño"
+  it: "Dimensione"
+desk.counting:
+  en: "Counting…"
+  es: "Contando…"
+  gl: "Contando…"
+  it: "Conteggio…"
+desk.bytes:
+  en: "%{count} bytes"
+  es: "%{count} bytes"
+  gl: "%{count} bytes"
+  it: "%{count} byte"
+desk.created:
+  en: "Created"
+  es: "Creado"
+  gl: "Creado"
+  it: "Creato"
+desk.modified:
+  en: "Modified"
+  es: "Modificado"
+  gl: "Modificado"
+  it: "Modificato"
+desk.permissions:
+  en: "Permissions"
+  es: "Permisos"
+  gl: "Permisos"
+  it: "Permessi"
+desk.read_write:
+  en: "Read and write"
+  es: "Lectura y escritura"
+  gl: "Lectura e escritura"
+  it: "Lettura e scrittura"
+desk.read_only:
+  en: "Read only"
+  es: "Solo lectura"
+  gl: "Só lectura"
+  it: "Sola lettura"
+desk.folder:
+  en: "Folder"
+  es: "Carpeta"
+  gl: "Cartafol"
+  it: "Cartella"
+desk.file:
+  en: "File"
+  es: "Archivo"
+  gl: "Ficheiro"
+  it: "File"
+desk.file_of:
+  en: "%{kind} file"
+  es: "Archivo %{kind}"
+  gl: "Ficheiro %{kind}"
+  it: "File %{kind}"
+desk.close:
+  en: "Close"
+  es: "Cerrar"
+  gl: "Pechar"
+  it: "Chiudi"
+desk.items.one:
+  en: "1 item"
+  es: "1 elemento"
+  gl: "1 elemento"
+  it: "1 elemento"
+desk.items.other:
+  en: "%{count} items"
+  es: "%{count} elementos"
+  gl: "%{count} elementos"
+  it: "%{count} elementi"
+desk.files.one:
+  en: "1 file"
+  es: "1 archivo"
+  gl: "1 ficheiro"
+  it: "1 file"
+desk.files.other:
+  en: "%{count} files"
+  es: "%{count} archivos"
+  gl: "%{count} ficheiros"
+  it: "%{count} file"

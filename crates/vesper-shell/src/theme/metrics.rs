@@ -248,6 +248,22 @@ pub const MENU_LINE: f32 = 9.0;
 pub const MENU_TEXT: f32 = 12.5;
 pub const MENU_HINT: f32 = 12.0;
 pub const MENU_ICON: f32 = 14.0;
+/// The menus of the desktop, which may open another one at their side, a little over them.
+pub const DESK_MENU: f32 = 260.0;
+pub const DESK_MENU_PADDING: f32 = 5.0;
+pub const DESK_MENU_ROW: f32 = 28.0;
+pub const DESK_MENU_LINE: f32 = 11.0;
+pub const DESK_MENU_HINT: f32 = 11.5;
+pub const DESK_MENU_EDGE: f32 = 8.0;
+pub const DESK_MENU_OVER: f32 = 6.0;
+/// The files of the desktop: a square is this much bigger than its icon.
+pub const DESK_CELL_ROOM: f32 = 50.0;
+pub const DESK_GAP: f32 = 6.0;
+pub const DESK_EDGE: (f32, f32) = (12.0, 14.0);
+pub const DESK_NAME: f32 = 12.5;
+pub const DESK_FIELD: f32 = 24.0;
+pub const DESK_PROPERTIES: f32 = 420.0;
+pub const DESK_FACT: f32 = 110.0;
 pub const APP_MENU: f32 = 256.0;
 pub const BAR_MENU: f32 = 268.0;
 pub const DESKTOP_MENU: f32 = 256.0;

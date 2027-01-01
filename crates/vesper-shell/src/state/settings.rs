@@ -11,6 +11,7 @@ use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Pager, Part, Parts, Position, Shape, Sizes};
 use vesper_core::captures::{End, Wishes};
 use vesper_core::clips::Remember;
+use vesper_core::desk::{Desk, IconSize, Order};
 use vesper_core::desktops::{self, INITIAL};
 use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
 use vesper_core::magnify::Magnify;
@@ -57,6 +58,8 @@ pub struct Settings {
     /// What the clock shows besides the hour and the minute.
     pub clock_date: bool,
     pub clock_seconds: bool,
+    /// The files on the desktop.
+    pub desk: Desk,
     /// What is remembered of what is copied.
     pub clipboard: Remember,
     /// The pictures of the screen.
@@ -95,6 +98,7 @@ impl Default for Settings {
             parts: Parts::default(),
             clock_date: true,
             clock_seconds: false,
+            desk: Desk::default(),
             clipboard: Remember::default(),
             captures: Wishes::default(),
             scales: BTreeMap::new(),
@@ -231,6 +235,20 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         }
         if old.pinned != settings.pinned {
             set(bar, "pinned", list(settings.pinned.iter()));
+        }
+    }
+    if old.desk != settings.desk
+        && let Some(table) = table(root, "files")
+    {
+        let (old, new) = (old.desk, settings.desk);
+        if old.shown != new.shown {
+            set(table, "show", new.shown);
+        }
+        if old.size != new.size {
+            set(table, "icon_size", new.size.key());
+        }
+        if old.order != new.order {
+            set(table, "order", new.order.key());
         }
     }
     if old.clipboard != settings.clipboard
@@ -493,6 +511,10 @@ fn parse(text: &str) -> Settings {
         parts,
         clock_date: bar_switch("date").unwrap_or(defaults.clock_date),
         clock_seconds: bar_switch("seconds").unwrap_or(defaults.clock_seconds),
+        desk: table
+            .get("files")
+            .and_then(toml::Value::as_table)
+            .map_or(defaults.desk, desk),
         clipboard: table
             .get("clipboard")
             .and_then(toml::Value::as_table)
@@ -526,6 +548,23 @@ fn parse(text: &str) -> Settings {
             .get("animations")
             .and_then(toml::Value::as_table)
             .map_or(defaults.magnify, magnify),
+    }
+}
+
+fn desk(table: &toml::Table) -> Desk {
+    let defaults = Desk::default();
+    let text = |key: &str| table.get(key).and_then(toml::Value::as_str);
+    Desk {
+        shown: table
+            .get("show")
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(defaults.shown),
+        size: text("icon_size")
+            .and_then(IconSize::parse)
+            .unwrap_or(defaults.size),
+        order: text("order")
+            .and_then(Order::parse)
+            .unwrap_or(defaults.order),
     }
 }
 
@@ -869,5 +908,22 @@ mode = "saver"
     #[test]
     fn a_bar_can_have_no_applications() {
         assert!(parse("[bar]\npinned = []").pinned.is_empty());
+    }
+
+    #[test]
+    fn the_files_of_the_desktop_are_kept() {
+        let text = "[files]\nshow = false\nicon_size = \"large\"\norder = \"kind\"\n";
+        let desk = Desk {
+            shown: false,
+            size: IconSize::Large,
+            order: Order::Kind,
+        };
+        assert_eq!(parse(text).desk, desk);
+        assert_eq!(parse("[files]\norder = 3\n").desk, Desk::default());
+        let settings = Settings {
+            desk,
+            ..Settings::default()
+        };
+        assert_eq!(edit("", &settings).as_deref(), Ok(text));
     }
 }

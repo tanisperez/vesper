@@ -18,7 +18,10 @@ telaio-app = { workspace = true }
 toml = { workspace = true }
 toml_edit = { workspace = true }
 dirs = { workspace = true }
-image = { workspace = true }
+horreo-core = { workspace = true }
+horreo-fs = { workspace = true }
+horreo-desktop = { workspace = true }
+image = { workspace = true, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
 log = { workspace = true }
 uuid = { workspace = true }
 serde_json = { workspace = true }

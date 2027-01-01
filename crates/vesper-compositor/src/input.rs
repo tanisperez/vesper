@@ -667,7 +667,13 @@ impl Vesper {
             if let Some(layer) =
                 layer.filter(smithay::desktop::LayerSurface::can_receive_keyboard_focus)
             {
-                self.focus_keyboard(Some(KeyboardFocus::Layer(layer)));
+                let asks = layer.cached_state().keyboard_interactivity;
+                if asks == KeyboardInteractivity::OnDemand {
+                    self.clicked_layer = Some(layer);
+                    self.focus_active();
+                } else {
+                    self.focus_keyboard(Some(KeyboardFocus::Layer(layer)));
+                }
             }
         }
         false

@@ -19,7 +19,7 @@ use crate::captures::Captures;
 use crate::energy::Keeper;
 use crate::state::settings::Settings;
 use crate::views::{
-    Choices, ClipsWindow, FILES, Launcher, MONITOR, Notices, Power, Shared, Sound, Wallpaper,
+    Choices, ClipsWindow, Desk, FILES, Launcher, MONITOR, Notices, Power, Shared, Sound,
 };
 use crate::{bars, clipboard, energy, live, screens, views};
 
@@ -86,12 +86,22 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     let tasks = shared.tasks.clone();
     let keeper = energy::keep(&power, &launcher, cx);
     follow_session(&keeper, cx);
+    let desk = shared.clone();
     cx.spawn(async move |cx| {
-        let options = |screen, _| {
-            let keyboard = KeyboardInteractivity::None;
-            screens::covering(screen, WALLPAPER, Layer::Background, keyboard)
+        let options = |screen, first| {
+            // The files of the first one take the keyboard with a click.
+            let keyboard = match first {
+                true => KeyboardInteractivity::OnDemand,
+                false => KeyboardInteractivity::None,
+            };
+            WindowOptions {
+                focus: false,
+                ..screens::covering(screen, WALLPAPER, Layer::Background, keyboard)
+            }
         };
-        screens::cover(options, |_, _, _| Wallpaper, cx).await;
+        let build =
+            move |first, _: &mut Window, cx: &mut Context<Desk>| Desk::new(desk.clone(), first, cx);
+        screens::cover(options, build, cx).await;
     })
     .detach();
     cx.spawn(async move |cx| {

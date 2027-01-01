@@ -149,12 +149,3 @@ fn paint_path(path: PathBuilder, color: Hsla, window: &mut Window) {
         window.paint_path(path, color);
     }
 }
-
-/// Behind the windows, on each screen.
-pub struct Wallpaper;
-
-impl Render for Wallpaper {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(wallpaper(cx))
-    }
-}

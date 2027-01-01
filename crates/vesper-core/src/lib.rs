@@ -8,6 +8,7 @@ pub mod captures;
 pub mod choosing;
 pub mod clips;
 pub mod clock;
+pub mod desk;
 pub mod desktops;
 pub mod energy;
 pub mod entry;

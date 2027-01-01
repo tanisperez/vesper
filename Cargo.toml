@@ -16,6 +16,10 @@ gpui-kit = "1.0.0"
 telaio-ui = { git = "https://github.com/tanisperez/telaio", tag = "v0.69.0" }
 # The application shell: logging, command line pieces, language, paths and the icons of programs.
 telaio-app = { git = "https://github.com/tanisperez/telaio", tag = "v0.69.0", features = ["program-icons"] }
+# The files of the desktop are the ones of Hórreo: how it lists, copies and opens them.
+horreo-core = { git = "https://github.com/tanisperez/horreo", tag = "v0.6.0" }
+horreo-fs = { git = "https://github.com/tanisperez/horreo", tag = "v0.6.0" }
+horreo-desktop = { git = "https://github.com/tanisperez/horreo", tag = "v0.6.0" }
 toml = "1"
 # Writes the settings without losing the comments of the user. Already built by gpui.
 toml_edit = "0.25"

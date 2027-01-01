@@ -270,6 +270,9 @@ impl Vesper {
 
     /// The window in use.
     pub fn active(&self) -> Option<u32> {
+        if self.clicked_layer.is_some() {
+            return None;
+        }
         let seen = |id: &&u32| {
             self.managed(**id)
                 .is_some_and(|managed| self.visible(managed))
@@ -379,6 +382,7 @@ impl Vesper {
         }
         self.recent.retain(|recent| *recent != id);
         self.recent.insert(0, id);
+        self.clicked_layer = None;
         self.raise(id);
         self.focus_active();
     }
@@ -408,7 +412,7 @@ impl Vesper {
         }
     }
 
-    /// Gives the keyboard to the window in use, or to nobody.
+    /// Gives the keyboard to the window in use, to the desktop after a click on it, or to nobody.
     pub fn focus_active(&mut self) {
         let active = self.active();
         for managed in &self.windows {
@@ -425,6 +429,9 @@ impl Vesper {
             .filter(|_| !switching && !self.lock.is_on())
             .and_then(|id| self.managed(id));
         let focus = focus.map(|managed| KeyboardFocus::Window(managed.window.clone()));
+        let clicked = self.clicked_layer.clone();
+        let clicked = clicked.filter(|_| !switching && !self.lock.is_on());
+        let focus = focus.or(clicked.map(KeyboardFocus::Layer));
         self.focus_keyboard(self.exclusive_layer().or(focus));
         self.changed();
     }
@@ -459,6 +466,7 @@ impl Vesper {
             return;
         }
         let was = std::mem::replace(&mut self.desktop, desktop);
+        self.clicked_layer = None;
         self.slide_from(was);
         self.show_windows();
         self.look_under_pointer();

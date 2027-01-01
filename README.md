@@ -112,6 +112,11 @@ date = true              # in the clock
 seconds = false          # the bar then wakes once a second
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
 
+[files]                  # of the desktop
+show = true
+icon_size = "medium"     # small, medium, large
+order = "name"           # name, modified, size, kind
+
 [clipboard]
 remember = true          # keep what is copied, for Super+V
 pictures = true
@@ -167,7 +172,7 @@ lock = "Super+l"
 close = ["Super+q", "Alt+F4"]
 ```
 
-`captures`, `desktops`, `animations` (but for the icons of the bar) and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
+`files`, `captures`, `desktops`, `animations` (but for the icons of the bar) and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
 list, or none with an empty one. The ones that are not there keep their first keys.
 
 `power` only counts in the session of Vesper. In another desktop, its own settings do.

@@ -39,6 +39,19 @@ The view does not use the `Root` of gpui-kit, which is for windows with dialogs 
 gpui-component draws its tooltips only in a window with one, so a button with an icon goes inside of
 `views/hinted.rs`, which uses the ones of gpui.
 
+## The files of the desktop
+
+`views/desk.rs` is the window behind the others: the wallpaper, and on the first screen the files of the folder of the
+desktop. Listing, watching, copying, the trash and opening with other programs are the ones of Hórreo (`horreo-core`,
+`horreo-fs` and `horreo-desktop`), so a file does the same in both. All of it goes in the background (`desk/work.rs`).
+
+- **The keyboard** comes with a click (`OnDemand`). Until another window is used, the compositor gives it back to the
+  desktop when a menu closes (`clicked_layer`), and no window is in use.
+- **The menus** are in a window over the whole screen (`desk/menu.rs`), because a popup of the desktop would be
+  behind the other windows.
+- **A name that is taken** gets another one when something is pasted or dropped. Nothing is replaced and nothing asks.
+- `desk/icon.rs` draws the files as Hórreo does. It is a copy until telaio has it.
+
 ## The windows
 
 `vesper-windows` has a Wayland connection of its own, apart from gpui's, and a thread that sleeps on it.

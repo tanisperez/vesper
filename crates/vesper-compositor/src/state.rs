@@ -132,6 +132,8 @@ pub struct Vesper {
     pub last_window: u32,
     /// The numbers of the windows, the last used first.
     pub recent: Vec<u32>,
+    /// The desktop itself, while it has the keyboard because of a click. No window is in use then.
+    pub clicked_layer: Option<smithay::desktop::LayerSurface>,
     pub desktops: Vec<Desktop>,
     pub desktop: usize,
     /// Where the window that is being dragged would go.
@@ -263,6 +265,7 @@ impl Vesper {
             windows: Vec::new(),
             last_window: 0,
             recent: Vec::new(),
+            clicked_layer: None,
             desktops: Desktop::initial(),
             desktop: 0,
             preview: None,

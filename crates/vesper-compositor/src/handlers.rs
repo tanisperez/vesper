@@ -541,6 +541,8 @@ impl WlrLayerShellHandler for Vesper {
     }
 
     fn layer_destroyed(&mut self, surface: WlrLayer) {
+        let clicked = self.clicked_layer.take();
+        self.clicked_layer = clicked.filter(|layer| *layer.layer_surface() != surface);
         let outputs: Vec<Output> = self.space.outputs().cloned().collect();
         for output in outputs {
             let mut map = layer_map_for_output(&output);
