@@ -75,7 +75,7 @@ impl Default for Motions {
     fn default() -> Self {
         Self {
             on: true,
-            each: [180, 140, 220, 200, 260].map(|time| Timed { on: true, time }),
+            each: [180, 140, 220, 200, 350].map(|time| Timed { on: true, time }),
         }
     }
 }
@@ -208,10 +208,6 @@ impl Strip {
         }
     }
 
-    pub fn at(&self, to: usize, part: f64) -> f64 {
-        between(self.from, to as f64, part)
-    }
-
     /// The desktops that are seen from a position, and how far each one is, in screens.
     pub fn seen(&self, at: f64, count: usize) -> Vec<(usize, f64)> {
         let places = (0..count).map(|place| (place, place as f64 - at));
@@ -224,12 +220,63 @@ impl Strip {
     }
 }
 
-/// How far the fingers go to change of desktop, in the units of the touchpads.
+/// How much of its way is left at the end of the time of a [`Glide`]: `e` to the minus this. Less than a pixel.
+const RESTS: f64 = 10.0;
+
+/// Goes to a desktop from any place and at any speed, without a jump in any of them, and never goes past it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Glide {
+    from: f64,
+    to: f64,
+    /// Both in desktops and seconds.
+    speed: f64,
+    pull: f64,
+}
+
+impl Glide {
+    /// `speed` is the one that it has already, in desktops for each second.
+    pub fn new(from: f64, to: f64, speed: f64, time: Duration) -> Self {
+        let left = to - from;
+        let pull = RESTS / time.as_secs_f64();
+        // One that comes fast arrives before, and does not brake at once.
+        let pull = match speed * left > 0.0 {
+            true => pull.max(speed / left),
+            false => pull,
+        };
+        Self {
+            from,
+            to,
+            speed,
+            pull,
+        }
+    }
+
+    /// Where it is after some seconds.
+    pub fn at(&self, since: f64) -> f64 {
+        let left = self.from - self.to;
+        let push = self.speed + self.pull * left;
+        self.to + (left + push * since) * (-self.pull * since).exp()
+    }
+
+    pub fn speed_at(&self, since: f64) -> f64 {
+        let left = self.from - self.to;
+        let push = self.speed + self.pull * left;
+        (push - self.pull * (left + push * since)) * (-self.pull * since).exp()
+    }
+}
+
+/// How far the fingers go to change of desktop, in the units of the touchpads without their acceleration. It is
+/// about three centimeters.
 const WIDTH: f64 = 400.0;
 /// Before this the fingers are not going anywhere.
 const DECIDES: f64 = 12.0;
 /// A fast movement changes even if it is short, in units for each millisecond.
-const FAST: f64 = 0.4;
+const FAST: f64 = 0.3;
+/// The part of the way that is enough for a slow one.
+const ENOUGH: f64 = 0.35;
+/// The desktops go with the fingers until this part of the way. Then they go slower each time, and do not stop
+/// against the next one.
+const FREE: f64 = 0.6;
 /// How much the first and the last desktop give.
 const GIVES: f64 = 0.15;
 
@@ -258,24 +305,43 @@ impl Swipe {
         (x.max(y) >= DECIDES).then_some(x > y)
     }
 
-    /// Where the screen is while they move, from a desktop. The desktops go with the fingers.
+    /// Where the screen is while they move, from a desktop.
     pub fn at(&self, from: usize, count: usize) -> f64 {
-        let far = (-self.moved.0 / WIDTH).clamp(-1.0, 1.0);
+        self.place(from, count).0
+    }
+
+    /// The same, and how many desktops it goes for each one of the fingers.
+    fn place(&self, from: usize, count: usize) -> (f64, f64) {
+        let far = -self.moved.0 / WIDTH;
+        let past = (far.abs() - FREE).max(0.0) / (1.0 - FREE);
+        let slower = (-past).exp();
+        let soft = far.abs().min(FREE) + (1.0 - FREE) * (1.0 - slower);
         let last = count.saturating_sub(1) as f64;
-        let at = from as f64 + far;
+        let at = from as f64 + soft * far.signum();
         let edge = at.clamp(0.0, last);
-        edge + (at - edge) * GIVES
+        match at == edge {
+            true => (at, slower),
+            false => (edge + (at - edge) * GIVES, slower * GIVES),
+        }
+    }
+
+    /// The speed when they leave, which is none if they were still before.
+    fn speed(&self, time: u32) -> f64 {
+        let still = self.last.is_none_or(|last| time.saturating_sub(last) > 80);
+        if still { 0.0 } else { self.speed }
+    }
+
+    /// How fast the screen goes when they leave, in desktops for each second.
+    pub fn leaves(&self, from: usize, count: usize, time: u32) -> f64 {
+        -self.speed(time) * 1000.0 / WIDTH * self.place(from, count).1
     }
 
     /// The desktop that they leave, at a time.
     pub fn end(&self, from: usize, count: usize, time: u32) -> usize {
-        // They were still before they left.
-        let still = self.last.is_none_or(|last| time.saturating_sub(last) > 80);
-        let speed = if still { 0.0 } else { self.speed };
         let far = -self.moved.0 / WIDTH;
-        let goes = match speed {
+        let goes = match self.speed(time) {
             speed if speed.abs() >= FAST => -speed.signum(),
-            _ if far.abs() >= 0.5 => far.signum(),
+            _ if far.abs() >= ENOUGH => far.signum(),
             _ => 0.0,
         };
         // A fast one that only comes back from the other side leaves the same desktop.
@@ -330,11 +396,12 @@ mod tests {
     #[test]
     fn a_far_desktop_is_as_near_as_the_one_beside() {
         let near = Strip::change(0.0, 0, 1);
-        assert_eq!(near.seen(near.at(1, 0.5), 4), [(0, -0.5), (1, 0.5)]);
+        assert_eq!(near.seen(0.5, 4), [(0, -0.5), (1, 0.5)]);
         let far = Strip::change(0.0, 0, 3);
-        assert_eq!(far.seen(far.at(3, 0.5), 4), [(0, -0.5), (3, 0.5)]);
+        assert_eq!(far.from, 2.0);
+        assert_eq!(far.seen(2.5, 4), [(0, -0.5), (3, 0.5)]);
         let back = Strip::change(3.0, 3, 0);
-        assert_eq!(back.seen(back.at(0, 0.25), 4), [(0, -0.75), (3, 0.25)]);
+        assert_eq!(back.seen(0.75, 4), [(0, -0.75), (3, 0.25)]);
         assert_eq!(far.seen(3.0, 4), [(3, 0.0)]);
         // A second one before the first ends goes on from there.
         assert_eq!(Strip::change(0.4, 1, 2).from, 0.4);
@@ -349,10 +416,44 @@ mod tests {
         assert_eq!(swipe.sideways(), Some(true));
         assert_eq!(swipe.at(0, 3), 0.25);
         assert_eq!(swipe.end(0, 3, 1010), 0, "slow and short");
-        swipe.moves((-120.0, 0.0), 2000);
+        swipe.moves((-60.0, 0.0), 2000);
         assert_eq!(swipe.end(0, 3, 2010), 1, "slow and long");
         assert_eq!(swipe.end(2, 3, 2010), 2, "there is no other");
         assert!(swipe.at(2, 3) < 2.1);
+    }
+
+    #[test]
+    fn the_desktops_do_not_stop_against_the_next_one() {
+        let mut swipe = Swipe::default();
+        let mut steps = Vec::new();
+        let mut before = swipe.at(1, 3);
+        for turn in 0..20 {
+            swipe.moves((-50.0, 0.0), turn * 10);
+            let at = swipe.at(1, 3);
+            steps.push(at - before);
+            before = at;
+        }
+        assert!(before > 1.95 && before < 2.0, "{before}");
+        assert!(steps.iter().all(|step| *step > 0.0), "{steps:?}");
+        assert!(steps.is_sorted_by(|a, b| *b <= a + 1e-9), "{steps:?}");
+        assert!(swipe.leaves(1, 3, 195) < 1.0, "almost there, almost still");
+        assert_eq!(swipe.leaves(1, 3, 900), 0.0);
+    }
+
+    #[test]
+    fn a_glide_goes_on_as_it_came() {
+        let time = Duration::from_millis(350);
+        for (from, speed) in [(0.0, 0.0), (0.3, 8.0), (0.3, 60.0), (0.9, 5.0), (0.4, -6.0)] {
+            let glide = Glide::new(from, 1.0, speed, time);
+            assert!((glide.at(0.0) - from).abs() < 1e-9);
+            assert!((glide.speed_at(0.0) - speed).abs() < 1e-9);
+            let places: Vec<f64> = (0..=35)
+                .map(|turn| glide.at(f64::from(turn) / 100.0))
+                .collect();
+            assert!(places.iter().all(|at| *at <= 1.0), "{places:?}");
+            assert!((1.0 - glide.at(0.35)).abs() < 0.001, "{places:?}");
+            assert!(speed < 0.0 || places.is_sorted(), "{places:?}");
+        }
     }
 
     #[test]

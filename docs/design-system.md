@@ -81,7 +81,7 @@ They are fast first and slow at the end: `cubic-bezier(.2, .8, .2, 1)`.
 | Close | 140 ms | The other way round |
 | Minimize and restore | 220 ms | To 5 % of its size, over its icon in the bar |
 | Maximize and snap | 200 ms | From one place and size to the other, with the old picture going away over the new one |
-| Change of desktop | 260 ms | The windows go sideways the width of the screen. The bar and the wallpaper stay |
+| Change of desktop | 350 ms | The windows go sideways the width of the screen. The bar and the wallpaper stay. It does not use the curve: it starts at the speed that the fingers left, or from none with the keys, and brakes until it arrives |
 
 ## The wallpaper
 

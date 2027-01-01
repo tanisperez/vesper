@@ -79,7 +79,9 @@ that is not pinned is looked up once, in the background.
   A program takes some time to draw a new size, so the old picture goes away over the new one. The bar says where its
   icons are (`Request::Icons`), which is where the minimized windows go.
 - **Three fingers sideways** change of desktop, and the desktops go with them. Until it is known that they go
-  sideways, the program under the pointer knows nothing, and then it gets the whole gesture or none of it.
+  sideways, the program under the pointer knows nothing, and then it gets the whole gesture or none of it. They move
+  the desktops without the acceleration of the pointer: with it a short gesture did the whole change under the fingers, in
+  80 ms, and nothing was left to animate. When they leave, `Glide` goes on at the speed that they had.
 - **The shortcuts** are in `vesper_core::shortcuts`: each command, its first keys and which ones it accepts. The shell
   sends the ones of the settings. While the user chooses new ones, the compositor gives the keys to the shell and to no
   program (`Request::Listen`).

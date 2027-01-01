@@ -689,7 +689,8 @@ impl Vesper {
             }
             InputEvent::GestureSwipeUpdate { event } => {
                 let (time, delta) = (event.time_msec(), event.delta());
-                match self.fingers_move(delta, time) {
+                let moved = self.stage.plain.take().unwrap_or(delta);
+                match self.fingers_move(moved, time) {
                     Fate::Ours => return,
                     Fate::Late => pointer.gesture_swipe_begin(
                         self,

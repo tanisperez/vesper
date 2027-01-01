@@ -100,7 +100,7 @@ open = 180               # from 50 to 1000 ms
 close = 140
 minimize = 220
 place = 200
-desktop = 260
+desktop = 350
 off = ["close"]          # the ones that do not move
 
 [shortcuts]

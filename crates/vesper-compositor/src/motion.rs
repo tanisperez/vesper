@@ -12,7 +12,7 @@ use smithay::desktop::{Window, layer_map_for_output};
 use smithay::output::Output;
 use smithay::utils::{Logical, Physical, Point, Rectangle, Scale, Transform};
 use vesper_core::link::{BAR, Icon};
-use vesper_core::motion::{Look, Motion, Motions, Strip, Swipe, ease};
+use vesper_core::motion::{Glide, Look, Motion, Motions, Strip, Swipe, ease};
 
 use crate::render::{Element, View};
 use crate::state::Vesper;
@@ -112,13 +112,27 @@ impl Ghost {
 struct Slide {
     strip: Strip,
     /// The fingers have it while there is none.
-    clock: Option<Clock>,
+    glide: Option<Run>,
+}
+
+/// On its way to the desktop in use, since a moment and for a time.
+#[derive(Clone, Copy)]
+struct Run {
+    start: Instant,
+    time: Duration,
+    glide: Glide,
+}
+
+impl Run {
+    fn since(&self, now: Instant) -> f64 {
+        now.saturating_duration_since(self.start).as_secs_f64()
+    }
 }
 
 /// The fingers over the touchpad, which may be for the desktops.
 struct Fingers {
     swipe: Swipe,
-    /// How far the screen was from the desktop in use.
+    /// How far the screen was from where they alone would have it, when they took it.
     base: f64,
     ours: bool,
 }
@@ -138,6 +152,9 @@ pub struct Stage {
     pub motions: Motions,
     /// Whether three fingers change of desktop.
     pub gesture: bool,
+    /// The last movement of the fingers without the acceleration of the pointer, which Smithay does not give. With
+    /// it the desktops would not go as far as the fingers.
+    pub plain: Option<Point<f64, Logical>>,
     ghosts: Vec<Ghost>,
     slide: Option<Slide>,
     fingers: Option<Fingers>,
@@ -341,10 +358,10 @@ impl Vesper {
     /// Where the screen is over the desktops.
     fn slide_at(&self, now: Instant) -> f64 {
         match &self.stage.slide {
-            Some(Slide { strip, clock }) => match clock {
-                Some(clock) => strip.at(self.desktop, clock.part(now)),
-                None => strip.from,
-            },
+            Some(Slide {
+                glide: Some(run), ..
+            }) => run.glide.at(run.since(now)),
+            Some(Slide { strip, .. }) => strip.from,
             None => self.desktop as f64,
         }
     }
@@ -355,22 +372,29 @@ impl Vesper {
         let now = Instant::now();
         // What is asked for with the keys while the fingers are down goes first.
         self.stage.fingers = None;
-        let at = match &self.stage.slide {
+        let (at, speed) = match &self.stage.slide {
             Some(Slide {
-                strip,
-                clock: Some(clock),
-            }) => strip.at(was, clock.part(now)),
-            Some(Slide { strip, .. }) => strip.from,
-            None => was as f64,
+                glide: Some(run), ..
+            }) => {
+                let since = run.since(now);
+                (run.glide.at(since), run.glide.speed_at(since))
+            }
+            Some(Slide { strip, .. }) => (strip.from, 0.0),
+            None => (was as f64, 0.0),
         };
-        self.slide_to(Strip::change(at, was, self.desktop));
+        self.slide_to(Strip::change(at, was, self.desktop), speed);
     }
 
-    fn slide_to(&mut self, strip: Strip) {
+    /// From a place, at the speed that it has there.
+    fn slide_to(&mut self, strip: Strip, speed: f64) {
         let time = self.stage.motions.time(Motion::Desktop);
-        self.stage.slide = time.filter(|_| !self.lock.is_on()).map(|time| Slide {
-            strip,
-            clock: Some(Clock::new(time)),
+        self.stage.slide = time.filter(|_| !self.lock.is_on()).map(|time| {
+            let glide = Glide::new(strip.from, self.desktop as f64, speed, time);
+            let start = Instant::now();
+            Slide {
+                strip,
+                glide: Some(Run { start, time, glide }),
+            }
         });
         self.changed();
     }
@@ -392,7 +416,7 @@ impl Vesper {
         if ours {
             self.stage.fingers = Some(Fingers {
                 swipe: Swipe::default(),
-                base: self.slide_at(Instant::now()) - self.desktop as f64,
+                base: 0.0,
                 ours: false,
             });
         }
@@ -400,13 +424,19 @@ impl Vesper {
     }
 
     pub fn fingers_move(&mut self, moved: Point<f64, Logical>, time: u32) -> Fate {
+        let seen = self.slide_at(Instant::now());
+        let (desktop, count) = (self.desktop, self.desktops.len());
         let Some(fingers) = &mut self.stage.fingers else {
             return Fate::Program;
         };
         fingers.swipe.moves((moved.x, moved.y), time);
         if !fingers.ours {
             match fingers.swipe.sideways() {
-                Some(true) => fingers.ours = true,
+                // They take it from where it is, which may be on its way.
+                Some(true) => {
+                    fingers.ours = true;
+                    fingers.base = seen - fingers.swipe.at(desktop, count);
+                }
                 Some(false) => {
                     self.stage.fingers = None;
                     return Fate::Late;
@@ -414,13 +444,13 @@ impl Vesper {
                 None => return Fate::Ours,
             }
         }
-        let at = fingers.swipe.at(self.desktop, self.desktops.len()) + fingers.base;
+        let at = fingers.swipe.at(desktop, count) + fingers.base;
         if self.stage.motions.time(Motion::Desktop).is_some() {
             let strip = Strip {
                 from: at,
                 instead: None,
             };
-            self.stage.slide = Some(Slide { strip, clock: None });
+            self.stage.slide = Some(Slide { strip, glide: None });
         }
         Fate::Ours
     }
@@ -432,11 +462,14 @@ impl Vesper {
         if !fingers.ours {
             return Fate::Ours;
         }
-        let end = fingers.swipe.end(self.desktop, self.desktops.len(), time);
-        if !cancelled && end != self.desktop {
+        let (desktop, count) = (self.desktop, self.desktops.len());
+        let end = fingers.swipe.end(desktop, count, time);
+        let strip = self.stage.slide.as_ref().map(|slide| slide.strip);
+        if !cancelled && end != desktop {
             self.show_desktop(end);
-        } else if let Some(slide) = &self.stage.slide {
-            self.slide_to(slide.strip);
+        }
+        if let Some(strip) = strip {
+            self.slide_to(strip, fingers.swipe.leaves(desktop, count, time));
         }
         Fate::Ours
     }
@@ -445,7 +478,7 @@ impl Vesper {
     pub fn is_moving(&self) -> bool {
         let sliding = self.stage.slide.as_ref();
         !self.stage.ghosts.is_empty()
-            || sliding.is_some_and(|slide| slide.clock.is_some())
+            || sliding.is_some_and(|slide| slide.glide.is_some())
             || self.windows.iter().any(|managed| managed.moving.is_some())
     }
 
@@ -460,7 +493,8 @@ impl Vesper {
             managed.moving.take_if(|moving| moving.clock.is_over(now));
         }
         let slide = &mut self.stage.slide;
-        slide.take_if(|slide| slide.clock.is_some_and(|clock| clock.is_over(now)));
+        let over = |run: Run| now.saturating_duration_since(run.start) >= run.time;
+        slide.take_if(|slide| slide.glide.is_some_and(over));
         self.changed();
     }
 
@@ -475,6 +509,7 @@ impl Vesper {
         let own: Vec<Window> = self.space.elements().rev().cloned().collect();
         if self.stage.slide.is_some() {
             let at = self.slide_at(now);
+            log::trace!("the desktops are at {at:.4}");
             let width = self
                 .space
                 .output_geometry(output)

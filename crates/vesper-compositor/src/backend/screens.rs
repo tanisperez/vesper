@@ -23,6 +23,7 @@ use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::input::keyboard::LedState;
 use smithay::output::{Mode, Output, PhysicalProperties, Scale};
 use smithay::reexports::drm::control::{ModeTypeFlags, connector, crtc};
+use smithay::reexports::input::event::gesture::GestureEventCoordinates as _;
 use smithay::reexports::input::{Device, DeviceCapability, Libinput};
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind;
@@ -309,6 +310,11 @@ impl Vesper {
     }
 
     fn device_event(&mut self, event: &mut InputEvent<LibinputInputBackend>) {
+        if let InputEvent::GestureSwipeUpdate { event } = event {
+            let moved = (event.dx_unaccelerated(), event.dy_unaccelerated());
+            self.stage.plain = Some(moved.into());
+            return;
+        }
         let leds = self
             .seat
             .get_keyboard()
