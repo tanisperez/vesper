@@ -11,11 +11,24 @@ impl Global for Settings {}
 
 /// Changes the settings from `window`.
 pub fn change(window: &mut Window, cx: &mut App, change: impl FnOnce(&mut Settings)) {
+    if try_out(window, cx, change) {
+        save(cx);
+    }
+}
+
+/// Writes what was only tried.
+pub fn save(cx: &App) {
+    settings::save(cx.global::<Settings>());
+}
+
+/// The same without writing it, for what changes many times until the user leaves it. Gives whether it
+/// changed.
+pub fn try_out(window: &mut Window, cx: &mut App, change: impl FnOnce(&mut Settings)) -> bool {
     let old = cx.global::<Settings>();
     let mut new = old.clone();
     change(&mut new);
     if new == *old {
-        return;
+        return false;
     }
     if new.language != old.language {
         locale::apply(locale::resolve(new.language));
@@ -27,7 +40,7 @@ pub fn change(window: &mut Window, cx: &mut App, change: impl FnOnce(&mut Settin
     if family || mode {
         new.theme.apply(Some(window), cx);
     }
-    settings::save(&new);
     cx.set_global(new);
     cx.refresh_windows();
+    true
 }

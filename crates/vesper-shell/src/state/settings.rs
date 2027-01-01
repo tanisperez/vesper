@@ -7,7 +7,7 @@ use std::{fs, io};
 use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
-use vesper_core::bar::{Position, Shape};
+use vesper_core::bar::{Position, Shape, Sizes};
 use vesper_core::desktops::{self, INITIAL};
 use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
 use vesper_core::motion::{Motion, Motions, Timed};
@@ -46,6 +46,7 @@ pub struct Settings {
     pub log_level: LogLevel,
     pub position: Position,
     pub shape: Shape,
+    pub bar_sizes: Sizes,
     /// The ids of the applications of the bar, in order.
     pub pinned: Vec<String>,
     /// The ones of the start menu, in order.
@@ -71,6 +72,7 @@ impl Default for Settings {
             log_level: LogLevel::default(),
             position: Position::default(),
             shape: Shape::default(),
+            bar_sizes: Sizes::default(),
             pinned: PINNED.map(str::to_string).to_vec(),
             start: PINNED
                 .iter()
@@ -144,7 +146,7 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             settings.applications_theme.key(),
         );
     }
-    let bar = |settings: &Settings| (settings.position, settings.shape);
+    let bar = |settings: &Settings| (settings.position, settings.shape, settings.bar_sizes);
     if (bar(&old) != bar(settings) || old.pinned != settings.pinned)
         && let Some(bar) = table(root, "bar")
     {
@@ -153,6 +155,13 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         }
         if old.shape != settings.shape {
             set(bar, "shape", settings.shape.key());
+        }
+        let (sizes, before) = (settings.bar_sizes, old.bar_sizes);
+        if before.height() != sizes.height() {
+            set(bar, "height", i64::from(sizes.height()));
+        }
+        if before.icon() != sizes.icon() {
+            set(bar, "icon_size", i64::from(sizes.icon()));
         }
         if old.pinned != settings.pinned {
             set(bar, "pinned", list(settings.pinned.iter()));
@@ -346,6 +355,7 @@ fn parse(text: &str) -> Settings {
         shape: bar_text("shape")
             .and_then(Shape::parse)
             .unwrap_or(defaults.shape),
+        bar_sizes: bar.map_or(defaults.bar_sizes, sizes),
         pinned: pinned.unwrap_or(defaults.pinned),
         start: start.unwrap_or(defaults.start),
         shortcuts: table
@@ -363,6 +373,22 @@ fn parse(text: &str) -> Settings {
             .get("animations")
             .and_then(toml::Value::as_table)
             .map_or(defaults.motions, motions),
+    }
+}
+
+fn sizes(table: &toml::Table) -> Sizes {
+    let pixels = |key: &str| {
+        let pixels = table.get(key)?.as_integer()?;
+        u16::try_from(pixels.max(0)).ok()
+    };
+    let mut sizes = Sizes::default();
+    if let Some(icon) = pixels("icon_size") {
+        sizes = sizes.with_icon(icon);
+    }
+    // After the icons, which only fit in a bar as high as they need.
+    match pixels("height") {
+        Some(height) => sizes.with_height(height),
+        None => sizes,
     }
 }
 
@@ -455,6 +481,8 @@ color_theme = 3
 [bar]
 position = "bottom"
 shape = "round"
+height = 50
+icon_size = "big"
 pinned = ["a", 1, "b"]
 [start]
 pinned = ["c"]
@@ -477,6 +505,7 @@ mode = "saver"
             language: LanguageChoice::parse("gl").unwrap_or_default(),
             theme: ThemeChoice::Dark,
             position: Position::Bottom,
+            bar_sizes: Sizes::default().with_height(50),
             pinned: vec!["a".to_string(), "b".to_string()],
             start: vec!["c".to_string()],
             energy,
@@ -505,6 +534,7 @@ mode = "saver"
             theme: ThemeChoice::Light,
             color_theme: ColorTheme::BlueMoon,
             applications_theme: LooksChoice::Off,
+            bar_sizes: Sizes::default().with_icon(40).with_height(70),
             energy: {
                 let mut energy = Energy::default();
                 let fields = Field::OF_SOURCE.into_iter().chain(Field::ALWAYS);

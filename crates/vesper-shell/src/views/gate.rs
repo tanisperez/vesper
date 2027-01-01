@@ -611,7 +611,10 @@ impl GateView {
             .current()
             .filter(|network| network.link == Link::Connected);
         if let Some(network) = network {
-            items.push(item(wifi::status_icon(wifi), network.name()));
+            items.push(item(
+                wifi::status_icon(wifi, metrics::STATUS_ICON),
+                network.name(),
+            ));
         }
         if let Some(battery) = state.power.read(cx).state.battery {
             let icon = bar::battery_icon(battery, cx);

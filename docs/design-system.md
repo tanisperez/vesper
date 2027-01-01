@@ -7,9 +7,9 @@ and the radii are telaio's, with Indigo as the default theme.
 
 | Part | Size | Style |
 | --- | --- | --- |
-| Bar | 44 px high, 6 px at both ends, 2 px between parts | `surface`, `border` on the inner edge |
+| Bar | 44 px high, or from 36 to 72 in the settings. 6 px at both ends, 2 px between parts | `surface`, `border` on the inner edge |
 | Floating bar | 8 px away from the edge, radius 10 | `border_strong` around it |
-| Application | 36 x 40 px, icon of 24 px, radius 8 | `hover`, and `pressed` in the active one |
+| Application | 12 px wider than its icon and 4 px lower than the bar: 36 x 40 px. Icon of 24 px, or from 16 to 56 in the settings. Radius 8 | `hover`, and `pressed` in the active one |
 | Mark of a window | 4 x 4 px, 3 px between them, 4 at most | `fg_muted`. In the active application `accent`, and the first is 14 px wide |
 | Start | 40 px, star of 18 px, and a line of 1 x 20 px after it | `accent_text`, over `accent_subtle` when open |
 | Application while it is moved | 40 px, icon of 24 px, under the pointer | `overlay`. A dashed gap of `accent` where it would go |
@@ -67,6 +67,7 @@ keys says. The pointer marks nothing until it moves. What closes the application
 | Window | 960 x 700 px, title bar of 40 px | `bg`, telaio's title bar |
 | Pages | 216 px, rows of 30 px | `surface`. The open one, `accent_text` over `accent_subtle` |
 | Theme and mode | Three cards side by side | telaio's `ThemePicker` and `ThemeCard`, as in the other applications |
+| Sizes of the bar | Sliders of 210 px with their number. What is not an application grows with the height, and is never smaller than in a bar of 44 px | As the other rows |
 | Shape of the bar | Cards with a small screen of 124 px, which follows the position | 2 px of `accent` around the chosen one |
 | Row | 56 px at least, together in a box of radius 10 | `raised` with `border` |
 

@@ -86,6 +86,22 @@ impl Taskbar {
         }
     }
 
+    /// Takes the same applications with their icons of another size.
+    pub fn draw(&mut self, shortcuts: Vec<Shortcut>) {
+        for shortcut in shortcuts {
+            let mut known = self.pinned.iter_mut().chain(&mut self.running);
+            let id = &shortcut.application.id;
+            if let Some(known) = known.find(|known| known.application.id == *id) {
+                known.icon = shortcut.icon;
+            }
+        }
+    }
+
+    pub fn applications(&self) -> Vec<Application> {
+        let all = self.shortcuts().map(|known| known.application.clone());
+        all.collect()
+    }
+
     pub fn len(&self) -> usize {
         self.pinned.len() + self.running.len()
     }

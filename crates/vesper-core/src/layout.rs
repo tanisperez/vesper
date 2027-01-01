@@ -225,6 +225,18 @@ pub fn place(screen: Area, width: i32, height: i32, taken: &[(i32, i32)]) -> (i3
     (x, y)
 }
 
+/// Where a window goes when what is free of the screen is another, so its title bar of `title` pixels can be
+/// reached. It moves up or down as little as it can, and one that is out of the screen starts again.
+pub fn reachable(free: Area, window: Area, title: i32) -> (i32, i32) {
+    let beside = window.x < free.right() - title && window.right() > free.x + title;
+    let over = window.y < free.bottom() && window.bottom() > free.y;
+    if !beside || !over {
+        return place(free, window.width, window.height, &[]);
+    }
+    let last = (free.bottom() - title - 1).max(free.y);
+    (window.x, window.y.clamp(free.y, last))
+}
+
 /// The edges that move while a window changes its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Edges {
@@ -319,6 +331,17 @@ mod tests {
         width: 1921,
         height: 1037,
     };
+
+    #[test]
+    fn a_window_moves_as_little_as_it_can_to_be_reached() {
+        let after = |x, y| reachable(SCREEN, Area::new(x, y, 800, 600), 40);
+        assert_eq!(after(300, 200), (300, 200));
+        assert_eq!(after(300, 30), (300, 44), "the bar grew over its title");
+        assert_eq!(after(300, 1060), (300, 1040), "the bar below grew");
+        let middle = place(SCREEN, 800, 600, &[]);
+        assert_eq!(after(5000, 200), middle, "its screen is gone");
+        assert_eq!(after(300, -3000), middle);
+    }
 
     #[test]
     fn the_zones_fill_the_screen_with_the_same_gap() {

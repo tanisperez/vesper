@@ -100,6 +100,8 @@ applications_theme = "auto"  # auto, on, off
 [bar]
 position = "top"         # top, bottom
 shape = "full"           # full, floating
+height = 44              # 36 to 72 pixels
+icon_size = 24           # 16 to 56. The bar grows when they do not fit
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
 
 [power]

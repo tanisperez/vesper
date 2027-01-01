@@ -88,12 +88,17 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let renderer = cx.update(|cx| cx.svg_renderer());
     let ids = settings.pinned.clone();
     let language = language::resolve(settings.language).code();
-    let (icons, pinned) = cx
+    let pixels = views::icon_pixels(&settings);
+    let (icons, bar_icons, pinned) = cx
         .background_executor()
         .spawn(async move {
-            let icons = Arc::new(ProgramIcons::load(renderer, ICON_PIXELS));
-            let pinned = pinned(&ids, language, &icons);
-            (icons, pinned)
+            let icons = Arc::new(ProgramIcons::load(renderer.clone(), ICON_PIXELS));
+            let bar_icons = match pixels == ICON_PIXELS {
+                true => icons.clone(),
+                false => Arc::new(ProgramIcons::load(renderer, pixels)),
+            };
+            let pinned = pinned(&ids, language, &bar_icons);
+            (icons, bar_icons, pinned)
         })
         .await;
     log::info!("{} applications", pinned.len());
@@ -102,7 +107,7 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
         faces: cx.new(|_| Faces::new(icons.clone(), language)),
         notices: cx.new(|cx| Service::new(notices::run, cx)),
         start: cx.new(|_| Start::new(start)),
-        tasks: cx.new(|cx| Tasks::new(pinned, icons, language, cx)),
+        tasks: cx.new(|cx| Tasks::new(pinned, icons, bar_icons, language, cx)),
         power: cx.new(|cx| Service::new(power::run, cx)),
         sound: cx.new(|cx| Service::new(sound::run, cx)),
         wifi: cx.new(|cx| Service::new(wifi::run, cx)),

@@ -325,8 +325,7 @@ fn signal_icon(signal: Signal, size: f32) -> Div {
 }
 
 /// The icon of the bar.
-pub fn status_icon(wifi: &State) -> AnyElement {
-    let size = metrics::STATUS_ICON;
+pub fn status_icon(wifi: &State, size: f32) -> AnyElement {
     match wifi.current() {
         _ if !wifi.enabled => Icon::new(IconName::WifiOff)
             .with_size(px(size))

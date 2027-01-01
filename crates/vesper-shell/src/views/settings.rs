@@ -4,6 +4,7 @@ mod desktops;
 mod energy;
 mod motions;
 mod shortcuts;
+mod sizes;
 
 use std::sync::Arc;
 
@@ -24,6 +25,7 @@ use vesper_core::bar::{Position, Shape};
 
 use self::desktops::Desktops;
 use self::shortcuts::Keyboard;
+use self::sizes::BarSizes;
 use crate::state::locale::LanguageChoice;
 use crate::state::looks::LooksChoice;
 use crate::state::settings::{Settings, language_key};
@@ -180,6 +182,7 @@ struct SettingsView {
     language: SelectHandle,
     desktops: Entity<Desktops>,
     keyboard: Entity<Keyboard>,
+    bar_sizes: Entity<BarSizes>,
     /// Another desktop has its own.
     energy: Option<Entity<energy::Page>>,
     scroll: ScrollHandle,
@@ -206,6 +209,7 @@ impl SettingsView {
             language,
             desktops: cx.new(|cx| Desktops::new(window, cx)),
             keyboard: cx.new(|cx| Keyboard::new(window, cx)),
+            bar_sizes: cx.new(|cx| BarSizes::new(window, cx)),
             energy: crate::energy::keeper(cx)
                 .map(|keeper| cx.new(|cx| energy::Page::new(keeper, window, cx))),
             scroll: ScrollHandle::new(),
@@ -343,6 +347,7 @@ impl SettingsView {
                     .description(t!("settings.position_about"))],
                 cx,
             ),
+            self.bar_sizes.clone().into_any_element(),
         ]
     }
 }
@@ -365,6 +370,7 @@ impl Render for SettingsView {
             }
         };
         let action = match self.page {
+            Page::Bar => Some(sizes::initial_button(cx)),
             Page::Desktops => Some(desktops::add_button(cx)),
             Page::Motions => Some(motions::initial_button(cx)),
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),

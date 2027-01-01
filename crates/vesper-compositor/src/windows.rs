@@ -672,11 +672,8 @@ impl Vesper {
                 continue;
             }
             let free = self.free_area(&output);
-            let reached = outer.x < free.right() - TITLE_BAR
-                && outer.right() > free.x + TITLE_BAR
-                && (free.y..free.bottom() - TITLE_BAR).contains(&outer.y);
-            if !reached {
-                let (x, y) = layout::place(free, outer.width, outer.height, &[]);
+            let (x, y) = layout::reachable(free, outer, TITLE_BAR);
+            if (x, y) != (outer.x, outer.y) {
                 self.move_window(id, (x, y + bar).into());
             }
         }

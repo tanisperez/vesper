@@ -263,7 +263,8 @@ nothing changes.
 
 They are a global of gpui, `Settings`. `live::change` is the only thing that changes them: it applies the
 language and the colors, writes the file and lets what depends on them know. The bars open again when their place
-or their shape is another, because a layer window cannot change them. The window of the settings is a normal
+or their shape is another, because a layer window cannot change them. Their height does change while they are open.
+The sliders of the sizes use `live::try_out`, which applies them and writes nothing until the user lets go. The window of the settings is a normal
 window of the same process, with an `app_id` of its own, so the bar shows it as an application.
 
 What the compositor needs of them is sent with `desktop::tell`, when the shell starts and each time it is another.

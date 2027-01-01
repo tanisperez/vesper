@@ -35,7 +35,7 @@ pub use levels::Levels;
 pub use service::Service;
 pub use sound::{mute, step as step_volume};
 pub use start::Start;
-pub use tasks::{FILES, MONITOR, Tasks, shortcut};
+pub use tasks::{FILES, MONITOR, Tasks, icon_pixels, shortcut};
 pub use toasts::Toasts;
 pub use wallpaper::Wallpaper;
 

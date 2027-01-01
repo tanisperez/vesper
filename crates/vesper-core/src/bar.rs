@@ -1,9 +1,66 @@
 //! Where the bar goes and how it looks.
 
-/// The height of the bar in every shape, in logical pixels.
-pub const HEIGHT: f32 = 44.0;
+use std::ops::RangeInclusive;
+
 /// The space between a floating bar and the edge of the screen.
 pub const FLOATING_MARGIN: f32 = 8.0;
+
+/// How high the bar is and how big the icons of its applications are, in logical pixels. The icons always
+/// fit in the bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sizes {
+    height: u16,
+    icon: u16,
+}
+
+impl Default for Sizes {
+    fn default() -> Self {
+        Sizes {
+            height: 44,
+            icon: 24,
+        }
+    }
+}
+
+impl Sizes {
+    pub const HEIGHTS: RangeInclusive<u16> = 36..=72;
+    pub const ICONS: RangeInclusive<u16> = 16..=56;
+    /// What an icon needs over and under it, with the marks of its windows.
+    const AROUND: u16 = 16;
+
+    /// The bar takes another height. Icons that do not fit get smaller.
+    pub fn with_height(self, height: u16) -> Self {
+        let height = height.clamp(*Self::HEIGHTS.start(), *Self::HEIGHTS.end());
+        Sizes {
+            height,
+            icon: self.icon.min(height - Self::AROUND),
+        }
+    }
+
+    /// The icons take another size. A bar where they do not fit grows.
+    pub fn with_icon(self, icon: u16) -> Self {
+        let icon = icon.clamp(*Self::ICONS.start(), *Self::ICONS.end());
+        Sizes {
+            height: self.height.max(icon + Self::AROUND),
+            icon,
+        }
+    }
+
+    pub fn height(self) -> u16 {
+        self.height
+    }
+
+    pub fn icon(self) -> u16 {
+        self.icon
+    }
+
+    /// How many times bigger than usual the rest of the bar is. It never gets smaller, or its texts could not
+    /// be read.
+    pub fn growth(self) -> f32 {
+        let usual = Sizes::default().height;
+        f32::from(self.height.max(usual)) / f32::from(usual)
+    }
+}
 
 /// The edge of the screen the bar is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -74,6 +131,25 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    #[test]
+    fn the_icons_always_fit_in_the_bar() {
+        let sizes = Sizes::default().with_icon(40);
+        assert_eq!((sizes.height(), sizes.icon()), (56, 40));
+        let sizes = sizes.with_height(40);
+        assert_eq!((sizes.height(), sizes.icon()), (40, 24));
+        let sizes = sizes.with_height(500).with_icon(500);
+        assert_eq!((sizes.height(), sizes.icon()), (72, 56));
+        let sizes = sizes.with_height(0).with_icon(0);
+        assert_eq!((sizes.height(), sizes.icon()), (36, 16));
+    }
+
+    #[test]
+    fn the_rest_of_a_low_bar_can_be_read() {
+        assert_eq!(Sizes::default().growth(), 1.0);
+        assert_eq!(Sizes::default().with_height(36).growth(), 1.0);
+        assert_eq!(Sizes::default().with_height(66).growth(), 1.5);
+    }
 
     #[test]
     fn the_bar_is_full_and_at_the_top_by_default() {

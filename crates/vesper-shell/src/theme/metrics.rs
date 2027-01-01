@@ -1,6 +1,7 @@
 //! The sizes of the bar, in logical pixels, from `docs/design-system.md`.
 
 pub use telaio_ui::metrics::*;
+use vesper_core::bar::Sizes;
 
 /// The space at both ends of the bar.
 pub const BAR_PADDING: f32 = 6.0;
@@ -8,21 +9,18 @@ pub const BAR_PADDING: f32 = 6.0;
 pub const BAR_GAP: f32 = 2.0;
 /// The border of the bar.
 pub const BAR_BORDER: f32 = 1.0;
-/// The button of an application.
-pub const APP_BUTTON_WIDTH: f32 = 36.0;
-pub const APP_BUTTON_HEIGHT: f32 = 40.0;
+/// The icon of an application out of the bar, which has its own size.
 pub const APP_ICON: f32 = 24.0;
 /// The mark of each window under the icon, the one of the active application longer.
 pub const DOT: f32 = 4.0;
 pub const DOT_ACTIVE: f32 = 14.0;
 pub const DOT_GAP: f32 = 3.0;
 pub const DOT_BOTTOM: f32 = 2.0;
-/// The ones that fit under an icon. More windows show no more marks.
+/// More windows show no more marks.
 pub const DOTS_MAX: usize = 4;
 /// How much higher than the center the icon is, to leave room for them.
 pub const APP_ICON_LIFT: f32 = 4.0;
-/// The parts on the right.
-pub const STATUS_HEIGHT: f32 = 36.0;
+/// The parts on the right, in a bar of the usual height.
 pub const STATUS_ICON: f32 = 18.0;
 pub const STATUS_TEXT: f32 = 12.0;
 pub const BATTERY_WIDTH: f32 = 76.0;
@@ -234,6 +232,9 @@ pub const SHORTCUT_WAIT: f32 = 26.0;
 pub const SHORTCUT_BUTTON: f32 = 28.0;
 /// The title of a page of the settings, which may have a button.
 pub const SETTINGS_HEADING: f32 = 30.0;
+/// The sliders of the sizes of the bar, and their numbers.
+pub const SIZE_SLIDER: f32 = 210.0;
+pub const SIZE_NUMBER: f32 = 44.0;
 /// The rows of the desktops in the settings.
 pub const DESKTOP_ROW: f32 = 48.0;
 pub const DESKTOP_NAME: (f32, f32) = (280.0, 30.0);
@@ -242,9 +243,6 @@ pub const PICK_PANEL: (f32, f32) = (340.0, 466.0);
 pub const PICK_LIST: f32 = 360.0;
 pub const PICK_FIELD: f32 = 34.0;
 pub const PICK_ICON: f32 = 26.0;
-/// An application while it moves.
-pub const MOVED: f32 = 40.0;
-pub const MOVED_ICON: f32 = 28.0;
 /// The panel of the calendar.
 pub const CALENDAR_WIDTH: f32 = 300.0;
 pub const CALENDAR_WEEKDAY_HEIGHT: f32 = 26.0;
@@ -264,12 +262,43 @@ pub fn panel_left(bar: f32, button_center: f32, width: f32, inset: f32) -> f32 {
     (button_center - width / 2.0).clamp(inset, last)
 }
 
+/// The width and the height of the button of an application.
+pub fn app_button(sizes: Sizes) -> (f32, f32) {
+    (
+        f32::from(sizes.icon()) + 12.0,
+        f32::from(sizes.height()) - 4.0,
+    )
+}
+
+/// The marks that fit under an icon.
+pub fn dots(sizes: Sizes) -> usize {
+    let others = app_button(sizes).0 - DOT_ACTIVE;
+    (1 + (others / (DOT_GAP + DOT)) as usize).min(DOTS_MAX)
+}
+
+/// The side of an application while it moves, and the one of its icon.
+pub fn moved(sizes: Sizes) -> (f32, f32) {
+    let icon = f32::from(sizes.icon());
+    (icon + 16.0, icon + 4.0)
+}
+
+/// The height of the other buttons of the bar.
+pub fn status_height(sizes: Sizes) -> f32 {
+    f32::from(sizes.height()) - 8.0
+}
+
+/// A length of those buttons, which grow with the bar.
+pub fn grown(sizes: Sizes, length: f32) -> f32 {
+    (length * sizes.growth()).round()
+}
+
 /// How wide a floating bar has to be to show everything. `status` is the width of what is between the
 /// applications and the clock.
-pub fn floating_width(apps: usize, status: f32) -> f32 {
-    let apps = apps as f32 * (APP_BUTTON_WIDTH + BAR_GAP);
-    let start = START_BUTTON + START_LINE_SPACE + 2.0 * BAR_GAP;
-    2.0 * (BAR_PADDING + BAR_BORDER) + start + apps + FLOATING_GAP + BAR_GAP + status + CLOCK_WIDTH
+pub fn floating_width(sizes: Sizes, apps: usize, status: f32) -> f32 {
+    let apps = apps as f32 * (app_button(sizes).0 + BAR_GAP);
+    let start = grown(sizes, START_BUTTON) + START_LINE_SPACE + 2.0 * BAR_GAP;
+    let clock = grown(sizes, CLOCK_WIDTH);
+    2.0 * (BAR_PADDING + BAR_BORDER) + start + apps + FLOATING_GAP + BAR_GAP + status + clock
 }
 
 /// The width of the desktops, with the line after them. Each one has the width of its button.
@@ -284,13 +313,13 @@ pub fn desktops_width(buttons: &[f32]) -> f32 {
 }
 
 /// The width of what is between the applications and the clock.
-pub fn status_width(icons: usize, battery: bool) -> f32 {
+pub fn status_width(sizes: Sizes, icons: usize, battery: bool) -> f32 {
     let battery = if battery {
-        BATTERY_WIDTH + BAR_GAP
+        grown(sizes, BATTERY_WIDTH) + BAR_GAP
     } else {
         0.0
     };
-    icons as f32 * (STATUS_BUTTON + BAR_GAP) + battery
+    icons as f32 * (grown(sizes, STATUS_BUTTON) + BAR_GAP) + battery
 }
 
 #[cfg(test)]
@@ -301,8 +330,12 @@ mod tests {
 
     #[test]
     fn the_marks_fit_under_an_icon() {
-        let others = (DOTS_MAX - 1) as f32 * (DOT_GAP + DOT);
-        assert!(DOT_ACTIVE + others <= APP_BUTTON_WIDTH);
+        assert_eq!(dots(Sizes::default()), DOTS_MAX);
+        for icon in Sizes::ICONS {
+            let sizes = Sizes::default().with_icon(icon);
+            let others = (dots(sizes) - 1) as f32 * (DOT_GAP + DOT);
+            assert!(DOT_ACTIVE + others <= app_button(sizes).0);
+        }
     }
 
     #[test]
@@ -324,10 +357,13 @@ mod tests {
 
     #[test]
     fn a_floating_bar_grows_with_what_it_shows() {
-        assert_eq!(floating_width(0, status_width(0, false)), 237.0);
-        assert_eq!(
-            floating_width(8, status_width(2, true)),
-            237.0 + 8.0 * 38.0 + 78.0 + 72.0
-        );
+        let usual = Sizes::default();
+        let width = |sizes, apps, icons, battery| {
+            floating_width(sizes, apps, status_width(sizes, icons, battery))
+        };
+        assert_eq!(width(usual, 0, 0, false), 237.0);
+        assert_eq!(width(usual, 8, 2, true), 237.0 + 8.0 * 38.0 + 78.0 + 72.0);
+        let big = usual.with_icon(50);
+        assert_eq!(width(big, 1, 0, false), 237.0 + 20.0 + 70.0 + 64.0);
     }
 }

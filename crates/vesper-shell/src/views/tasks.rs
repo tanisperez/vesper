@@ -1,6 +1,7 @@
 //! The applications and their windows, shared by the bars of all the screens.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::*;
 use rust_i18n::t;
@@ -22,6 +23,15 @@ pub const MONITOR: &str = "codes.tanis.latexo";
 /// The file explorer.
 pub const FILES: &str = "codes.tanis.horreo";
 
+/// How long a size of the icons stays before they are drawn for it.
+const SETTLE: Duration = Duration::from_millis(300);
+
+/// The pixels of each side of the icons of the bar: twice their size, for the screens with a scale. Other
+/// parts show them too, and never smaller.
+pub fn icon_pixels(settings: &Settings) -> u32 {
+    2 * u32::from(settings.bar_sizes.icon()).max(metrics::APP_ICON as u32)
+}
+
 /// The place of the desktop in use, for who does not see the rest.
 #[derive(PartialEq)]
 pub struct InUse(pub Option<usize>);
@@ -33,6 +43,9 @@ pub struct Tasks {
     /// The virtual desktops, in their order.
     pub desktops: Vec<Desktop>,
     pub icons: Arc<ProgramIcons>,
+    /// The ones of the bar, which has its own size for them.
+    bar_icons: Arc<ProgramIcons>,
+    _drawing: Option<Task<()>>,
     /// The ones that have keys of their own and are installed, as the monitor of resources.
     known: Vec<Application>,
     /// The code of the language of the names.
@@ -46,6 +59,7 @@ impl Tasks {
     pub fn new(
         pinned: Vec<Shortcut>,
         icons: Arc<ProgramIcons>,
+        bar_icons: Arc<ProgramIcons>,
         language: &'static str,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -75,10 +89,20 @@ impl Tasks {
             })
         });
         cx.observe_global::<Settings>(Self::translate).detach();
+        let mut pixels = bar_icons.pixels();
+        cx.observe_global::<Settings>(move |tasks, cx| {
+            let now = icon_pixels(cx.global::<Settings>());
+            if std::mem::replace(&mut pixels, now) != now {
+                tasks.draw(now, cx);
+            }
+        })
+        .detach();
         let mut tasks = Self {
             bar: Taskbar::new(pinned),
             desktops: Vec::new(),
             icons,
+            bar_icons,
+            _drawing: None,
             known: Vec::new(),
             language,
             windows,
@@ -109,6 +133,34 @@ impl Tasks {
         .detach();
     }
 
+    /// Draws the icons of the bar again, once the user leaves them at a size.
+    fn draw(&mut self, pixels: u32, cx: &mut Context<Self>) {
+        let renderer = cx.svg_renderer();
+        self._drawing = Some(cx.spawn(async move |tasks, cx| {
+            cx.background_executor().timer(SETTLE).await;
+            let Ok(applications) = tasks.read_with(cx, |tasks, _| tasks.bar.applications()) else {
+                return;
+            };
+            let drawn = cx.background_executor().spawn(async move {
+                let icons = Arc::new(ProgramIcons::load(renderer, pixels));
+                let applications = applications.into_iter();
+                let drawn = applications.map(|application| shortcut(application, &icons));
+                (drawn.collect(), icons.clone())
+            });
+            let (mut drawn, icons): (Vec<Shortcut>, _) = drawn.await;
+            let _ = tasks.update(cx, |tasks, cx| {
+                for shortcut in &mut drawn {
+                    if shortcut.application.id == settings::APP_ID {
+                        shortcut.icon = settings::icon(pixels as f32, cx);
+                    }
+                }
+                tasks.bar.draw(drawn);
+                tasks.bar_icons = icons;
+                cx.notify();
+            });
+        }));
+    }
+
     fn update(&mut self, session: Session, cx: &mut Context<Self>) {
         log::debug!(
             "{} windows, {} desktops",
@@ -124,12 +176,12 @@ impl Tasks {
             if app_id == settings::APP_ID {
                 let shortcut = Shortcut {
                     application: own(&app_id),
-                    icon: settings::icon(2.0 * metrics::APP_ICON, cx),
+                    icon: settings::icon(self.bar_icons.pixels() as f32, cx),
                 };
                 self.bar.found(&app_id, shortcut);
                 continue;
             }
-            let (icons, language) = (self.icons.clone(), self.language);
+            let (icons, language) = (self.bar_icons.clone(), self.language);
             let found = cx.background_executor().spawn(async move {
                 let application = applications::of_window(&app_id, language);
                 (app_id, shortcut(application, &icons))
@@ -271,7 +323,7 @@ impl Tasks {
 
     /// Keeps an application of the menus in the bar.
     pub fn pin(&mut self, application: Application, window: &Window, cx: &mut Context<Self>) {
-        let icons = self.icons.clone();
+        let icons = self.bar_icons.clone();
         let found = cx
             .background_executor()
             .spawn(async move { shortcut(application, &icons) });

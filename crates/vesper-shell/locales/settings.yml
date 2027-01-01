@@ -167,3 +167,33 @@ settings.gesture_about:
   es: "Hacia los lados en el panel táctil"
   gl: "Cara aos lados no panel táctil"
   it: "Di lato sul touchpad"
+settings.bar_height:
+  en: "Height of the bar"
+  es: "Altura de la barra"
+  gl: "Altura da barra"
+  it: "Altezza della barra"
+settings.bar_height_about:
+  en: "The clock and the icons on the right grow with it"
+  es: "El reloj y los iconos de la derecha crecen con ella"
+  gl: "O reloxo e as iconas da dereita medran con ela"
+  it: "L'orologio e le icone a destra crescono con lei"
+settings.bar_icons:
+  en: "Icons of the applications"
+  es: "Iconos de las aplicaciones"
+  gl: "Iconas das aplicacións"
+  it: "Icone delle applicazioni"
+settings.bar_icons_about:
+  en: "The bar grows when they do not fit"
+  es: "Si no caben, la barra crece"
+  gl: "Se non caben, a barra medra"
+  it: "Se non ci stanno, la barra cresce"
+settings.initial_sizes:
+  en: "Usual size"
+  es: "Tamaño normal"
+  gl: "Tamaño normal"
+  it: "Dimensione normale"
+settings.pixels:
+  en: "%{number} px"
+  es: "%{number} px"
+  gl: "%{number} px"
+  it: "%{number} px"
