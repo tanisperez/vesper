@@ -282,6 +282,8 @@ pub const DIAL_NUMBER: f32 = 56.0;
 /// A list and a field of a row of the settings.
 pub const SETTINGS_LIST: f32 = 220.0;
 pub const SETTINGS_FIELD: f32 = 32.0;
+/// The longest text at the right of a row.
+pub const ABOUT_VALUE: f32 = 420.0;
 /// The search of the pages, and the title of each group.
 pub const SETTINGS_SEARCH: f32 = 30.0;
 pub const SETTINGS_GROUP_TEXT: f32 = 11.0;

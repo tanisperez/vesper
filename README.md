@@ -167,6 +167,13 @@ seconds = 5              # on the screen, when its application does not say it
 in_lock = "names"        # whole, names, nothing
 off = ["codes.tanis.ted"]  # the applications that cannot notify
 
+[programs]
+terminal = ""            # its entry, such as "codes.tanis.tterm.desktop". The one of the system when it is empty
+
+[region]
+twelve_hours = false     # 6:42 PM and not 18:42
+week_from_sunday = false
+
 [power]
 low_level = 20           # the percentage where the battery is low
 critical_level = 5

@@ -107,10 +107,10 @@ launcher.forget:
   gl: "Quitar das suxestións"
   it: "Togli dai suggerimenti"
 launcher.about_appearance:
-  en: "Theme, colors and language"
-  es: "Tema, colores e idioma"
-  gl: "Tema, cores e idioma"
-  it: "Tema, colori e lingua"
+  en: "Theme and colors"
+  es: "Tema y colores"
+  gl: "Tema e cores"
+  it: "Tema e colori"
 launcher.about_bar:
   en: "Its place and its shape"
   es: "Su sitio y su forma"

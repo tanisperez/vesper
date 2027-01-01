@@ -133,7 +133,7 @@ fn all_in(folders: &[PathBuf], language: &str) -> Vec<Application> {
 }
 
 /// The ids of every entry. One that is in several folders comes several times.
-fn ids(folders: &[PathBuf]) -> impl Iterator<Item = String> {
+pub(crate) fn ids(folders: &[PathBuf]) -> impl Iterator<Item = String> {
     let files = folders
         .iter()
         .filter_map(|folder| fs::read_dir(folder).ok());
@@ -153,7 +153,7 @@ fn of_window_in(folders: &[PathBuf], app_id: &str, language: &str) -> Option<App
 }
 
 /// Where the entries are, the ones of the user first.
-fn folders() -> Vec<PathBuf> {
+pub(crate) fn folders() -> Vec<PathBuf> {
     let all = data_folders().into_iter();
     all.map(|folder| folder.join("applications")).collect()
 }
@@ -171,7 +171,7 @@ pub(crate) fn data_folders() -> Vec<PathBuf> {
         .collect()
 }
 
-fn find_in(folders: &[PathBuf], id: &str, language: &str) -> Option<Application> {
+pub(crate) fn find_in(folders: &[PathBuf], id: &str, language: &str) -> Option<Application> {
     // An id is a name, never a path out of the folders.
     if id.contains('/') {
         return None;

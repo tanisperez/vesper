@@ -13,6 +13,7 @@ use vesper_core::calendar::{Month, WEEK};
 
 use super::{hinted, panel};
 use crate::state::date;
+use crate::state::settings::Settings;
 use crate::theme::metrics;
 
 pub struct Calendar {
@@ -96,13 +97,18 @@ impl Render for Calendar {
                 t!("calendar.next").into_owned(),
                 |month| month.next(),
             ));
-        let weekdays = (1..=WEEK).map(|day| {
+        let from_sunday = cx.global::<Settings>().region.from_sunday;
+        let order = (0..WEEK).map(|place| match from_sunday {
+            true => (place + WEEK - 1) % WEEK + 1,
+            false => place + 1,
+        });
+        let weekdays = order.map(|day| {
             cell(metrics::CALENDAR_WEEKDAY_HEIGHT)
                 .text_size(px(11.5))
                 .text_color(cx.palette().fg_muted)
                 .child(date::initial(day, &locale))
         });
-        let days = self.month.days();
+        let days = self.month.days(from_sunday);
         let weeks = days.chunks(WEEK);
         let content = v_flex()
             .gap(px(metrics::CALENDAR_GAP))

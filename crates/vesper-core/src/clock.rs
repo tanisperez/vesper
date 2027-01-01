@@ -4,8 +4,36 @@ use std::time::Duration;
 
 use chrono::NaiveDateTime;
 
+use crate::fields::{Fields, Place, Value, put};
+
 /// A little after the minute, so the new one is already there when the clock reads the time.
 const AFTER: Duration = Duration::from_millis(20);
+
+/// How the user writes the time and the weeks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Region {
+    /// `6:42 PM` and not `18:42`.
+    pub twelve_hours: bool,
+    /// The weeks start on Sunday and not on Monday.
+    pub from_sunday: bool,
+}
+
+impl Fields for Region {
+    fn fields(&self) -> Vec<(Place, Value)> {
+        vec![
+            (("region", "twelve_hours"), self.twelve_hours.into()),
+            (("region", "week_from_sunday"), self.from_sunday.into()),
+        ]
+    }
+
+    fn set(&mut self, (_, key): Place, value: &Value) {
+        match key {
+            "twelve_hours" => put(&mut self.twelve_hours, value.switch()),
+            "week_from_sunday" => put(&mut self.from_sunday, value.switch()),
+            _ => {}
+        }
+    }
+}
 
 /// How long ago something was, as a list of files says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

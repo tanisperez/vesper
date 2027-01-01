@@ -1,9 +1,18 @@
 //! The date and the time as the bar and the calendar write them.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use chrono::{DateTime, Datelike as _, Local, Timelike as _};
 use rust_i18n::t;
 use vesper_core::calendar::Month;
 use vesper_core::clock::{self, Ago};
+
+/// Of the whole process, as the language.
+static TWELVE_HOURS: AtomicBool = AtomicBool::new(false);
+
+pub fn use_twelve_hours(on: bool) {
+    TWELVE_HOURS.store(on, Ordering::Relaxed);
+}
 
 /// `jue, 31 dic`, in `locale`.
 pub fn date(now: &DateTime<Local>, locale: &str) -> String {
@@ -39,15 +48,46 @@ pub fn whole_date(now: &DateTime<Local>, locale: &str) -> String {
     .into_owned()
 }
 
-/// `18:42`.
+/// `18:42`, or `6:42 PM`.
 pub fn time(now: &DateTime<Local>) -> String {
-    format!("{:02}:{:02}", now.hour(), now.minute())
+    written(now, false, TWELVE_HOURS.load(Ordering::Relaxed))
 }
 
 /// `18:42:07`.
 pub fn time_with_seconds(now: &DateTime<Local>) -> String {
+    written(now, true, TWELVE_HOURS.load(Ordering::Relaxed))
+}
+
+fn written(now: &DateTime<Local>, seconds: bool, twelve: bool) -> String {
+    let (afternoon, hour) = now.hour12();
+    let hour = match twelve {
+        true => hour.to_string(),
+        false => format!("{:02}", now.hour()),
+    };
     // A leap second is the 60.
-    format!("{}:{:02}", time(now), now.second())
+    let seconds = match seconds {
+        true => format!(":{:02}", now.second()),
+        false => String::new(),
+    };
+    let half = match (twelve, afternoon) {
+        (false, _) => "",
+        (true, false) => " AM",
+        (true, true) => " PM",
+    };
+    format!("{hour}:{:02}{seconds}{half}", now.minute())
+}
+
+/// A time as wide as any other, with the same digit in all of it.
+pub fn widest(digit: char, seconds: bool) -> String {
+    let pattern = match seconds {
+        true => "00:00:00",
+        false => "00:00",
+    };
+    let half = match TWELVE_HOURS.load(Ordering::Relaxed) {
+        true => " PM",
+        false => "",
+    };
+    pattern.replace('0', &digit.to_string()) + half
 }
 
 /// `hace 22 min`, in `locale`.
@@ -97,7 +137,10 @@ mod tests {
         assert_eq!(date(&now, "es"), "jue, 31 dic");
         assert_eq!(date(&now, "gl"), "xov, 31 dec");
         assert_eq!(date(&now, "it"), "gio, 31 dic");
-        assert_eq!(time(&now), "09:05");
+        assert_eq!(written(&now, false, false), "09:05");
+        assert_eq!(written(&now, true, true), "9:05:59 AM");
+        let later = now + chrono::TimeDelta::hours(4);
+        assert_eq!(written(&later, false, true), "1:05 PM");
     }
 
     #[test]

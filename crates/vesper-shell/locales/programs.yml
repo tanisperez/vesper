@@ -1,0 +1,93 @@
+_version: 2
+
+# The applications that open each kind of file.
+programs.title:
+  en: "Default applications"
+  es: "Predeterminadas"
+  gl: "Predeterminadas"
+  it: "Predefinite"
+programs.about:
+  en: "Which application opens each kind of file"
+  es: "Qué aplicación abre cada tipo de archivo"
+  gl: "Que aplicación abre cada tipo de ficheiro"
+  it: "Quale applicazione apre ogni tipo di file"
+programs.open_with:
+  en: "Open with"
+  es: "Abrir con"
+  gl: "Abrir con"
+  it: "Apri con"
+programs.folders:
+  en: "Folders"
+  es: "Carpetas"
+  gl: "Cartafoles"
+  it: "Cartelle"
+programs.text:
+  en: "Text"
+  es: "Texto"
+  gl: "Texto"
+  it: "Testo"
+programs.pictures:
+  en: "Pictures"
+  es: "Imágenes"
+  gl: "Imaxes"
+  it: "Immagini"
+programs.music:
+  en: "Music"
+  es: "Música"
+  gl: "Música"
+  it: "Musica"
+programs.archives:
+  en: "Compressed files"
+  es: "Archivos comprimidos"
+  gl: "Ficheiros comprimidos"
+  it: "File compressi"
+programs.web:
+  en: "Web pages"
+  es: "Páginas web"
+  gl: "Páxinas web"
+  it: "Pagine web"
+programs.mail:
+  en: "Mail"
+  es: "Correo"
+  gl: "Correo"
+  it: "Posta"
+programs.videos:
+  en: "Videos"
+  es: "Vídeos"
+  gl: "Vídeos"
+  it: "Video"
+programs.pdf:
+  en: "PDF"
+  es: "PDF"
+  gl: "PDF"
+  it: "PDF"
+programs.none:
+  en: "None installed"
+  es: "Ninguna instalada"
+  gl: "Ningunha instalada"
+  it: "Nessuna installata"
+programs.note:
+  en: "A type of file that was given to another application stays with it. Hórreo changes them one by one, with Open with."
+  es: "Un tipo de archivo que ya se dio a otra aplicación se queda con ella. Hórreo los cambia uno a uno, en Abrir con."
+  gl: "Un tipo de ficheiro que xa se deu a outra aplicación queda con ela. Hórreo cámbiaos un a un, en Abrir con."
+  it: "Un tipo di file già assegnato a un'altra applicazione resta con quella. Hórreo li cambia uno a uno, in Apri con."
+programs.terminal:
+  en: "Terminal"
+  es: "Terminal"
+  gl: "Terminal"
+  it: "Terminale"
+programs.terminal_about:
+  en: "The one of Open terminal here, on the desktop"
+  es: "La de Abrir terminal aquí, en el escritorio"
+  gl: "A de Abrir terminal aquí, no escritorio"
+  it: "Quello di Apri terminale qui, sulla scrivania"
+programs.automatic:
+  en: "Automatic"
+  es: "Automática"
+  gl: "Automática"
+  it: "Automatico"
+programs.automatic_is:
+  en: "Automatic, %{name}"
+  es: "Automática, %{name}"
+  gl: "Automática, %{name}"
+  it: "Automatico, %{name}"

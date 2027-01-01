@@ -2,8 +2,8 @@
 
 use gpui_kit::*;
 
-use crate::state::locale;
 use crate::state::settings::{self, Settings};
+use crate::state::{date, locale};
 use crate::theme;
 
 /// What follows a setting reads it from here, and observes it as a global.
@@ -33,6 +33,7 @@ pub fn try_out(window: &mut Window, cx: &mut App, change: impl FnOnce(&mut Setti
     if new.language != old.language {
         locale::apply(locale::resolve(new.language));
     }
+    date::use_twelve_hours(new.region.twelve_hours);
     let (family, mode) = (new.color_theme != old.color_theme, new.theme != old.theme);
     if family {
         theme::change(cx, &new);

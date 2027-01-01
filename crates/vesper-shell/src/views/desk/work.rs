@@ -443,7 +443,8 @@ impl Desk {
         });
         let terminal = act(|desk, cx| {
             if let Some(folder) = desk.folder.clone() {
-                desk.launch(move || terminals::open(&folder, ""), cx);
+                let chosen = cx.global::<Settings>().programs.terminal.clone();
+                desk.launch(move || terminals::open(&folder, &chosen), cx);
             }
         });
         let rows = vec![

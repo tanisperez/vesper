@@ -45,6 +45,7 @@ pub type Offer = fn() -> Vec<(&'static str, String)>;
 /// A list to choose one value from.
 pub struct Choice {
     id: &'static str,
+    searched: bool,
     offered: Vec<(String, String)>,
     list: SelectHandle,
     _picking: Subscription,
@@ -73,6 +74,7 @@ impl Choice {
         };
         let choice = Self::free(
             id,
+            false,
             move |value, window, cx| {
                 live::change(window, cx, |settings| set(settings, value));
             },
@@ -91,20 +93,22 @@ impl Choice {
         choice
     }
 
-    /// One whose values are not of the settings. It has none until [`Self::show`].
+    /// One whose values are not of the settings. It has none until [`Self::show`]. A long list is `searched`.
     pub fn free(
         id: &'static str,
+        searched: bool,
         change: impl Fn(&str, &mut Window, &mut App) + 'static,
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<Self> {
         cx.new(|cx| {
-            let list = select_state(Vec::new(), None, false, window, cx);
+            let list = select_state(Vec::new(), None, searched, window, cx);
             let picking = on_pick(&list, window, cx, move |_, value, window, cx| {
                 change(value, window, cx);
             });
             Self {
                 id,
+                searched,
                 offered: Vec::new(),
                 list,
                 _picking: picking,
@@ -120,7 +124,7 @@ impl Choice {
         cx: &mut Context<Self>,
     ) {
         if offered != self.offered {
-            set_options(&self.list, options(&offered), false, window, cx);
+            set_options(&self.list, options(&offered), self.searched, window, cx);
             self.offered = offered;
             cx.notify();
         }

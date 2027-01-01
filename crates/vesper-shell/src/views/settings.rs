@@ -1,5 +1,6 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
+mod about;
 mod bar;
 mod captures;
 mod clips;
@@ -10,6 +11,8 @@ mod keyboard;
 mod motions;
 mod notices;
 mod pointers;
+mod programs;
+mod region;
 mod scales;
 mod shortcuts;
 mod sizes;
@@ -68,14 +71,17 @@ pub enum Page {
     Bar,
     Desktops,
     Motions,
+    Programs,
     Notices,
     Shortcuts,
     Clipboard,
     Captures,
+    Region,
+    About,
 }
 
 /// The pages together by what they are about.
-const GROUPS: [(&str, &[Page]); 4] = [
+const GROUPS: [(&str, &[Page]); 5] = [
     (
         "settings.group_computer",
         &[
@@ -90,11 +96,15 @@ const GROUPS: [(&str, &[Page]); 4] = [
         "settings.group_looks",
         &[Page::Appearance, Page::Bar, Page::Desktops, Page::Motions],
     ),
-    ("settings.group_applications", &[Page::Notices]),
+    (
+        "settings.group_applications",
+        &[Page::Programs, Page::Notices],
+    ),
     (
         "settings.group_use",
         &[Page::Shortcuts, Page::Clipboard, Page::Captures],
     ),
+    ("settings.group_system", &[Page::Region, Page::About]),
 ];
 
 impl Page {
@@ -110,7 +120,13 @@ impl Page {
     fn only_in_vesper(self) -> bool {
         !matches!(
             self,
-            Page::Appearance | Page::Bar | Page::Motions | Page::Sound
+            Page::Appearance
+                | Page::Bar
+                | Page::Motions
+                | Page::Sound
+                | Page::Programs
+                | Page::Region
+                | Page::About
         )
     }
 
@@ -119,6 +135,9 @@ impl Page {
             Page::Screens => t!("settings.screens"),
             Page::Sound => t!("sound.title"),
             Page::Notices => t!("notices.title"),
+            Page::Programs => t!("programs.title"),
+            Page::Region => t!("region.title"),
+            Page::About => t!("about.title"),
             Page::Keyboard => t!("keyboard.title"),
             Page::Pointers => t!("pointers.title"),
             Page::Power => t!("settings.power"),
@@ -139,6 +158,9 @@ impl Page {
             Page::Screens => t!("launcher.about_screens"),
             Page::Sound => t!("sound.about"),
             Page::Notices => t!("notices.about"),
+            Page::Programs => t!("programs.about"),
+            Page::Region => t!("region.about"),
+            Page::About => t!("about.about"),
             Page::Keyboard => t!("keyboard.about"),
             Page::Pointers => t!("pointers.about"),
             Page::Power => t!("launcher.about_power"),
@@ -158,6 +180,9 @@ impl Page {
             Page::Screens => IconName::Monitor,
             Page::Sound => IconName::Volume2,
             Page::Notices => IconName::Bell,
+            Page::Programs => IconName::AppWindow,
+            Page::Region => IconName::Clock,
+            Page::About => IconName::Info,
             Page::Keyboard => IconName::Keyboard,
             Page::Pointers => IconName::Mouse,
             Page::Power => IconName::BatteryFull,
@@ -177,6 +202,9 @@ impl Page {
             Page::Screens => &["settings.scale"],
             Page::Sound => &sounds::WORDS,
             Page::Notices => &notices::WORDS,
+            Page::Programs => &programs::WORDS,
+            Page::Region => &region::WORDS,
+            Page::About => &about::WORDS,
             Page::Keyboard => &keyboard::WORDS,
             Page::Pointers => &pointers::WORDS,
             Page::Power => &[
@@ -188,12 +216,7 @@ impl Page {
                 "energy.button",
                 "energy.limit",
             ],
-            Page::Appearance => &[
-                "settings.theme",
-                "settings.mode",
-                "settings.applications",
-                "settings.language",
-            ],
+            Page::Appearance => &["settings.theme", "settings.mode", "settings.applications"],
             Page::Bar => &[
                 "settings.position",
                 "settings.floating",
@@ -286,7 +309,7 @@ fn open_at(page: Page, turn: Option<Option<usize>>, cx: &mut App) {
             window.activate_window();
             if let Some(desktop) = turn {
                 let _ = view.update(cx, |view, cx| {
-                    view.show(page, cx);
+                    view.show(page, window, cx);
                     view.edit(desktop, window, cx);
                 });
             }
@@ -313,6 +336,7 @@ fn open_at(page: Page, turn: Option<Option<usize>>, cx: &mut App) {
             cx.global::<Settings>().theme == ThemeChoice::System
         });
         let view = cx.new(|cx| SettingsView::new(page, window, cx));
+        view.update(cx, |view, cx| view.prepare(page, window, cx));
         view.update(cx, |view, cx| view.edit(turn.flatten(), window, cx));
         if let Some(own) = window.window_handle().downcast::<Root>() {
             cx.default_global::<Opened>().0 = Some((own, view.downgrade()));
@@ -344,6 +368,10 @@ struct SettingsView {
     captures: Entity<captures::Page>,
     sounds: Option<Entity<sounds::Page>>,
     notices: Option<Entity<notices::Page>>,
+    /// These read the computer, so they are made the first time that they are seen.
+    programs: Option<Entity<programs::Page>>,
+    region: Option<Entity<region::Page>>,
+    about: Option<Entity<about::Page>>,
     /// Another desktop has its own.
     energy: Option<Entity<energy::Page>>,
     scroll: ScrollHandle,
@@ -376,14 +404,14 @@ impl SettingsView {
         }
         let search = cx
             .new(|cx| InputState::new(window, cx).placeholder(t!("settings.search").into_owned()));
-        cx.subscribe_in(&search, window, |this, input, event, _, cx| {
+        cx.subscribe_in(&search, window, |this, input, event, window, cx| {
             let looked = input.read(cx).value().trim().to_string();
             match event {
                 InputEvent::Change => cx.notify(),
                 InputEvent::PressEnter { .. } if !looked.is_empty() => {
                     let first = Page::all(cx).find(|page| page.is_found(&looked));
                     if let Some(page) = first {
-                        this.show(page, cx);
+                        this.show(page, window, cx);
                     }
                 }
                 _ => {}
@@ -406,6 +434,9 @@ impl SettingsView {
             captures: cx.new(|cx| captures::Page::new(window, cx)),
             sounds: sounds::Page::new(window, cx),
             notices: notices::Page::new(window, cx),
+            programs: None,
+            region: None,
+            about: None,
             energy: crate::energy::keeper(cx)
                 .map(|keeper| cx.new(|cx| energy::Page::new(keeper, window, cx))),
             scroll: ScrollHandle::new(),
@@ -414,7 +445,28 @@ impl SettingsView {
         }
     }
 
-    fn show(&mut self, page: Page, cx: &mut Context<Self>) {
+    /// Makes the page when it is the first time.
+    fn prepare(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        match page {
+            Page::Programs if self.programs.is_none() => {
+                self.programs = Some(cx.new(|cx| programs::Page::new(window, cx)));
+            }
+            Page::Region if self.region.is_none() => {
+                let page = cx.new(|cx| region::Page::new(window, cx));
+                cx.observe(&page, |_, _, cx| cx.notify()).detach();
+                self.region = Some(page);
+            }
+            Page::About if self.about.is_none() => {
+                let page = cx.new(|cx| about::Page::new(window, cx));
+                cx.observe(&page, |_, _, cx| cx.notify()).detach();
+                self.about = Some(page);
+            }
+            _ => {}
+        }
+    }
+
+    fn show(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.prepare(page, window, cx);
         self.page = page;
         self.shortcuts.update(cx, Keyboard::leave);
         self.scroll.set_offset(Point::default());
@@ -452,7 +504,7 @@ impl SettingsView {
             })
             .child(Icon::new(page.icon()).with_size(px(16.0)))
             .child(page.name())
-            .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| this.show(page, window, cx)))
     }
 
     fn pages(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
@@ -537,7 +589,6 @@ impl SettingsView {
             settings.applications_theme,
             |settings, choice| settings.applications_theme = choice,
         );
-        let language = SearchableSelect::new("language", &self.language);
         vec![
             section(
                 t!("settings.theme"),
@@ -552,12 +603,8 @@ impl SettingsView {
                 h_flex().gap(px(12.0)).children(modes),
             ),
             rows(
-                [
-                    LabeledRow::new(t!("settings.applications"), applications)
-                        .description(t!("settings.applications_about")),
-                    LabeledRow::new(t!("settings.language"), language)
-                        .description(t!("settings.language_about")),
-                ],
+                [LabeledRow::new(t!("settings.applications"), applications)
+                    .description(t!("settings.applications_about"))],
                 cx,
             ),
         ]
@@ -616,6 +663,16 @@ impl Render for SettingsView {
             Page::Captures => vec![self.captures.clone().into_any_element()],
             Page::Sound => one(&self.sounds),
             Page::Notices => one(&self.notices),
+            Page::Programs => one(&self.programs),
+            Page::About => one(&self.about),
+            Page::Region => {
+                let language = SearchableSelect::new("language", &self.language);
+                let language = language.width(metrics::SETTINGS_LIST).into_any_element();
+                let page = self.region.clone();
+                page.map(|page| page.update(cx, |page, cx| page.show(language, cx)))
+                    .into_iter()
+                    .collect()
+            }
             Page::Power => one(&self.energy),
         };
         let action = match self.page {
@@ -625,6 +682,7 @@ impl Render for SettingsView {
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),
             Page::Clipboard => Some(clips::clear_button(cx)),
             Page::Power => Some(energy::initial_button(cx)),
+            Page::About => self.about.as_ref().map(|page| page.read(cx).copy_button()),
             _ => None,
         };
         let icon = self.icon.clone();

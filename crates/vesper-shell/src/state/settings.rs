@@ -11,6 +11,7 @@ use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Pager, Part, Parts, Position, Shape, Sizes};
 use vesper_core::captures::{End, Wishes};
 use vesper_core::clips::Remember;
+use vesper_core::clock::Region;
 use vesper_core::desk::{Desk, IconSize, Order};
 use vesper_core::desktops::{self, INITIAL};
 use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
@@ -19,6 +20,7 @@ use vesper_core::input::Input;
 use vesper_core::magnify::Magnify;
 use vesper_core::motion::{Motion, Motions, Timed};
 use vesper_core::notices::Manners;
+use vesper_core::programs::Programs;
 use vesper_core::shortcuts::{Command, Keys, Shortcuts};
 
 use super::looks::LooksChoice;
@@ -87,6 +89,8 @@ pub struct Settings {
     pub input: Input,
     /// How the notices come.
     pub notices: Manners,
+    pub region: Region,
+    pub programs: Programs,
 }
 
 impl Default for Settings {
@@ -123,6 +127,8 @@ impl Default for Settings {
             magnify: Magnify::default(),
             input: Input::default(),
             notices: Manners::default(),
+            region: Region::default(),
+            programs: Programs::default(),
         }
     }
 }
@@ -344,6 +350,8 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
     }
     edit_fields(root, &old.input, &settings.input);
     edit_fields(root, &old.notices, &settings.notices);
+    edit_fields(root, &old.region, &settings.region);
+    edit_fields(root, &old.programs, &settings.programs);
     if old.shortcuts != settings.shortcuts
         && let Some(table) = table(root, "shortcuts")
     {
@@ -603,6 +611,8 @@ fn parse(text: &str) -> Settings {
             .map_or(defaults.magnify, magnify),
         input: fields(&table),
         notices: fields(&table),
+        region: fields(&table),
+        programs: fields(&table),
     }
 }
 
@@ -886,6 +896,13 @@ mode = "saver"
                 pictures: false,
                 most: 200,
                 after: true,
+            },
+            programs: Programs {
+                terminal: "codes.tanis.tterm.desktop".to_string(),
+            },
+            region: Region {
+                twelve_hours: true,
+                from_sunday: true,
             },
             captures: Wishes {
                 end: End::Save,

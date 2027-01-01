@@ -103,6 +103,7 @@ impl Page {
                 let sound = sound.clone();
                 Choice::free(
                     id,
+                    false,
                     move |value, _, cx: &mut App| {
                         let (device, port) = place(value);
                         sound.read(cx).ask(request(device, port));

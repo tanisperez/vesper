@@ -21,6 +21,7 @@ pub mod looks;
 pub mod magnify;
 pub mod motion;
 pub mod notices;
+pub mod programs;
 pub mod screens;
 pub mod search;
 pub mod shortcuts;

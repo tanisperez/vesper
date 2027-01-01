@@ -1,0 +1,63 @@
+_version: 2
+
+# The date, the language and the formats.
+region.title:
+  en: "Date and region"
+  es: "Fecha y región"
+  gl: "Data e rexión"
+  it: "Data e regione"
+region.about:
+  en: "Time zone, language and how the time is written"
+  es: "Zona horaria, idioma y cómo se escribe la hora"
+  gl: "Zona horaria, idioma e como se escribe a hora"
+  it: "Fuso orario, lingua e formato dell'ora"
+region.time:
+  en: "Date and time"
+  es: "Fecha y hora"
+  gl: "Data e hora"
+  it: "Data e ora"
+region.automatic:
+  en: "Set them automatically"
+  es: "Ponerlas solas"
+  gl: "Poñelas soas"
+  it: "Impostarle automaticamente"
+region.automatic_about:
+  en: "From the network"
+  es: "Con la red"
+  gl: "Coa rede"
+  it: "Dalla rete"
+region.zone:
+  en: "Time zone"
+  es: "Zona horaria"
+  gl: "Zona horaria"
+  it: "Fuso orario"
+region.region:
+  en: "Region"
+  es: "Región"
+  gl: "Rexión"
+  it: "Regione"
+region.clock:
+  en: "Clock"
+  es: "Reloj"
+  gl: "Reloxo"
+  it: "Orologio"
+region.hours:
+  en: "%{number} hours"
+  es: "%{number} horas"
+  gl: "%{number} horas"
+  it: "%{number} ore"
+region.week:
+  en: "First day of the week"
+  es: "Primer día de la semana"
+  gl: "Primeiro día da semana"
+  it: "Primo giorno della settimana"
+region.monday:
+  en: "Monday"
+  es: "Lunes"
+  gl: "Luns"
+  it: "Lunedì"
+region.sunday:
+  en: "Sunday"
+  es: "Domingo"
+  gl: "Domingo"
+  it: "Domenica"

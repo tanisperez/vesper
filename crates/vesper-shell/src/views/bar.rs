@@ -416,9 +416,8 @@ impl Bar {
         let wide = |text: String, size: f32, weight| {
             f32::from(hint::text_width(text, size, weight, window).ceil())
         };
-        let pattern = if self.seconds { "00:00:00" } else { "00:00" };
         let times = ('0'..='9').map(|digit| {
-            let text = pattern.replace('0', &digit.to_string());
+            let text = date::widest(digit, self.seconds);
             wide(text, self.look.time, FontWeight::MEDIUM)
         });
         let date = cx.global::<Settings>().clock_date.then(|| {

@@ -208,6 +208,12 @@ bars. The services wait for the changes to be told and never ask from time to ti
   them, as Plasma in KDE, it leaves them there and shows no bell. It keeps the last 100, only in memory.
   The rules of the settings (`notices::Manners`) are applied as each one comes, so the ones that stay off the screen are
   in the bell. The compositor says when the window in front has the whole screen (`Event::FullScreen`).
+- **Applications by default**: `defaults` reads and writes `mimeapps.list`, the lists of every desktop, so the other
+  applications follow them too. A kind of file, such as the pictures, is many types: a change moves the ones that
+  opened with the same application, and the ones that the user gave to another stay. `xdg-mime` says what opens a type
+  that no list has.
+- **Computer**: the zone, the clock from the network and the name are of `timedated` and `hostnamed`, which ask for
+  the password of the administrator. They are read when their page opens, and again after each change.
 
 The light of the screen is followed with inotify over its files of `/sys/class/backlight`. When the light or the
 volume changes from outside of its panel, `views/levels.rs` shows it for a moment in a layer window. In KDE it

@@ -27,6 +27,7 @@ use telaio_app::{logging, window};
 use vesper_cli::{IDENTITY, Mode};
 use vesper_system::{bluetooth, notices, power, sound, wifi};
 
+use state::date;
 use state::gate::Kind;
 use state::locale as language;
 use state::looks::is;
@@ -47,6 +48,7 @@ fn main() -> ExitCode {
     logging::init(&IDENTITY, level.to_filter());
     log::info!("Vesper {}", vesper_cli::version_label());
     language::apply(language::resolve(settings.language));
+    date::use_twelve_hours(settings.region.twelve_hours);
     match mode {
         Mode::Bar => {}
         Mode::Lock => return gate::run(Kind::Lock, settings),

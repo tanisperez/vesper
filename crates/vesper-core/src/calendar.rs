@@ -45,9 +45,14 @@ impl Month {
         first.map_or(self, |first| Self { first })
     }
 
-    /// Whole weeks from Monday, with the days of the other months that complete them.
-    pub fn days(self) -> Vec<NaiveDate> {
-        let before = u64::from(self.first.weekday().num_days_from_monday());
+    /// Whole weeks, with the days of the other months that complete them.
+    pub fn days(self, from_sunday: bool) -> Vec<NaiveDate> {
+        let first = self.first.weekday();
+        let before = match from_sunday {
+            true => first.num_days_from_sunday(),
+            false => first.num_days_from_monday(),
+        };
+        let before = u64::from(before);
         let Some(start) = self.first.checked_sub_days(Days::new(before)) else {
             return Vec::new();
         };
@@ -71,7 +76,7 @@ mod tests {
     }
 
     fn ends(month: Month) -> (NaiveDate, NaiveDate, usize) {
-        let days = month.days();
+        let days = month.days(false);
         (days[0], days[days.len() - 1], days.len() / WEEK)
     }
 
@@ -84,6 +89,8 @@ mod tests {
         assert_eq!(ends(february), (day(2027, 2, 1), day(2027, 2, 28), 4));
         let august = Month::of(day(2026, 8, 1));
         assert_eq!(ends(august), (day(2026, 7, 27), day(2026, 9, 6), 6));
+        let days = february.days(true);
+        assert_eq!((days[0], days.len()), (day(2027, 1, 31), 5 * WEEK));
     }
 
     #[test]
@@ -99,8 +106,8 @@ mod tests {
     fn the_ends_of_the_calendar_do_not_fail() {
         let last = Month::of(NaiveDate::MAX);
         assert_eq!(last.next(), last);
-        assert!(!last.days().is_empty());
+        assert!(!last.days(false).is_empty());
         let first = Month::of(NaiveDate::MIN);
-        let _ = (first.previous(), first.days());
+        let _ = (first.previous(), first.days(true));
     }
 }

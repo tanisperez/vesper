@@ -9,6 +9,8 @@ pub mod bluetooth;
 pub mod brightness;
 mod bus;
 pub mod captures;
+pub mod computer;
+pub mod defaults;
 pub mod desktop;
 pub mod layouts;
 pub mod login;
