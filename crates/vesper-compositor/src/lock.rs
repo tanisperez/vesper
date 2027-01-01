@@ -79,6 +79,7 @@ impl Vesper {
             keyboard.unset_grab(self);
         }
         self.in_use();
+        self.rest_when_locked();
         self.start_locker();
         self.link.tell(Event::Locked(true));
         self.focus_active();

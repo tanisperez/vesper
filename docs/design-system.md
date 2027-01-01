@@ -44,7 +44,7 @@ Each icon opens its own panel, never one for everything. Only one is open at a t
 | Wi-Fi, Bluetooth | 320 px, a switch in the header | What is in use first, then the rest |
 | Password of a network | In the row of the network, field of 34 px. `raised` with `border` | `danger` when it was wrong |
 | Sound | 320 px. Its content scrolls from 560 px, as in all of them | What is silenced, at 45 % |
-| Battery | 320 px, charge of 26 px over a bar of 6 px | Bar in `success`, `warning` from 30 %, `danger` from 10 % |
+| Battery | 320 px, charge of 26 px over a bar of 6 px, and a switch to keep the computer on | Bar in `success`, `warning` from 30 %, `danger` from 10 % |
 | Calendar | 300 px, days of 34 px, 2 px between them | Today in `accent`, the days of other months in `fg_muted` |
 
 | Menu of the right button | Rows of 30 px, icon of 14 px | `hover`. The keys on the right, in `fg_muted` |
@@ -73,6 +73,7 @@ keys says. The pointer marks nothing until it moves. What closes the application
 | Desktops | Rows of 48 px that are dragged by their grip, field of 280 px | The one in use, its number in `accent_text` over `accent_subtle` |
 | Animations | In each row, telaio's `NumberStepper` and a switch | A switch over all of them |
 | Shortcuts | Rows of 34 px, keys of 20 px | While it waits for the keys, a box of `accent`. Keys that are taken, `danger_subtle` under the row |
+| Energy | Tabs of 30 px for each group, lists of 190 px | `accent_subtle` for the one of now. What the computer does not have is not shown |
 
 It opens with the button of the start menu or by its name in the search. Only the pages that work are shown.
 Hiding the bar by itself and choosing its screens are in the mockup and are not built.

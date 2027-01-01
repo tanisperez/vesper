@@ -144,6 +144,7 @@ fn press(key: Keysym) -> Option<Press> {
         Keysym::XF86_AudioStop => Press::Stop,
         Keysym::XF86_AudioNext => Press::Next,
         Keysym::XF86_AudioPrev => Press::Previous,
+        Keysym::XF86_PowerOff => Press::Power,
         _ => return None,
     })
 }

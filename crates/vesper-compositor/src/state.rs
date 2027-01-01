@@ -45,6 +45,7 @@ use smithay::wayland::xdg_activation::XdgActivationState;
 use smithay::wayland::xdg_foreign::XdgForeignState;
 use smithay::wayland::xwayland_shell::XWaylandShellState;
 use smithay::xwayland::X11Wm;
+use vesper_core::energy::Lid;
 use vesper_core::layout::{Area, Split, Zone};
 
 use crate::Failure;
@@ -156,6 +157,7 @@ pub struct Vesper {
     /// The surfaces that keep the screen on.
     pub awake: Vec<WlSurface>,
     pub rest: Rest,
+    pub lid: Lid,
 
     pub compositor: CompositorState,
     pub shell: XdgShellState,
@@ -275,6 +277,7 @@ impl Vesper {
             dragged: None,
             awake: Vec::new(),
             rest: Rest::default(),
+            lid: Lid::default(),
             compositor: CompositorState::new::<Self>(&dh),
             shell: XdgShellState::new::<Self>(&dh),
             layers: WlrLayerShellState::new_with_filter::<Self, _>(&dh, trusted),

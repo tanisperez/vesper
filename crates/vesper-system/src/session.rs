@@ -9,6 +9,7 @@ use futures_util::stream::select_all;
 use zbus::{MatchRule, MessageStream, OwnedObjectPath};
 
 use crate::bus::{Bus, Object, get};
+use crate::players;
 
 const SERVICE: &str = "org.freedesktop.login1";
 const MANAGER: Object = Object {
@@ -60,6 +61,8 @@ pub enum Told {
     Unlock,
     /// The computer is going to sleep, and waits a little while this lives.
     Sleep(Option<OwnedFd>),
+    /// It sleeps no more.
+    Wake,
 }
 
 /// Tells it until nobody listens.
@@ -103,7 +106,7 @@ async fn follow_logind(told: &Sender<Told>) -> zbus::Result<()> {
             // It woke up.
             Some("PrepareForSleep") => {
                 waits = wait_for_lock(&bus).await;
-                continue;
+                Told::Wake
             }
             _ => continue,
         };
@@ -116,21 +119,68 @@ async fn follow_logind(told: &Sender<Told>) -> zbus::Result<()> {
 
 /// Without it the computer may sleep before the lock is on the screen.
 async fn wait_for_lock(bus: &Bus) -> Option<OwnedFd> {
-    let why = (
-        "sleep",
-        "Vesper",
-        "The session is locked before it",
-        "delay",
-    );
-    let answer = bus.call(MANAGER, "Inhibit", &why).await;
-    let waits = answer.and_then(|answer| answer.body().deserialize::<zbus::OwnedFd>());
-    match waits {
-        Ok(waits) => Some(waits.into()),
+    inhibit(bus, "sleep", "The session is locked before it", "delay").await
+}
+
+/// While it lives, logind leaves the lid and the button of the computer to Vesper.
+pub async fn take_lid_and_button() -> Option<OwnedFd> {
+    let bus = Bus::system().await.ok()?;
+    let what = "handle-power-key:handle-lid-switch";
+    inhibit(&bus, what, "Vesper has settings for them", "block").await
+}
+
+async fn inhibit(bus: &Bus, what: &str, why: &str, mode: &str) -> Option<OwnedFd> {
+    let body = (what, "Vesper", why, mode);
+    let answer = bus.call(MANAGER, "Inhibit", &body).await;
+    let held = answer.and_then(|answer| answer.body().deserialize::<zbus::OwnedFd>());
+    match held {
+        Ok(held) => Some(held.into()),
         Err(error) => {
-            log::warn!("the computer does not wait for the lock: {error}");
+            log::warn!("logind does not wait for {what}: {error}");
             None
         }
     }
+}
+
+/// Something that does not let the computer sleep by itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Keeper {
+    pub name: String,
+    /// What it is doing, in its own words. `None` is music.
+    pub why: Option<String>,
+}
+
+/// What, who, why, how, and the numbers of its user and its process.
+type Inhibitor = (String, String, String, String, u32, u32);
+
+pub async fn keepers() -> Vec<Keeper> {
+    let listed = async {
+        let bus = Bus::system().await?;
+        let listed = bus.call(MANAGER, "ListInhibitors", &()).await?;
+        listed.body().deserialize::<Vec<Inhibitor>>()
+    };
+    let listed = listed.await.unwrap_or_else(|error| {
+        log::warn!("what keeps the computer on is not known: {error}");
+        Vec::new()
+    });
+    let playing = players::playing().await.unwrap_or_else(|error| {
+        log::warn!("the music is not known: {error}");
+        Vec::new()
+    });
+    let music = playing.into_iter().map(|name| Keeper { name, why: None });
+    music.chain(blocking(listed)).collect()
+}
+
+fn blocking(listed: Vec<Inhibitor>) -> impl Iterator<Item = Keeper> {
+    let listed = listed.into_iter();
+    listed.filter_map(|(what, name, why, mode, ..)| {
+        let sleep = what.split(':').any(|what| matches!(what, "sleep" | "idle"));
+        // The others only ask for a moment before it.
+        (sleep && mode.starts_with("block")).then_some(Keeper {
+            name,
+            why: Some(why),
+        })
+    })
 }
 
 /// So the other programs know that nobody is looking.
@@ -170,6 +220,22 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    #[test]
+    fn only_what_blocks_the_sleep_keeps_it_on() {
+        let inhibitor = |what: &str, name: &str, mode: &str| {
+            let text = str::to_string;
+            (text(what), text(name), text("why"), text(mode), 0, 0)
+        };
+        let listed = vec![
+            inhibitor("sleep", "UPower", "delay"),
+            inhibitor("handle-power-key:handle-lid-switch", "Vesper", "block"),
+            inhibitor("shutdown:sleep", "pacman", "block"),
+            inhibitor("idle", "film", "block-weak"),
+        ];
+        let names: Vec<_> = blocking(listed).map(|keeper| keeper.name).collect();
+        assert_eq!(names, ["pacman", "film"]);
+    }
 
     #[test]
     fn the_name_is_the_one_that_the_user_wrote() {

@@ -31,6 +31,8 @@ use smithay::reexports::wayland_server::backend::GlobalId;
 use smithay::utils::{DeviceFd, Monotonic, Time};
 use smithay::wayland::presentation::Refresh;
 use smithay_drm_extras::drm_scanner::{DrmScanEvent, DrmScanner};
+use vesper_core::energy::Lid;
+use vesper_core::link::Event as Told;
 
 use super::{Backend, Drawn};
 use crate::Failure;
@@ -62,6 +64,8 @@ pub struct Screens {
     renderer: GlesRenderer,
     manager: DrmOutputManager<Allocator, Exporter, Seen, DrmDeviceFd>,
     scanner: DrmScanner,
+    /// The screens that are plugged in, in the order that they came. The one of a closed computer is not shown.
+    connected: Vec<(crtc::Handle, connector::Info)>,
     shown: HashMap<crtc::Handle, Shown>,
     keyboards: Vec<Device>,
     /// Another session is on the screen.
@@ -108,6 +112,7 @@ pub fn start(state: &mut Vesper) -> Result<(), Failure> {
         renderer,
         manager,
         scanner: DrmScanner::new(),
+        connected: Vec::new(),
         shown: HashMap::new(),
         keyboards: Vec::new(),
         away: false,
@@ -193,15 +198,55 @@ impl Vesper {
                     connector,
                     crtc: Some(crtc),
                 } => {
-                    if let Err(error) = self.open_screen(&connector, crtc) {
-                        log::error!("a screen stays off: {error}");
+                    if let Some(screens) = self.screens() {
+                        screens.connected.push((crtc, connector));
                     }
                 }
                 DrmScanEvent::Disconnected {
                     crtc: Some(crtc), ..
-                } => self.close_screen(crtc),
+                } => {
+                    if let Some(screens) = self.screens() {
+                        screens.connected.retain(|(other, _)| *other != crtc);
+                    }
+                    self.close_screen(crtc);
+                }
                 _ => {}
             }
+        }
+        self.show_screens();
+    }
+
+    pub fn close_lid(&mut self, closed: bool) {
+        log::info!("the lid is {}", if closed { "closed" } else { "open" });
+        self.lid.closed = closed;
+        self.show_screens();
+    }
+
+    /// The screen of a computer with its lid closed is off while there is another one.
+    fn show_screens(&mut self) {
+        let Some(screens) = self.screens() else {
+            return;
+        };
+        let connected = screens.connected.clone();
+        let others = connected.iter().any(|(_, screen)| !is_own(screen));
+        let lid = Lid { others, ..self.lid };
+        // Here and not before, so the shell knows of both together.
+        self.lid = lid;
+        self.link.tell(Told::Lid(lid));
+        let (hidden, seen): (Vec<_>, Vec<_>) = connected
+            .into_iter()
+            .partition(|(_, screen)| lid.closed && others && is_own(screen));
+        for (crtc, screen) in seen {
+            let shown = self.screens();
+            if shown.is_some_and(|screens| screens.shown.contains_key(&crtc)) {
+                continue;
+            }
+            if let Err(error) = self.open_screen(&screen, crtc) {
+                log::error!("a screen stays off: {error}");
+            }
+        }
+        for (crtc, _) in hidden {
+            self.close_screen(crtc);
         }
     }
 
@@ -267,6 +312,11 @@ impl Vesper {
             },
         );
         self.add_screen(output);
+        if is_own(connector) {
+            // At the left, where it was before its lid was closed.
+            self.screens.rotate_right(1);
+            self.arrange_screens();
+        }
         self.in_use();
         Ok(())
     }
@@ -445,6 +495,15 @@ impl Screens {
             keyboard.led_update(leds.into());
         }
     }
+}
+
+/// Whether it is the one of the computer.
+fn is_own(screen: &connector::Info) -> bool {
+    use connector::Interface;
+    matches!(
+        screen.interface(),
+        Interface::EmbeddedDisplayPort | Interface::LVDS | Interface::DSI
+    )
 }
 
 /// How big everything is on a screen of that many pixels and millimeters. The projectors and some televisions

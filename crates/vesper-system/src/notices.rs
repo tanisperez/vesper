@@ -9,9 +9,9 @@ use futures_util::FutureExt as _;
 use vesper_core::notices::{Action, Notice, Notices, Stay};
 use zbus::fdo::{RequestNameFlags, RequestNameReply};
 use zbus::object_server::SignalEmitter;
-use zbus::{MatchRule, OwnedVariant};
+use zbus::{MatchRule, OwnedVariant, Variant};
 
-use crate::bus::{self, Bus, get};
+use crate::bus::{self, Bus, Object, get};
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -49,6 +49,39 @@ impl Shared {
         drop(notices);
         let _ = self.changed.try_send(());
         answer
+    }
+}
+
+/// A notice of Vesper itself. An urgent one stays until the user sees it.
+pub async fn tell(title: &str, body: &str, urgent: bool) {
+    let done = async {
+        let bus = Bus::session().await?;
+        let notices = Object {
+            service: NAME,
+            path: PATH,
+            interface: NAME,
+        };
+        let hint = match urgent {
+            true => ("urgency", Variant::from(2_u8)),
+            false => ("transient", Variant::from(true)),
+        };
+        let hints = HashMap::from([hint]);
+        let actions: [&str; 0] = [];
+        let notice = (
+            "Vesper",
+            0_u32,
+            "",
+            title,
+            body,
+            actions.as_slice(),
+            hints,
+            -1_i32,
+        );
+        bus.call(notices, "Notify", &notice).await.map(drop)
+    };
+    let done: zbus::Result<()> = done.await;
+    if let Err(error) = done {
+        log::warn!("{title} is not told: {error}");
     }
 }
 

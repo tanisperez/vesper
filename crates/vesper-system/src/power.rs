@@ -1,5 +1,9 @@
 //! The battery, from UPower, and the energy modes, from power-profiles-daemon or whoever takes its place.
 
+use std::fs;
+use std::io::{self, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
@@ -21,7 +25,12 @@ const MODES: Object = Object {
     path: "/org/freedesktop/UPower/PowerProfiles",
     interface: "org.freedesktop.UPower.PowerProfiles",
 };
-/// It has both.
+const COMPUTER: Object = Object {
+    service: "org.freedesktop.UPower",
+    path: ROOT,
+    interface: "org.freedesktop.UPower",
+};
+/// It has all of them.
 const ROOT: &str = "/org/freedesktop/UPower";
 
 /// What can be asked.
@@ -30,7 +39,14 @@ pub enum Request {
     Mode(Mode),
     /// The light of the screen, from 0 to 100.
     Brightness(u8),
+    /// The battery stops charging there. The administrator has to say yes.
+    Limit(u8),
 }
+
+/// Where the kernel has the batteries.
+const BATTERIES: &str = "/sys/class/power_supply";
+/// The percentage where one stops charging. Only some have it.
+const LIMIT: &str = "charge_control_end_threshold";
 
 /// Tells the state each time it changes and does what is asked, until one of both ends.
 pub async fn run(requests: Receiver<Request>, states: Sender<Power>) {
@@ -39,15 +55,25 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Power>) {
         Err(error) => return log::warn!("no system bus for the battery: {error}"),
     };
     let own = bus.clone();
+    let (nudge, nudges) = async_channel::unbounded();
     let follow = async move {
         let read = |bus: Bus| {
             async move {
                 let battery = bus.properties(BATTERY).await;
-                state(&battery, &bus.properties(MODES).await)
+                let computer = bus.properties(COMPUTER).await;
+                Power {
+                    limit: limit(Path::new(BATTERIES)),
+                    lid: get(&computer, "LidIsPresent").unwrap_or_default(),
+                    light: brightness::read().is_some(),
+                    ..state(&battery, &bus.properties(MODES).await)
+                }
             }
             .boxed()
         };
-        if let Err(error) = own.follow(&[bus::changes(ROOT)], None, &states, read).await {
+        if let Err(error) = own
+            .follow(&[bus::changes(ROOT)], Some(nudges), &states, read)
+            .await
+        {
             log::warn!("the battery is not followed: {error}");
         }
         states.is_closed()
@@ -64,6 +90,17 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Power>) {
                         bus.set(MODES, "ActiveProfile", name).await
                     }
                     Request::Brightness(percent) => brightness::set(&bus, percent).await,
+                    Request::Limit(percent) => {
+                        let nudge = nudge.clone();
+                        // The user may take their time with the password.
+                        std::thread::spawn(move || {
+                            if let Err(error) = set_limit(Path::new(BATTERIES), percent) {
+                                log::warn!("the battery charges as before: {error}");
+                            }
+                            let _ = nudge.try_send(());
+                        });
+                        Ok(())
+                    }
                 };
                 if let Err(error) = done {
                     log::warn!("could not do {request:?}: {error}");
@@ -99,6 +136,36 @@ fn state(battery: &Properties, modes: &Properties) -> Power {
         mode: Mode::ALL
             .into_iter()
             .find(|mode| active.as_deref() == Some(name(*mode))),
+        ..Power::default()
+    }
+}
+
+fn limits(batteries: &Path) -> Vec<PathBuf> {
+    let batteries = fs::read_dir(batteries).into_iter().flatten().flatten();
+    let limits = batteries.map(|battery| battery.path().join(LIMIT));
+    limits.filter(|limit| limit.exists()).collect()
+}
+
+/// The one of the first battery.
+fn limit(batteries: &Path) -> Option<u8> {
+    let text = fs::read_to_string(limits(batteries).first()?).ok()?;
+    text.trim().parse().ok()
+}
+
+/// Waits for the password of the administrator.
+fn set_limit(batteries: &Path, percent: u8) -> io::Result<()> {
+    let mut writing = Command::new("pkexec")
+        .arg("tee")
+        .args(limits(batteries))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()?;
+    if let Some(mut to) = writing.stdin.take() {
+        to.write_all(percent.to_string().as_bytes())?;
+    }
+    match writing.wait()? {
+        done if done.success() => Ok(()),
+        done => Err(io::Error::other(done.to_string())),
     }
 }
 
@@ -167,6 +234,19 @@ mod tests {
         assert_eq!((charging.plugged, charging.left), (true, None));
         let full = read_battery(&battery(4, 100.0)).expect("a battery");
         assert_eq!((full.plugged, full.left), (true, None));
+    }
+
+    #[test]
+    fn the_limit_is_the_one_of_the_battery() {
+        let folder = tempfile::tempdir().expect("a folder");
+        assert_eq!(limit(folder.path()), None);
+        fs::create_dir(folder.path().join("AC")).expect("a folder");
+        assert_eq!(limit(folder.path()), None);
+        let battery = folder.path().join("BAT0");
+        fs::create_dir(&battery).expect("a folder");
+        fs::write(battery.join(LIMIT), "80\n").expect("a file");
+        assert_eq!(limit(folder.path()), Some(80));
+        assert_eq!(limits(folder.path()), [battery.join(LIMIT)]);
     }
 
     #[test]

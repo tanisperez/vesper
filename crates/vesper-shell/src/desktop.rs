@@ -2,7 +2,6 @@
 //! and the colors of the title bars.
 
 use std::rc::Rc;
-use std::time::Duration;
 
 use gpui_kit::component::Theme;
 use gpui_kit::layer_shell::{KeyboardInteractivity, Layer};
@@ -17,14 +16,13 @@ use vesper_system::desktop::{self, Desktop};
 use vesper_system::session::{self, Told};
 use vesper_system::{brightness, players, power};
 
+use crate::energy::Keeper;
 use crate::state::settings::Settings;
 use crate::views::{Choices, FILES, Launcher, MONITOR, Notices, Power, Shared, Sound, Wallpaper};
-use crate::{bars, live, screens, views};
+use crate::{bars, energy, live, screens, views};
 
 /// The name of the wallpaper for the compositor.
 const WALLPAPER: &str = "vesper-wallpaper";
-/// What the compositor needs to put the lock on the screens, before the computer sleeps.
-const LOCKING: Duration = Duration::from_millis(400);
 
 struct Link(Desktop);
 
@@ -48,7 +46,6 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     log::info!("over the compositor of Vesper");
     cx.set_global(Link(desktop));
     tell_colors(cx);
-    tell(rest, cx);
     tell(
         |settings| Request::Shortcuts(settings.shortcuts.clone()),
         cx,
@@ -65,7 +62,8 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     let sound = shared.sound.clone();
     let power = shared.power.clone();
     let tasks = shared.tasks.clone();
-    follow_session(cx);
+    let keeper = energy::keep(&power, &launcher, cx);
+    follow_session(&keeper, cx);
     cx.spawn(async move |cx| {
         let options = |screen, _| {
             let keyboard = KeyboardInteractivity::None;
@@ -84,10 +82,15 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                     let size = (width, height);
                     choices.update(cx, |choices, cx| choices.picture(id, size, pixels, cx));
                 }
+                Event::Press(Press::Power) => keeper.update(cx, Keeper::press),
                 Event::Press(press) => pressed(press, &sound, &power, cx),
+                Event::Dim(on) => keeper.update(cx, |keeper, cx| keeper.dim(on, cx)),
+                Event::Unused => keeper.update(cx, Keeper::unused),
+                Event::Lid(lid) => keeper.update(cx, |keeper, cx| keeper.set_lid(lid, cx)),
                 Event::Captured { width, height } => captured((width, height), pixels, cx),
                 Event::Locked(locked) => {
                     launcher.update(cx, Launcher::close);
+                    keeper.update(cx, |keeper, _| keeper.set_locked(locked));
                     locked_now(locked, cx);
                 }
                 // They are for the lock.
@@ -133,6 +136,8 @@ fn pressed(press: Press, sound: &Entity<Sound>, power: &Entity<Power>, cx: &mut 
             .background_executor()
             .spawn(players::tell(press))
             .detach(),
+        // It is of the settings of the energy.
+        Press::Power => {}
     }
 }
 
@@ -151,7 +156,8 @@ fn captured(size: (u32, u32), pixels: Vec<u8>, cx: &App) {
 }
 
 /// Locks it when logind asks, and before the computer sleeps.
-fn follow_session(cx: &mut App) {
+fn follow_session(keeper: &Entity<Keeper>, cx: &mut App) {
+    let keeper = keeper.clone();
     let (sender, told) = async_channel::unbounded();
     let following = cx.background_executor().spawn(session::follow(sender));
     cx.spawn(async move |cx| {
@@ -159,16 +165,8 @@ fn follow_session(cx: &mut App) {
             cx.update(|cx| match told {
                 Told::Lock => ask(&Request::Lock, cx),
                 Told::Unlock => ask(&Request::Unlock, cx),
-                Told::Sleep(waits) => {
-                    ask(&Request::Lock, cx);
-                    let locked = cx.background_executor().timer(LOCKING);
-                    cx.background_executor()
-                        .spawn(async move {
-                            locked.await;
-                            drop(waits);
-                        })
-                        .detach();
-                }
+                Told::Sleep(waits) => keeper.update(cx, |keeper, cx| keeper.sleep(waits, cx)),
+                Told::Wake => keeper.update(cx, Keeper::wake),
             });
         }
         drop(following);
@@ -206,14 +204,6 @@ pub fn change(change: &Change, window: &mut Window, cx: &mut App) {
     live::change(window, cx, |settings| {
         settings.desktops = now.into_iter().map(|desktop| desktop.name).collect();
     });
-}
-
-/// When the screens go off.
-fn rest(settings: &Settings) -> Request {
-    Request::Rest {
-        minutes: settings.screen_off,
-        lock: settings.lock_when_off,
-    }
 }
 
 /// Something of the settings, now and each time that they say another thing.

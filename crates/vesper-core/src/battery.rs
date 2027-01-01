@@ -33,6 +33,12 @@ pub struct Power {
     /// The modes that it offers, maybe none.
     pub modes: Vec<Mode>,
     pub mode: Option<Mode>,
+    /// The percentage where the battery stops charging. `None` when it cannot be chosen.
+    pub limit: Option<u8>,
+    /// Whether the computer has a lid.
+    pub lid: bool,
+    /// Whether the light of its screen can be changed.
+    pub light: bool,
 }
 
 /// The picture for a charge.

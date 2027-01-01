@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::desktops::Named;
+use crate::energy::{Lid, Times};
 use crate::layout::Area;
 use crate::motion::Motions;
 use crate::shortcuts::{Keys, Shortcuts};
@@ -18,13 +19,23 @@ pub enum Event {
     /// The windows to choose from, or nothing when it is over.
     Choose(Option<Chooser>),
     /// How a window looks. Its pixels are BGRA.
-    Picture { id: u32, width: u32, height: u32 },
+    Picture {
+        id: u32,
+        width: u32,
+        height: u32,
+    },
     /// The start menu was asked for with its key, on the screen of that point.
-    Menu { x: i32, y: i32 },
+    Menu {
+        x: i32,
+        y: i32,
+    },
     /// The keys of the launcher.
     Launcher,
     /// The keys of an application of the bar, by its place from 0. With `another`, for one more window of it.
-    App { place: usize, another: bool },
+    App {
+        place: usize,
+        another: bool,
+    },
     /// The keys of the monitor of resources.
     Monitor,
     /// The keys of the file explorer.
@@ -36,7 +47,15 @@ pub enum Event {
     /// A key of the computer that is for no program.
     Press(Press),
     /// The user asked for a picture of the screen. Its pixels are BGRA.
-    Captured { width: u32, height: u32 },
+    Captured {
+        width: u32,
+        height: u32,
+    },
+    /// Nobody uses the computer, and the screens lose light, or somebody does again.
+    Dim(bool),
+    /// The time came for the computer to sleep. It is told again while nobody uses it.
+    Unused,
+    Lid(Lid),
     /// The session was locked, or it is not anymore.
     Locked(bool),
     /// For the lock: the notices that wait.
@@ -57,6 +76,8 @@ pub enum Press {
     Stop,
     Next,
     Previous,
+    /// The button that turns the computer on.
+    Power,
 }
 
 /// The name of the bar of a screen among the surfaces that are not windows.
@@ -108,12 +129,12 @@ pub enum Request {
     },
     /// The next keys are for a shortcut, until it says that they are not.
     Listen(bool),
-    /// When nobody uses the computer for these minutes, the screens go off, and the session may be locked. With 0
-    /// they stay on.
-    Rest {
-        minutes: u32,
-        lock: bool,
-    },
+    /// What happens when nobody uses the computer.
+    Rest(Times),
+    /// Whether nothing of it happens, because the user said so.
+    KeepOn(bool),
+    /// Turns the screens on, or off until somebody does something.
+    Screens(bool),
 }
 
 /// An application of the bar.

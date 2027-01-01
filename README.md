@@ -103,8 +103,22 @@ shape = "full"           # full, floating
 pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
 
 [power]
+low_level = 20           # the percentage where the battery is low
+critical_level = 5
+critical = "suspend"     # nothing, suspend, turn_off
+lock = true              # when the screen goes off and when the computer sleeps
+pause_music = true       # when the computer sleeps
+
+[power.battery]          # the same in [power.plugged] and [power.low]
+dim = 5                  # minutes without use, and 0 is never
 screen_off = 10
-lock = true
+screen_off_locked = 1    # 0 is at once
+brightness = 0           # when it starts, from 1 to 100. 0 leaves it
+suspend = 15
+lid = "suspend"          # nothing, suspend, lock, screen_off, turn_off
+lid_with_screens = false # also with another screen connected
+power_button = "ask"     # ask, or the same ones of the lid
+mode = "balanced"        # leave, saver, balanced, performance
 
 [desktops]
 names = ["Work", ""]     # up to nine. An empty one is called by its number
@@ -128,7 +142,7 @@ close = ["Super+q", "Alt+F4"]
 `desktops`, `animations` and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
 list, or none with an empty one. The ones that are not there keep their first keys.
 
-`power` says when the screen goes off, only in the session of Vesper: `screen_off` has the minutes, and 0 is never.
+`power` only counts in the session of Vesper. In another desktop, its own settings do.
 With `lock` the session is locked then.
 
 `applications_theme` gives the Qt and GTK applications the colors, the font and the light or dark icons of Vesper.

@@ -57,10 +57,19 @@ impl Launcher {
     }
 
     pub fn toggle(&mut self, cx: &mut Context<Self>) {
+        self.toggle_for(false, cx);
+    }
+
+    /// Only with what ends or stops the session, for the button of the computer.
+    pub fn ask_to_leave(&mut self, cx: &mut Context<Self>) {
+        self.toggle_for(true, cx);
+    }
+
+    fn toggle_for(&mut self, leaving: bool, cx: &mut Context<Self>) {
         if self.window.is_some() {
             self.close(cx);
         } else if !self.opening {
-            self.open(cx);
+            self.open(leaving, cx);
         }
     }
 
@@ -73,7 +82,7 @@ impl Launcher {
         }
     }
 
-    fn open(&mut self, cx: &mut Context<Self>) {
+    fn open(&mut self, leaving: bool, cx: &mut Context<Self>) {
         let asked = Instant::now();
         panel::close(cx);
         self.opening = true;
@@ -87,7 +96,7 @@ impl Launcher {
             window.on_next_frame(move |_, _| {
                 log::debug!("the launcher opened in {:?}", asked.elapsed());
             });
-            cx.new(|cx| LauncherView::new(shared, launcher, window, cx))
+            cx.new(|cx| LauncherView::new(shared, launcher, leaving, window, cx))
         });
         cx.spawn(async move |this, cx| {
             let opened = opened.await;
@@ -169,6 +178,8 @@ struct LauncherView {
     sum: Option<f64>,
     /// The line of the menu of actions that is selected, while it is open.
     menu: Option<usize>,
+    /// It was opened to choose how to leave, so it has nothing else until something is written.
+    leaving: bool,
     /// What waits for an answer, because it closes everything.
     asking: Option<Request>,
     /// Where the pointer was when it opened, or with the last key. Until it moves from there it marks nothing.
@@ -182,6 +193,7 @@ impl LauncherView {
     fn new(
         shared: Shared,
         launcher: Entity<Launcher>,
+        leaving: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -207,6 +219,10 @@ impl LauncherView {
             .collect();
         let mut actions: Vec<Request> = start::session_actions(cx).collect();
         actions.sort_by_key(|request| !FIRST_ACTIONS.contains(request));
+        if leaving {
+            actions.reverse();
+            actions.sort_by_key(|request| *request != Request::TurnOff);
+        }
         let named = |request| (request, start::action_name(request));
         let mut this = Self {
             launcher,
@@ -225,6 +241,7 @@ impl LauncherView {
             actions: actions.into_iter().map(named).collect(),
             sum: None,
             menu: None,
+            leaving,
             asking: None,
             pointer: None,
             points: false,
@@ -289,6 +306,9 @@ impl LauncherView {
         }
         let start = self.start.read(cx);
         let score = uses::score(cx);
+        if self.leaving && self.search.is_empty() {
+            return List::of_actions(&self.actions);
+        }
         let sources = Sources {
             applications: start.applications(),
             pinned: &cx.global::<Settings>().pinned,
@@ -475,7 +495,8 @@ impl LauncherView {
                     request,
                     Request::LogOut | Request::Restart | Request::TurnOff
                 );
-                if closes && self.asking != Some(request) {
+                // Who pressed the button already said that they want to leave.
+                if closes && !self.leaving && self.asking != Some(request) {
                     self.asking = Some(request);
                     self.menu = None;
                     return cx.notify();

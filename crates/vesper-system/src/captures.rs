@@ -1,14 +1,12 @@
 //! Keeps the pictures of the screen, and tells the user where.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use chrono::{DateTime, Local};
 use image::{ImageFormat, RgbaImage};
-use zbus::Variant;
 
-use crate::bus::{Bus, Object};
+use crate::notices;
 
 /// The texts for the user, in their language.
 pub struct Texts {
@@ -52,33 +50,8 @@ fn keep_in(
 
 /// A notice, to whoever shows them.
 pub async fn tell(texts: Texts, file: PathBuf) {
-    let done = async {
-        let bus = Bus::session().await?;
-        let notices = Object {
-            service: "org.freedesktop.Notifications",
-            path: "/org/freedesktop/Notifications",
-            interface: "org.freedesktop.Notifications",
-        };
-        let name = file.file_name().unwrap_or_default().to_string_lossy();
-        let body = format!("{}/{name}", texts.folder);
-        let hints = HashMap::from([("transient", Variant::from(true))]);
-        let actions: [&str; 0] = [];
-        let notice = (
-            "Vesper",
-            0_u32,
-            "",
-            texts.title.as_str(),
-            body,
-            actions.as_slice(),
-            hints,
-            -1_i32,
-        );
-        bus.call(notices, "Notify", &notice).await.map(drop)
-    };
-    let done: zbus::Result<()> = done.await;
-    if let Err(error) = done {
-        log::warn!("the picture is not told: {error}");
-    }
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    notices::tell(&texts.title, &format!("{}/{name}", texts.folder), false).await;
 }
 
 #[cfg(test)]

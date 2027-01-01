@@ -7,7 +7,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use smithay::reexports::calloop::channel::{self, Event};
-use vesper_core::link::INSIDE;
+use vesper_core::link::{Event as Told, INSIDE};
 
 use crate::backend::Backend;
 use crate::lock::shell;
@@ -116,6 +116,7 @@ impl Vesper {
             // The one before may have ended while it listened.
             self.keys.listening = false;
             self.tell_above_tab();
+            self.link.tell(Told::Lid(self.lid));
         }
         let mut child = match command.spawn() {
             Ok(child) => child,

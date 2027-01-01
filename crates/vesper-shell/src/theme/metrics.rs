@@ -92,6 +92,9 @@ pub const SETTINGS_ICON: f32 = 18.0;
 pub const SETTINGS_PAGES: f32 = 216.0;
 pub const SETTINGS_PAGE: f32 = 30.0;
 pub const SETTINGS_ROW: f32 = 56.0;
+/// The lists of the page of the energy.
+pub const ENERGY_LIST: f32 = 190.0;
+pub const ENERGY_PERCENT: f32 = 100.0;
 /// The small screen of a shape of the bar.
 pub const SETTINGS_SCREEN: f32 = 124.0;
 /// The field for the password of a network.
@@ -208,7 +211,7 @@ pub const PANEL_SECTION_TEXT: f32 = 12.0;
 pub const PANEL_SLIDER_HEIGHT: f32 = 32.0;
 pub const PANEL_SLIDER_NUMBER: f32 = 34.0;
 /// The panel of the battery. The height is the most it may have.
-pub const BATTERY_PANEL: (f32, f32) = (320.0, 300.0);
+pub const BATTERY_PANEL: (f32, f32) = (320.0, 560.0);
 pub const CHARGE_HEIGHT: f32 = 6.0;
 pub const CHARGE_TEXT: f32 = 26.0;
 pub const CHARGE_TIME_LIFT: f32 = 7.0;

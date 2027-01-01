@@ -3,6 +3,7 @@
 
 mod bars;
 mod desktop;
+mod energy;
 mod gate;
 mod live;
 mod looks;

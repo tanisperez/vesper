@@ -108,8 +108,9 @@ They are the same screen, `vesper-shell --lock` and `vesper-shell --login`, in a
 - **The session opens only with one ending**: the code `UNLOCKED`. If the program fails or somebody kills it, the
   compositor starts it again and meanwhile there is nothing on the screen. `loginctl unlock-session` also opens it,
   as in other desktops.
-- **When it locks**: Super+L, the start menu, the `Lock` of logind and before the computer sleeps. For the last one
-  the shell holds the sleep until the lock is on the screen.
+- **When it locks**: Super+L, the start menu, the `Lock` of logind, and when the screen goes off or before the computer
+  sleeps, unless the settings of the energy say no. For the last one the shell holds the sleep until the lock is on the
+  screen.
 - **The password** goes to PAM (`vesper-system/src/password.rs`), with the rules `vesper` when they exist, or `login`.
   It is never logged. It goes away from the field after 30 seconds without a key.
 - **The notices** on the lock are only the name of the application and how many. What they say does not leave the
@@ -194,20 +195,40 @@ that they were pressed.
   (`vesper_core::uses`). It is in `uses.json`, in the folder of the state, and never leaves the computer.
 - **The sums** are of `vesper_core::sum`, without any library. A percentage is of what comes before: `100 + 10%` is 110.
 
-## Without use
+## The energy
 
-`vesper-compositor/src/rest.rs` turns the screens off, and locks the session, when nobody uses the computer. The shell
-tells it the time of the settings.
+There are three groups of settings: plugged in, on battery and with a low battery. `vesper_core::energy` has them, and
+what each one decides, without any IO. The work is between two:
 
-1. Nobody touches the keyboard or the mouse for 10 minutes. The timer looks at the time only when it ends, so using the
-   computer costs nothing.
-2. If a program in sight asks to keep the screen on (`idle-inhibit`), as a video does, the time starts again.
-3. The session is locked, and the screens go off through DRM. Nothing is drawn until they are on again.
-4. A key or a movement turns them on. That key is not for a window, but the lock does take it, as the first letter of
-   the password.
+- **The compositor** (`rest.rs`) counts the time without use, because it has the keyboard and the mouse, and turns the
+  screens off. It also has the lid.
+- **The shell** (`energy.rs`) knows the battery. It tells the compositor the times of now, and does the rest: the light
+  of the screen, the mode, the warnings and the sleep.
 
-A locked screen goes off after a minute, and the login after five. In a window of another desktop the screen is only
-black.
+An example, on battery and with the initial settings:
+
+1. Nobody touches the keyboard or the mouse for 5 minutes. The light goes down to a third, through logind. The timer
+   looks at the time only when it ends, so using the computer costs nothing.
+2. At 10 minutes the session is locked, and the screens go off through DRM. Nothing is drawn until they are on again.
+3. At 15 minutes the compositor tells the shell that nobody is there. The shell asks logind and the players of music
+   whether something needs the computer. If nothing does, it sleeps. If something does, it asks again each minute.
+4. A key or a movement turns the screens on. That key is not for a window, but the lock does take it, as the first
+   letter of the password.
+
+If a program in sight asks to keep the screen on (`idle-inhibit`), as a video does, or the panel of the battery has
+"Keep on", the time starts again. The screens of the login go off after five minutes. In a window of another desktop the
+screen is only black.
+
+**The lid and the button.** The shell holds a lock of logind (`handle-lid-switch`, `handle-power-key`), so logind leaves
+them to Vesper. If the shell ends, logind does what it always does. With the lid closed and another screen, the one of
+the laptop goes off and nothing else happens, unless the settings say so. When the session starts or the computer wakes,
+the lid is looked at after 10 seconds, because the other screens take a while to be known.
+
+**The end of the battery.** At the critical level there is a notice, and a minute later the computer sleeps or turns
+off. Plugging it in stops that.
+
+**The limit of the charge** is not in the file of the settings. It is in the battery, and the kernel has it
+(`charge_control_end_threshold`). Only the administrator can change it, so `pkexec` asks for the password.
 
 ## The other applications
 
@@ -257,6 +278,7 @@ What the compositor needs of them is sent with `desktop::tell`, when the shell s
 | --- | --- |
 | `~/.config/vesper/settings.toml` | The settings. Read when the shell starts, and written when they change in their window. Only the values that change are touched |
 | `~/.local/state/vesper/vesper.log` | The log |
+| `~/.local/state/vesper/uses.json` | How much each application is used, for the launcher |
 | `/var/lib/vesper/last` | Who entered last from the login, and to what |
 
 ## Known limits

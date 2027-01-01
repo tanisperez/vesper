@@ -16,6 +16,11 @@ battery.until_full:
   es: "Llena en %{time}"
   gl: "Chea en %{time}"
   it: "Carica tra %{time}"
+battery.until_limit:
+  en: "Plugged in, charges up to %{limit}%"
+  es: "Enchufada, carga hasta el %{limit} %"
+  gl: "Enchufada, carga ata o %{limit} %"
+  it: "Collegata, carica fino al %{limit}%"
 battery.full:
   en: "Charged"
   es: "Cargada"
@@ -66,3 +71,28 @@ battery.brightness:
   es: "Brillo"
   gl: "Brillo"
   it: "Luminosità"
+battery.keep_on:
+  en: "Keep on"
+  es: "Mantener encendido"
+  gl: "Manter acendido"
+  it: "Tieni acceso"
+battery.keep_on_about:
+  en: "The screen does not go off and the computer does not sleep until this is off"
+  es: "La pantalla no se apaga y el equipo no se suspende hasta que se quite"
+  gl: "A pantalla non se apaga e o equipo non se suspende ata que se quite"
+  it: "Lo schermo non si spegne e il computer non va in sospensione finché è attivo"
+battery.music:
+  en: "%{name} also keeps the computer from sleeping: music is playing"
+  es: "%{name} también impide que se suspenda: está sonando música"
+  gl: "%{name} tamén impide que se suspenda: está a soar música"
+  it: "Anche %{name} impedisce la sospensione: c'è musica in riproduzione"
+battery.keeps:
+  en: "%{name} also keeps the computer from sleeping: %{why}"
+  es: "%{name} también impide que se suspenda: %{why}"
+  gl: "%{name} tamén impide que se suspenda: %{why}"
+  it: "Anche %{name} impedisce la sospensione: %{why}"
+battery.settings:
+  en: "Energy settings…"
+  es: "Ajustes de energía…"
+  gl: "Axustes de enerxía…"
+  it: "Impostazioni dell'energia…"

@@ -9,6 +9,7 @@ use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Position, Shape};
 use vesper_core::desktops::{self, INITIAL};
+use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
 use vesper_core::motion::{Motion, Motions, Timed};
 use vesper_core::shortcuts::{Command, Keys, Shortcuts};
 
@@ -41,10 +42,7 @@ pub struct Settings {
     pub color_theme: ColorTheme,
     /// Whether the other applications get the same colors.
     pub applications_theme: LooksChoice,
-    /// The minutes without use before the screens go off, 0 for never.
-    pub screen_off: u32,
-    /// Whether the session is locked then.
-    pub lock_when_off: bool,
+    pub energy: Energy,
     pub log_level: LogLevel,
     pub position: Position,
     pub shape: Shape,
@@ -69,8 +67,7 @@ impl Default for Settings {
             theme: ThemeChoice::System,
             color_theme: ColorTheme::Indigo,
             applications_theme: LooksChoice::default(),
-            screen_off: 10,
-            lock_when_off: true,
+            energy: Energy::default(),
             log_level: LogLevel::default(),
             position: Position::default(),
             shape: Shape::default(),
@@ -161,16 +158,10 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             set(bar, "pinned", list(settings.pinned.iter()));
         }
     }
-    let power = |settings: &Settings| (settings.screen_off, settings.lock_when_off);
-    if power(&old) != power(settings)
+    if old.energy != settings.energy
         && let Some(power) = table(root, "power")
     {
-        if old.screen_off != settings.screen_off {
-            set(power, "screen_off", i64::from(settings.screen_off));
-        }
-        if old.lock_when_off != settings.lock_when_off {
-            set(power, "lock", settings.lock_when_off);
-        }
+        edit_energy(power, &old.energy, &settings.energy);
     }
     let desktops = |settings: &Settings| {
         let switches = (settings.desktop_names, settings.gesture);
@@ -200,6 +191,36 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         edit_shortcuts(table, &old.shortcuts, &settings.shortcuts);
     }
     Ok(document.to_string())
+}
+
+/// What each source has is in a table of its own.
+fn edit_energy(power: &mut dyn TableLike, old: &Energy, new: &Energy) {
+    let other = |source, field: &Field| old.get(source, *field) != new.get(source, *field);
+    for field in Field::ALWAYS {
+        if other(Source::Plugged, &field) {
+            set(power, field.key(), chosen(new.get(Source::Plugged, field)));
+        }
+    }
+    for source in Source::ALL {
+        let fields = Field::OF_SOURCE.into_iter();
+        let fields: Vec<_> = fields.filter(|field| other(source, field)).collect();
+        if fields.is_empty() {
+            continue;
+        }
+        if let Some(table) = table(power, source.key()) {
+            for field in fields {
+                set(table, field.key(), chosen(new.get(source, field)));
+            }
+        }
+    }
+}
+
+fn chosen(value: Chosen) -> Value {
+    match value {
+        Chosen::Number(number) => i64::from(number).into(),
+        Chosen::Switch(on) => on.into(),
+        value => value.text().into(),
+    }
 }
 
 /// Each one has its time, and the ones that are off are in a list, so they keep it.
@@ -243,7 +264,7 @@ fn list(values: impl Iterator<Item = impl ToString>) -> Value {
 }
 
 /// The table with that name, a new one when there is none.
-fn table<'a>(root: &'a mut toml_edit::Table, name: &str) -> Option<&'a mut dyn TableLike> {
+fn table<'a>(root: &'a mut dyn TableLike, name: &str) -> Option<&'a mut dyn TableLike> {
     let table = root.entry(name).or_insert_with(toml_edit::table);
     if !table.is_table_like() {
         *table = toml_edit::table();
@@ -289,9 +310,6 @@ fn parse(text: &str) -> Settings {
     let bar = table.get("bar").and_then(toml::Value::as_table);
     let of_bar = |key: &str| bar.and_then(|bar| bar.get(key));
     let bar_text = |key: &str| of_bar(key).and_then(toml::Value::as_str);
-    let power = table.get("power").and_then(toml::Value::as_table);
-    let of_power = |key: &str| power.and_then(|power| power.get(key));
-    let minutes = of_power("screen_off").and_then(toml::Value::as_integer);
     let ids = |value: Option<&toml::Value>| {
         let ids = value?.as_array()?.iter().filter_map(toml::Value::as_str);
         Some(ids.map(str::to_string).collect::<Vec<_>>())
@@ -315,12 +333,10 @@ fn parse(text: &str) -> Settings {
         applications_theme: value("applications_theme")
             .and_then(LooksChoice::parse)
             .unwrap_or(defaults.applications_theme),
-        screen_off: minutes
-            .and_then(|minutes| u32::try_from(minutes).ok())
-            .unwrap_or(defaults.screen_off),
-        lock_when_off: of_power("lock")
-            .and_then(toml::Value::as_bool)
-            .unwrap_or(defaults.lock_when_off),
+        energy: table
+            .get("power")
+            .and_then(toml::Value::as_table)
+            .map_or(defaults.energy, energy),
         log_level: value("log_level")
             .and_then(LogLevel::parse)
             .unwrap_or(defaults.log_level),
@@ -348,6 +364,29 @@ fn parse(text: &str) -> Settings {
             .and_then(toml::Value::as_table)
             .map_or(defaults.motions, motions),
     }
+}
+
+fn energy(table: &toml::Table) -> Energy {
+    let mut energy = Energy::default();
+    let mut read = |table: &toml::Table, source, fields: &[Field]| {
+        for field in fields {
+            let text = match table.get(field.key()) {
+                Some(toml::Value::String(text)) => text.clone(),
+                Some(other) => other.to_string(),
+                None => continue,
+            };
+            if let Some(value) = field.parse(&text) {
+                energy.set(source, *field, value);
+            }
+        }
+    };
+    read(table, Source::Plugged, &Field::ALWAYS);
+    for source in Source::ALL {
+        if let Some(table) = table.get(source.key()).and_then(toml::Value::as_table) {
+            read(table, source, &Field::OF_SOURCE);
+        }
+    }
+    energy
 }
 
 fn motions(table: &toml::Table) -> Motions {
@@ -420,16 +459,27 @@ pinned = ["a", 1, "b"]
 [start]
 pinned = ["c"]
 [power]
-screen_off = -3
 lock = false
+low_level = 15
+[power.battery]
+screen_off = -3
+dim = 7
+lid = "ask"
+mode = "saver"
 "#;
+        let mut energy = Energy::default();
+        energy.lock = false;
+        energy.low = 15;
+        energy.set(Source::Battery, Field::Dim, Chosen::Number(7));
+        let saver = Chosen::Mode(Some(vesper_core::battery::Mode::Saver));
+        energy.set(Source::Battery, Field::Mode, saver);
         let expected = Settings {
             language: LanguageChoice::parse("gl").unwrap_or_default(),
             theme: ThemeChoice::Dark,
             position: Position::Bottom,
             pinned: vec!["a".to_string(), "b".to_string()],
             start: vec!["c".to_string()],
-            lock_when_off: false,
+            energy,
             ..Settings::default()
         };
         assert_eq!(parse(text), expected);
@@ -455,8 +505,16 @@ lock = false
             theme: ThemeChoice::Light,
             color_theme: ColorTheme::BlueMoon,
             applications_theme: LooksChoice::Off,
-            screen_off: 0,
-            lock_when_off: false,
+            energy: {
+                let mut energy = Energy::default();
+                let fields = Field::OF_SOURCE.into_iter().chain(Field::ALWAYS);
+                for (field, source) in fields.zip(Source::ALL.into_iter().cycle()) {
+                    let now = energy.get(source, field);
+                    let other = field.choices().into_iter().find(|choice| *choice != now);
+                    energy.set(source, field, other.unwrap_or(now));
+                }
+                energy
+            },
             position: Position::Bottom,
             shape: Shape::Floating,
             pinned: vec!["b".to_string(), "a".to_string()],
@@ -475,7 +533,11 @@ lock = false
             },
             ..Settings::default()
         };
-        for old in ["", "bar = 3\ntheme = 1", "bar = { shape = \"full\" }"] {
+        for old in [
+            "",
+            "bar = 3\ntheme = 1",
+            "bar = { shape = \"full\" }\npower = { lock = true }",
+        ] {
             let text = edit(old, &settings).unwrap_or_default();
             assert_eq!(parse(&text), settings, "{old}");
         }

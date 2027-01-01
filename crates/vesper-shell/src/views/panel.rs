@@ -374,6 +374,31 @@ pub fn row(
         })
 }
 
+/// A line of a list without an icon. The one in use is marked.
+pub fn choice(id: impl Into<ElementId>, name: String, selected: bool, cx: &App) -> Stateful<Div> {
+    let palette = cx.palette();
+    h_flex()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(name.clone())
+        .aria_selected(selected)
+        .flex_none()
+        .h(px(metrics::PANEL_ROW))
+        .px(px(metrics::PANEL_PADDING))
+        .justify_between()
+        .rounded(px(metrics::RADIUS_SM))
+        .when(selected, |row| row.bg(palette.accent_subtle))
+        .when(!selected, |row| row.hover(|style| style.bg(palette.hover)))
+        .child(div().truncate().child(name))
+        .when(selected, |row| {
+            row.child(
+                Icon::new(IconName::Check)
+                    .with_size(px(16.0))
+                    .text_color(palette.accent_text),
+            )
+        })
+}
+
 /// A slider from 0 to 100, after its icon and with its number.
 pub fn slider(
     icon: impl IntoElement,

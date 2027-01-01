@@ -39,6 +39,11 @@ pub fn step(percent: u8, up: bool) -> u8 {
     }
 }
 
+/// The light when nobody uses the computer.
+pub fn dimmed(percent: u8) -> u8 {
+    (percent / 3).max(1)
+}
+
 /// The lowest is not zero, which turns some screens off.
 pub(crate) async fn set(bus: &Bus, percent: u8) -> zbus::Result<()> {
     let Some(screen) = screen(Path::new(SCREENS)) else {

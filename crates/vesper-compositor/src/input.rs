@@ -6,7 +6,7 @@ use smithay::backend::input::{
     AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, GestureBeginEvent as _,
     GestureEndEvent as _, GesturePinchUpdateEvent as _, GestureSwipeUpdateEvent as _, InputBackend,
     InputEvent, KeyState, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
-    PointerMotionEvent,
+    PointerMotionEvent, Switch, SwitchState, SwitchToggleEvent,
 };
 use smithay::desktop::{WindowSurfaceType, layer_map_for_output};
 use smithay::input::keyboard::{FilterResult, Keysym, ModifiersState};
@@ -23,7 +23,7 @@ use smithay::wayland::pointer_constraints::{PointerConstraint, with_pointer_cons
 use smithay::wayland::seat::WaylandFocus as _;
 use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
 use vesper_core::layout::{Arrow, Edges};
-use vesper_core::link::Event as Told;
+use vesper_core::link::{Event as Told, Press};
 use vesper_core::shortcuts::{Command, Held, Keys, SUPER};
 
 use crate::choosing::{Choosing, NAMESPACE};
@@ -50,6 +50,25 @@ enum Part {
 
 impl Vesper {
     pub fn input<B: InputBackend>(&mut self, event: InputEvent<B>) {
+        match &event {
+            // The key that turned the screens off is let go after it.
+            InputEvent::Keyboard { event }
+                if event.state() == KeyState::Released && self.rest.is_off() =>
+            {
+                return self.key::<B>(event, false);
+            }
+            InputEvent::SwitchToggle { event } => {
+                if event.switch() != Some(Switch::Lid) {
+                    return;
+                }
+                let closed = event.state() == SwitchState::On;
+                self.close_lid(closed);
+                if closed {
+                    return;
+                }
+            }
+            _ => {}
+        }
         let seat = self.seat.clone();
         self.idle.notify_activity(&seat);
         let woke = self.used();
@@ -185,7 +204,10 @@ impl Vesper {
             .into_iter()
             .flatten()
         {
-            self.act(action);
+            // Who presses it with the screens off wants to see them.
+            if !(woke && matches!(action, Action::Press(Press::Power))) {
+                self.act(action);
+            }
         }
     }
 

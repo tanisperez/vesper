@@ -17,6 +17,7 @@ use vesper_system::brightness;
 use super::Sound;
 use super::panel::{self, Kind};
 use super::sound::volume_icon;
+use crate::energy;
 use crate::state::settings::Settings;
 use crate::theme::metrics;
 
@@ -74,7 +75,8 @@ impl Levels {
             while let Ok(percent) = changes.recv().await {
                 let updated = this.update(cx, |this, cx| {
                     // The first one is the light that there was.
-                    if this.light.replace(percent).is_some() {
+                    let own = energy::made_light(percent, cx);
+                    if this.light.replace(percent).is_some() && !own {
                         this.show(Level::Light(percent), cx);
                     }
                 });

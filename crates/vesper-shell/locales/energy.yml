@@ -1,0 +1,213 @@
+_version: 2
+
+# The page of the energy, and what it does.
+energy.plugged:
+  en: "Plugged in"
+  es: "Enchufado"
+  gl: "Enchufado"
+  it: "Collegato"
+energy.battery:
+  en: "On battery"
+  es: "Con batería"
+  gl: "Con batería"
+  it: "A batteria"
+energy.low:
+  en: "Low battery"
+  es: "Batería baja"
+  gl: "Batería baixa"
+  it: "Batteria scarica"
+energy.critical:
+  en: "Battery almost empty"
+  es: "Batería casi agotada"
+  gl: "Batería case esgotada"
+  it: "Batteria quasi esaurita"
+energy.left:
+  en: "%{number}% is left."
+  es: "Queda un %{number} %."
+  gl: "Queda un %{number} %."
+  it: "Resta il %{number}%."
+energy.suspends:
+  en: "The computer sleeps in a minute if it is not plugged in."
+  es: "El equipo se suspende en un minuto si no se enchufa."
+  gl: "O equipo suspéndese nun minuto se non se enchufa."
+  it: "Il computer va in sospensione tra un minuto se non viene collegato."
+energy.turns_off:
+  en: "The computer turns off in a minute if it is not plugged in."
+  es: "El equipo se apaga en un minuto si no se enchufa."
+  gl: "O equipo apágase nun minuto se non se enchufa."
+  it: "Il computer si spegne tra un minuto se non viene collegato."
+energy.now:
+  en: "Now"
+  es: "Ahora"
+  gl: "Agora"
+  it: "Ora"
+energy.screen:
+  en: "Screen"
+  es: "Pantalla"
+  gl: "Pantalla"
+  it: "Schermo"
+energy.dim:
+  en: "Dim the screen"
+  es: "Atenuar la pantalla"
+  gl: "Atenuar a pantalla"
+  it: "Attenua lo schermo"
+energy.dim_about:
+  en: "When nobody uses the keyboard or the mouse"
+  es: "Cuando nadie toca el teclado ni el ratón"
+  gl: "Cando ninguén toca o teclado nin o rato"
+  it: "Quando nessuno usa la tastiera o il mouse"
+energy.off:
+  en: "Turn off the screen"
+  es: "Apagar la pantalla"
+  gl: "Apagar a pantalla"
+  it: "Spegni lo schermo"
+energy.off_locked:
+  en: "Turn it off when the session is locked"
+  es: "Apagarla con la sesión bloqueada"
+  gl: "Apagala coa sesión bloqueada"
+  it: "Spegnilo con la sessione bloccata"
+energy.light:
+  en: "Brightness when this starts"
+  es: "Brillo al pasar a este modo"
+  gl: "Brillo ao pasar a este modo"
+  it: "Luminosità quando inizia"
+energy.unused:
+  en: "When nobody uses the computer"
+  es: "Sin usar el equipo"
+  gl: "Sen usar o equipo"
+  it: "Quando nessuno usa il computer"
+energy.lid:
+  en: "When the lid closes"
+  es: "Al cerrar la tapa"
+  gl: "Ao pechar a tapa"
+  it: "Alla chiusura del coperchio"
+energy.lid_always:
+  en: "Also with another screen connected"
+  es: "También con otra pantalla conectada"
+  gl: "Tamén con outra pantalla conectada"
+  it: "Anche con un altro schermo collegato"
+energy.lid_always_about:
+  en: "If not, with another screen the lid only turns off the one of the laptop"
+  es: "Si no, con otra pantalla la tapa solo apaga la del portátil"
+  gl: "Se non, con outra pantalla a tapa só apaga a do portátil"
+  it: "Altrimenti, con un altro schermo il coperchio spegne solo quello del portatile"
+energy.button:
+  en: "When the power button is pressed"
+  es: "Al pulsar el botón de encendido"
+  gl: "Ao premer o botón de acendido"
+  it: "Alla pressione del pulsante di accensione"
+energy.mode_about:
+  en: "It changes when this starts"
+  es: "Lo cambia al pasar a este modo"
+  gl: "Cámbiao ao pasar a este modo"
+  it: "Cambia quando inizia"
+energy.always:
+  en: "Always"
+  es: "Siempre"
+  gl: "Sempre"
+  it: "Sempre"
+energy.low_level:
+  en: "Low battery level"
+  es: "Nivel de batería baja"
+  gl: "Nivel de batería baixa"
+  it: "Livello di batteria scarica"
+energy.critical_level:
+  en: "Critical level"
+  es: "Nivel crítico"
+  gl: "Nivel crítico"
+  it: "Livello critico"
+energy.limit:
+  en: "Stop charging at"
+  es: "Dejar de cargar al"
+  gl: "Deixar de cargar ao"
+  it: "Ferma la carica al"
+energy.limit_about:
+  en: "The battery lasts more years. It asks for the password of the administrator"
+  es: "Alarga la vida de la batería. Pide la contraseña de administrador"
+  gl: "Alonga a vida da batería. Pide o contrasinal de administrador"
+  it: "La batteria dura più anni. Chiede la password di amministratore"
+energy.lock_about:
+  en: "When the screen goes off and when the computer sleeps"
+  es: "Al apagar la pantalla y al suspender"
+  gl: "Ao apagar a pantalla e ao suspender"
+  it: "Quando si spegne lo schermo e alla sospensione"
+energy.pause:
+  en: "Stop the music when the computer sleeps"
+  es: "Parar la música al suspender"
+  gl: "Parar a música ao suspender"
+  it: "Ferma la musica alla sospensione"
+energy.leave:
+  en: "Leave it"
+  es: "No cambiarlo"
+  gl: "Non cambialo"
+  it: "Non cambiare"
+energy.nothing:
+  en: "Do nothing"
+  es: "No hacer nada"
+  gl: "Non facer nada"
+  it: "Non fare nulla"
+energy.suspend:
+  en: "Suspend"
+  es: "Suspender"
+  gl: "Suspender"
+  it: "Sospendi"
+energy.lock:
+  en: "Lock the session"
+  es: "Bloquear la sesión"
+  gl: "Bloquear a sesión"
+  it: "Blocca la sessione"
+energy.screen_off:
+  en: "Turn off the screen"
+  es: "Apagar la pantalla"
+  gl: "Apagar a pantalla"
+  it: "Spegni lo schermo"
+energy.turn_off:
+  en: "Turn off the computer"
+  es: "Apagar el equipo"
+  gl: "Apagar o equipo"
+  it: "Spegni il computer"
+energy.ask:
+  en: "Ask"
+  es: "Preguntar"
+  gl: "Preguntar"
+  it: "Chiedi"
+energy.percent:
+  en: "%{number}%"
+  es: "%{number} %"
+  gl: "%{number} %"
+  it: "%{number}%"
+energy.at_once:
+  en: "At once"
+  es: "Al momento"
+  gl: "Ao momento"
+  it: "Subito"
+energy.after_hour:
+  en: "After an hour"
+  es: "A la hora"
+  gl: "Á hora"
+  it: "Dopo un'ora"
+energy.after_minutes:
+  en: "After %{number} minutes"
+  es: "A los %{number} minutos"
+  gl: "Aos %{number} minutos"
+  it: "Dopo %{number} minuti"
+energy.never:
+  en: "Never"
+  es: "Nunca"
+  gl: "Nunca"
+  it: "Mai"
+energy.minute:
+  en: "1 minute"
+  es: "1 minuto"
+  gl: "1 minuto"
+  it: "1 minuto"
+energy.hour:
+  en: "1 hour"
+  es: "1 hora"
+  gl: "1 hora"
+  it: "1 ora"
+energy.minutes:
+  en: "%{number} minutes"
+  es: "%{number} minutos"
+  gl: "%{number} minutos"
+  it: "%{number} minuti"

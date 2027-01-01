@@ -101,10 +101,20 @@ pub struct List {
 
 impl List {
     pub fn new(search: &str, sources: &Sources) -> Self {
-        let sections = match search.is_empty() {
+        Self::with(match search.is_empty() {
             true => home(sources),
             false => results(search, sources),
-        };
+        })
+    }
+
+    pub fn of_actions(actions: &[(Request, String)]) -> Self {
+        let lines = actions
+            .iter()
+            .map(|(request, _)| Item::Action(*request).into());
+        Self::with([(Title::Actions, lines.collect())])
+    }
+
+    fn with(sections: impl IntoIterator<Item = (Title, Vec<Line>)>) -> Self {
         let mut list = Self::default();
         for (title, lines) in sections {
             if !lines.is_empty() {

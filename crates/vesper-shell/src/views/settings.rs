@@ -1,14 +1,14 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
 mod desktops;
+mod energy;
 mod motions;
 mod shortcuts;
 
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{Disableable as _, Icon, Root, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Root, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -16,7 +16,6 @@ use telaio_app::window::{self, WindowCorners as _, WindowSizes};
 use telaio_ui::components::searchable_select::{
     SearchableSelect, SelectHandle, SelectOption, on_pick, pick, select_state, set_options,
 };
-use telaio_ui::components::switch_halo::switch_halo;
 use telaio_ui::components::{
     LabeledRow, SectionHeading, SegmentedControl, SegmentedItem, ThemeCard, ThemePicker,
 };
@@ -181,6 +180,8 @@ struct SettingsView {
     language: SelectHandle,
     desktops: Entity<Desktops>,
     keyboard: Entity<Keyboard>,
+    /// Another desktop has its own.
+    energy: Option<Entity<energy::Page>>,
     scroll: ScrollHandle,
     _picked: Subscription,
 }
@@ -205,6 +206,8 @@ impl SettingsView {
             language,
             desktops: cx.new(|cx| Desktops::new(window, cx)),
             keyboard: cx.new(|cx| Keyboard::new(window, cx)),
+            energy: crate::energy::keeper(cx)
+                .map(|keeper| cx.new(|cx| energy::Page::new(keeper, window, cx))),
             scroll: ScrollHandle::new(),
             _picked: picked,
         }
@@ -342,45 +345,6 @@ impl SettingsView {
             ),
         ]
     }
-
-    fn power(&self, settings: &Settings, cx: &App) -> Vec<AnyElement> {
-        let palette = cx.palette();
-        let minutes = |minutes: u32| t!("settings.minutes", minutes = minutes);
-        let off = segments(
-            "screen-off",
-            [
-                (5, minutes(5)),
-                (10, minutes(10)),
-                (30, minutes(30)),
-                (60, t!("settings.hour")),
-                (0, t!("settings.never")),
-            ],
-            settings.screen_off,
-            |settings, minutes| settings.screen_off = minutes,
-        );
-        let lock = Switch::new("lock-when-off")
-            .checked(settings.lock_when_off)
-            .disabled(settings.screen_off == 0)
-            .on_click(|checked, window, cx| {
-                let checked = *checked;
-                live::change(window, cx, |settings| settings.lock_when_off = checked);
-            });
-        vec![
-            rows(
-                [
-                    LabeledRow::new(t!("settings.screen_off"), off)
-                        .description(t!("settings.screen_off_about")),
-                    LabeledRow::new(
-                        t!("settings.lock"),
-                        switch_halo("lock-when-off-halo", lock, &palette),
-                    )
-                    .description(t!("settings.lock_about")),
-                ],
-                cx,
-            ),
-            note(t!("settings.power_about"), cx),
-        ]
-    }
 }
 
 impl Render for SettingsView {
@@ -393,12 +357,18 @@ impl Render for SettingsView {
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
             Page::Motions => motions::page(&settings, cx),
             Page::Shortcuts => vec![self.keyboard.clone().into_any_element()],
-            Page::Power => self.power(&settings, cx),
+            Page::Power => {
+                let page = self.energy.clone();
+                page.map(IntoElement::into_any_element)
+                    .into_iter()
+                    .collect()
+            }
         };
         let action = match self.page {
             Page::Desktops => Some(desktops::add_button(cx)),
             Page::Motions => Some(motions::initial_button(cx)),
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),
+            Page::Power => Some(energy::initial_button(cx)),
             _ => None,
         };
         let icon = self.icon.clone();
@@ -513,7 +483,7 @@ fn note(text: impl Into<SharedString>, cx: &App) -> AnyElement {
 }
 
 /// Settings of one line each, together in a box.
-fn rows<const N: usize>(rows: [LabeledRow; N], cx: &App) -> AnyElement {
+fn rows(rows: impl IntoIterator<Item = LabeledRow>, cx: &App) -> AnyElement {
     let palette = cx.palette();
     let rows = rows.into_iter().enumerate().map(|(index, row)| {
         v_flex()
