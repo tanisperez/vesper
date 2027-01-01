@@ -11,6 +11,7 @@ use gpui_kit::*;
 use telaio_ui::components::{IconButton, PrimaryButton, SecondaryButton};
 use telaio_ui::{PaletteExt as _, ThemeChoice};
 use vesper_core::bar::{Position, Shape};
+use vesper_core::link::TAKEN;
 use vesper_core::notices::{DEFAULT, Notice, Stay};
 use vesper_system::notices::Request;
 
@@ -131,7 +132,15 @@ impl Toasts {
     fn open(&mut self, cx: &mut Context<Self>) {
         self.opening = true;
         let (settings, toasts) = (cx.global::<Settings>().clone(), cx.entity());
-        let opened = cx.open_window(options(&settings), move |window, cx| {
+        let taken = {
+            let mut shown = self.notices.read(cx).state.on_screen();
+            shown.all(|notice| notice.picture.is_some())
+        };
+        let namespace = match taken {
+            true => TAKEN,
+            false => NAMESPACE,
+        };
+        let opened = cx.open_window(options(&settings, namespace), move |window, cx| {
             settings.theme.apply(Some(window), cx);
             telaio_app::window::follow_system_appearance(window, |cx| {
                 cx.global::<Settings>().theme == ThemeChoice::System
@@ -156,7 +165,7 @@ impl Toasts {
     }
 }
 
-fn options(settings: &Settings) -> WindowOptions {
+fn options(settings: &Settings, namespace: &str) -> WindowOptions {
     let edge = match settings.position {
         Position::Top => Anchor::TOP,
         Position::Bottom => Anchor::BOTTOM,
@@ -177,7 +186,7 @@ fn options(settings: &Settings) -> WindowOptions {
         app_id: Some(vesper_cli::IDENTITY.app_id.to_string()),
         window_background: WindowBackgroundAppearance::Transparent,
         kind: WindowKind::LayerShell(LayerShellOptions {
-            namespace: NAMESPACE.to_string(),
+            namespace: namespace.to_string(),
             layer: Layer::Top,
             anchor: edge | Anchor::RIGHT,
             margin: Some((px(far), px(0.0), px(far), px(0.0))),
@@ -241,6 +250,24 @@ impl ToastsView {
         });
         let buttons: Vec<_> = buttons.take(metrics::TOAST_BUTTONS).collect();
         let toasts = self.toasts.clone();
+        let picture = notice.picture.clone().map(|file| {
+            let (width, height) = metrics::TOAST_PICTURE;
+            div()
+                .flex()
+                .justify_center()
+                .my(px(6.0))
+                .rounded(px(metrics::RADIUS_SM))
+                .border_1()
+                .border_color(palette.border)
+                .bg(palette.surface)
+                .overflow_hidden()
+                .child(
+                    img(file)
+                        .max_w(px(width - 2.0))
+                        .max_h(px(height))
+                        .object_fit(ObjectFit::ScaleDown),
+                )
+        });
         h_flex()
             .id(("toast", id as usize))
             .role(Role::Alert)
@@ -270,7 +297,10 @@ impl ToastsView {
                     .cursor_pointer()
                     .on_click(ask(Request::Act(id, DEFAULT.to_string())))
             })
-            .child(notices::face(notice, metrics::TOAST_ICON, &self.faces, cx))
+            // A picture takes the place of the icon.
+            .when(notice.picture.is_none(), |toast| {
+                toast.child(notices::face(notice, metrics::TOAST_ICON, &self.faces, cx))
+            })
             .child(
                 v_flex()
                     .flex_1()
@@ -284,6 +314,7 @@ impl ToastsView {
                                 .on_click(ask(Request::Dismiss(id))),
                         ),
                     )
+                    .children(picture)
                     .children(notices::body(notice, cx))
                     .when(!buttons.is_empty(), |toast| {
                         toast.child(

@@ -4,6 +4,7 @@ mod bar;
 mod battery;
 mod bluetooth;
 mod calendar;
+mod captures;
 mod choices;
 mod clips;
 mod faces;
@@ -29,6 +30,7 @@ mod wifi;
 use gpui_kit::Entity;
 
 pub use bar::{Bar, window_options};
+pub use captures::CaptureView;
 pub use choices::Choices;
 pub use clips::ClipsWindow;
 pub use faces::Faces;

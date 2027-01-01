@@ -119,6 +119,20 @@ pub const NOTICE_LINK: f32 = 28.0;
 pub const TOAST_WIDTH: f32 = 372.0;
 pub const TOAST_ICON: f32 = 36.0;
 pub const TOAST_BUTTONS: usize = 3;
+/// The most that a picture in it takes.
+pub const TOAST_PICTURE: (f32, f32) = (342.0, 190.0);
+
+/// The tools of a picture of the screen: what is drawn over it, and the height of both bars.
+pub const CAPTURE_TOOLS: (f32, f32) = (800.0, 46.0);
+pub const CAPTURE_BUTTON: f32 = 34.0;
+/// From the edge of the screen to what can be taken.
+pub const CAPTURE_EDGE: f32 = 32.0;
+pub const CAPTURE_LINE: f32 = 1.5;
+pub const CAPTURE_HANDLE: f32 = 10.0;
+/// What takes the pointer around a handle.
+pub const CAPTURE_HANDLE_AREA: f32 = 20.0;
+pub const CAPTURE_LABEL: f32 = 24.0;
+pub const CAPTURE_INK: f32 = 16.0;
 /// The height of their window until it knows what they need.
 pub const TOAST_FIRST_HEIGHT: f32 = 140.0;
 /// What shows over an application: its name, or its windows.

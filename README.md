@@ -38,7 +38,9 @@ In KDE Plasma the notifications are still the ones of Plasma, and the bell does 
 | Super+E | The file explorer, Hórreo |
 | Super+V | What was copied lately: texts, pictures and files. Enter pastes the selected one |
 | Super+L | Lock the session |
-| Print | Keep a picture of the screen in the folder of the pictures |
+| Ctrl+Alt+S | A picture of a region of the screen, to choose, move and draw over it |
+| Alt+Print | A picture of a window |
+| Print | A picture of the whole screen, without asking |
 
 They can be changed in the settings. Three fingers sideways on the touchpad change of virtual desktop too.
 
@@ -111,6 +113,12 @@ pictures = true
 size = 100               # how many things. The pinned ones do not count
 keep_after_session = false  # if not, only what is pinned stays
 
+[captures]
+after = "copy_and_save"  # copy_and_save, copy, save: what Enter does
+at_once = false          # a region ends when the button is released
+pointer = false          # the pointer of the mouse is in the picture
+folder = "/home/me/Pictures/Work"  # if not, Screenshots, in the one of the pictures
+
 [screens."DEL DELL U2723 ABC"]   # the page of the screens writes the name of each one
 scale = 125              # 100, 125, 150, 175, 200, as long as enough fits
 
@@ -144,6 +152,9 @@ close = 140
 minimize = 220
 place = 200
 desktop = 350
+icons = 150              # the icons of the bar, under the pointer
+icons_size = 48          # 28 to 64 pixels
+icons_neighbours = 2     # 1 to 3 on each side
 off = ["close"]          # the ones that do not move
 
 [shortcuts]
@@ -151,7 +162,7 @@ lock = "Super+l"
 close = ["Super+q", "Alt+F4"]
 ```
 
-`desktops`, `animations` and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
+`captures`, `desktops`, `animations` (but for the icons of the bar) and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
 list, or none with an empty one. The ones that are not there keep their first keys.
 
 `power` only counts in the session of Vesper. In another desktop, its own settings do.

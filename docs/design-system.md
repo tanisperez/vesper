@@ -40,6 +40,7 @@ Each icon opens its own panel, never one for everything. Only one is open at a t
 | Windows of an application, without them | 280 px, rows of 34 px | The one in use in `accent_subtle` |
 | Notifications | 372 px. Cards with an icon of 28 px and three lines of text at most | The actions, as links in `accent_text` |
 | Notice on the screen | 372 px, icon of 36 px, three together at most, for 6 s | The first action is the primary button |
+| Notice of a picture of the screen | The picture, up to 342 x 190 px, in place of the icon | Open and its folder |
 | Volume or light | 280 x 48 px, 12 px away from the bar and in the middle, for 1.5 s | Bar of 6 px in `accent`. Silenced, in `fg_subtle` |
 | Start | 620 px. Cells of 88 px with an icon of 44 px, six in each row | The chosen one in `pressed`, or in `accent_subtle` in a search |
 | Wi-Fi, Bluetooth | 320 px, a switch in the header | What is in use first, then the rest |
@@ -54,6 +55,19 @@ An application, a desktop and the rest of the bar have a menu each. A panel clos
 right arrows change the month and Home goes back to today.
 
 The mockup of each panel ends in a link to its settings. It is left out until there is a page for each one.
+
+## Pictures of the screen
+
+`views/captures.rs`, over the frozen screens. What goes over the picture does not change with the theme.
+
+| Part | Size | Color |
+| --- | --- | --- |
+| Before choosing | Lines of 1 px that follow the pointer | A veil of 42 % over everything, the lines in white at 40 % |
+| What is chosen | Line of 1.5 px, eight handles of 10 px that take the pointer in 20 | `accent_text`, or `accent` in light. Around it, a veil of 58 % |
+| Its size | 24 px high, over it, or inside without room | `surface` |
+| What to take | Buttons of 34 px with their name, 32 px over the edge of the screen | `overlay`. The one in use in `accent_subtle` |
+| What to draw | 800 x 46 px, 12 px under the part, over it or inside | As the other bar. The last button is the primary one |
+| What is drawn | Lines of 3 px, text of 20 px, numbers of 14 px in circles of 28 px | `#f04a4a`, `#ffc53d`, `#5b63e6` or white, the same with any theme |
 
 ## Launcher
 
@@ -84,6 +98,7 @@ copied, and not with the pinned ones over it. Deleting everything is apart from 
 | Animations | In each row, telaio's `NumberStepper` and a switch. The ones of the windows only in Vesper | A switch over all of them |
 | Shortcuts | Rows of 34 px, keys of 20 px | While it waits for the keys, a box of `accent`. Keys that are taken, `danger_subtle` under the row |
 | Clipboard | A switch or a list of 100 px in each row | The button over them leaves what is pinned |
+| Pictures of the screen | A list, switches and the folder. The shortcuts are only shown | The button of the folder opens the dialog of the desktop |
 | Energy | Tabs of 30 px for each group, lists of 190 px | `accent_subtle` for the one of now. What the computer does not have is not shown |
 
 It opens with the button of the start menu or by its name in the search. Only the pages that work are shown.

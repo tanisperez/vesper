@@ -1,5 +1,7 @@
 //! Pictures of a screen for other programs, as `grim` or the portal that shares it: `zwlr_screencopy_manager_v1`.
 //! They get what is on the screen, so with the session locked they get the lock.
+//!
+//! Also the ones that the user asks for with the keys, which the shell shows to choose a part of them.
 
 use std::sync::Mutex;
 
@@ -24,11 +26,17 @@ use smithay::reexports::wayland_server::{
 use smithay::utils::{Buffer, Physical, Rectangle, Scale, Size, Transform};
 use smithay::wayland::shm::with_buffer_contents_mut;
 
+use vesper_core::captures::Take;
+use vesper_core::layout::Area;
+use vesper_core::link::{Event, Patch, Seen, Shot};
+
 use crate::Failure;
 use crate::render::BACKGROUND;
 use crate::state::{Vesper, trusted};
 
 const VERSION: u32 = 3;
+/// How far from its place the picture of the pointer may get.
+const POINTER: i32 = 64;
 const FORMAT: wl_shm::Format = wl_shm::Format::Xrgb8888;
 
 /// What a program wants a picture of.
@@ -86,33 +94,101 @@ impl Vesper {
         }
     }
 
-    /// With its key: the screen of the pointer, which the shell keeps in a file.
-    pub fn capture_for_user(&mut self) {
-        let Some(output) = self.output_in_use() else {
+    /// Gives the shell the screens as they are now, for what the user asked. Nothing is taken of a locked session.
+    pub fn freeze(&mut self, take: Take) {
+        if self.lock.is_on() {
             return;
-        };
-        let Some(size) = screen_size(&output) else {
-            return;
-        };
-        let wanted = Wanted {
-            output,
-            part: Rectangle::from_size(size),
-            transform: Transform::Normal,
-            pointer: false,
-        };
-        let Some(mut backend) = self.backend.take() else {
-            return;
-        };
-        let pixels = self.pixels(backend.renderer(), &wanted);
-        self.backend = Some(backend);
-        match pixels {
-            Ok(pixels) => {
-                let (width, height) = (size.w as u32, size.h as u32);
-                let captured = vesper_core::link::Event::Captured { width, height };
-                self.link.tell_with(captured, pixels);
-            }
-            Err(error) => log::warn!("the screen has no picture: {error}"),
         }
+        let Some(in_use) = self.output_in_use() else {
+            return;
+        };
+        // One alone is the one of the pointer.
+        let others: Vec<Output> = match take {
+            Take::Screen => Vec::new(),
+            Take::Region | Take::Window => {
+                let others = self.space.outputs();
+                others.filter(|other| **other != in_use).cloned().collect()
+            }
+        };
+        let (mut screens, mut pixels) = (Vec::new(), Vec::new());
+        self.freezing = true;
+        for output in std::iter::once(in_use).chain(others) {
+            match self.shot(&output, &mut pixels) {
+                Ok(shot) => screens.push(shot),
+                Err(error) => log::warn!("a screen has no picture: {error}"),
+            }
+        }
+        self.freezing = false;
+        if screens.is_empty() {
+            return;
+        }
+        let windows = self.space.elements().rev();
+        let windows = windows.filter_map(|window| self.by_window(window));
+        let windows = windows
+            .filter(|managed| !managed.loose)
+            .map(|managed| Seen {
+                title: managed.title(),
+                app_id: managed.app_id(),
+                area: self.outer_area(managed),
+            });
+        let frozen = Event::Frozen {
+            take,
+            screens,
+            windows: windows.collect(),
+        };
+        self.link.tell_with(frozen, pixels);
+    }
+
+    /// A screen without the pointer and the part that has it, whose pixels go after the others.
+    fn shot(&mut self, output: &Output, pixels: &mut Vec<u8>) -> Result<Shot, Failure> {
+        let screen = self.space.output_geometry(output).ok_or("it is off")?;
+        let size = screen_size(output).ok_or("it is off")?;
+        let scale = output.current_scale().fractional_scale();
+        let all = Rectangle::from_size(size);
+        let at = self.pointer.current_location() - screen.loc.to_f64();
+        let at = at.to_physical(scale).to_i32_round::<i32>();
+        let around = (f64::from(POINTER) * scale).round() as i32;
+        let around = Rectangle::new(
+            (at.x - around, at.y - around).into(),
+            (2 * around, 2 * around).into(),
+        );
+        let pointed = all.contains(at).then(|| all.intersection(around)).flatten();
+        let mut backend = self.backend.take().ok_or("it is drawing")?;
+        let mut take = |part, pointer| {
+            let wanted = Wanted {
+                output: output.clone(),
+                part,
+                transform: Transform::Normal,
+                pointer,
+            };
+            self.pixels(backend.renderer(), &wanted)
+        };
+        let whole = take(all, false);
+        let pointed = pointed.map(|part| (part, take(part, true)));
+        self.backend = Some(backend);
+        pixels.extend(whole?);
+        let pointer = match pointed {
+            Some((part, Ok(around))) => {
+                pixels.extend(around);
+                Some(Patch {
+                    x: part.loc.x as u32,
+                    y: part.loc.y as u32,
+                    width: part.size.w as u32,
+                    height: part.size.h as u32,
+                })
+            }
+            Some((_, Err(error))) => {
+                log::debug!("the pointer has no picture: {error}");
+                None
+            }
+            None => None,
+        };
+        Ok(Shot {
+            area: Area::new(screen.loc.x, screen.loc.y, screen.size.w, screen.size.h),
+            width: size.w as u32,
+            height: size.h as u32,
+            pointer,
+        })
     }
 
     fn give(&mut self, asked: &Asked) -> Result<(), Failure> {
@@ -160,6 +236,8 @@ impl Vesper {
         let mut pixels = renderer.map_texture(&copy)?.to_vec();
         for pixel in pixels.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
+            // The programs do not read it, and the shell draws it.
+            pixel[3] = u8::MAX;
         }
         Ok(pixels)
     }

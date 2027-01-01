@@ -141,6 +141,11 @@ launcher.about_screens:
   es: "El tamaño de las cosas en cada una"
   gl: "O tamaño das cousas en cada unha"
   it: "La dimensione degli elementi su ognuno"
+launcher.about_captures:
+  en: "What is done with the pictures of the screen"
+  es: "Lo que se hace con las fotos de la pantalla"
+  gl: "O que se fai coas fotos da pantalla"
+  it: "Cosa si fa con le immagini dello schermo"
 launcher.about_clipboard:
   en: "What is remembered of what is copied"
   es: "Lo que se recuerda de lo que se copia"

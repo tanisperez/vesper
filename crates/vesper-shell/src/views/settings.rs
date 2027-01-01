@@ -1,5 +1,6 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
+mod captures;
 mod clips;
 mod desktops;
 mod energy;
@@ -53,11 +54,12 @@ pub enum Page {
     Motions,
     Shortcuts,
     Clipboard,
+    Captures,
     Power,
 }
 
 impl Page {
-    pub const ALL: [Page; 8] = [
+    pub const ALL: [Page; 9] = [
         Page::Appearance,
         Page::Bar,
         Page::Screens,
@@ -65,6 +67,7 @@ impl Page {
         Page::Motions,
         Page::Shortcuts,
         Page::Clipboard,
+        Page::Captures,
         Page::Power,
     ];
 
@@ -82,6 +85,7 @@ impl Page {
             Page::Motions => t!("motions.title"),
             Page::Shortcuts => t!("shortcuts.title"),
             Page::Clipboard => t!("clipboard.title"),
+            Page::Captures => t!("captures.title"),
             Page::Power => t!("settings.power"),
         }
         .into_owned()
@@ -97,6 +101,7 @@ impl Page {
             Page::Motions => t!("launcher.about_motions"),
             Page::Shortcuts => t!("launcher.about_shortcuts"),
             Page::Clipboard => t!("launcher.about_clipboard"),
+            Page::Captures => t!("launcher.about_captures"),
             Page::Power => t!("launcher.about_power"),
         }
         .into_owned()
@@ -111,6 +116,7 @@ impl Page {
             Page::Motions => IconName::ChevronsRight,
             Page::Shortcuts => IconName::Keyboard,
             Page::Clipboard => IconName::Clipboard,
+            Page::Captures => IconName::Camera,
             Page::Power => IconName::BatteryFull,
         }
     }
@@ -197,6 +203,7 @@ struct SettingsView {
     bar_sizes: Entity<BarSizes>,
     icons: Entity<motions::Icons>,
     clips: Entity<clips::Page>,
+    captures: Entity<captures::Page>,
     /// Another desktop has its own.
     energy: Option<Entity<energy::Page>>,
     scroll: ScrollHandle,
@@ -235,6 +242,7 @@ impl SettingsView {
             bar_sizes: cx.new(|cx| BarSizes::new(window, cx)),
             icons: cx.new(|cx| motions::Icons::new(window, cx)),
             clips: cx.new(|cx| clips::Page::new(window, cx)),
+            captures: cx.new(|cx| captures::Page::new(window, cx)),
             energy: crate::energy::keeper(cx)
                 .map(|keeper| cx.new(|cx| energy::Page::new(keeper, window, cx))),
             scroll: ScrollHandle::new(),
@@ -389,6 +397,7 @@ impl Render for SettingsView {
             Page::Motions => motions::page(&settings, &self.icons, cx),
             Page::Shortcuts => vec![self.keyboard.clone().into_any_element()],
             Page::Clipboard => vec![self.clips.clone().into_any_element()],
+            Page::Captures => vec![self.captures.clone().into_any_element()],
             Page::Power => {
                 let page = self.energy.clone();
                 page.map(IntoElement::into_any_element)
@@ -403,7 +412,7 @@ impl Render for SettingsView {
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),
             Page::Clipboard => Some(clips::clear_button(cx)),
             Page::Power => Some(energy::initial_button(cx)),
-            Page::Appearance | Page::Screens => None,
+            Page::Appearance | Page::Screens | Page::Captures => None,
         };
         let icon = self.icon.clone();
         let title = window::title_bar(window, cx)

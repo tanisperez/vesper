@@ -1,6 +1,7 @@
 //! The notifications of the applications: Vesper is the `org.freedesktop.Notifications` of its session.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_channel::{Receiver, Sender};
@@ -13,8 +14,10 @@ use zbus::{MatchRule, OwnedVariant, Variant};
 
 use crate::bus::{self, Bus, Object, get};
 
-const NAME: &str = "org.freedesktop.Notifications";
-const PATH: &str = "/org/freedesktop/Notifications";
+pub(crate) const NAME: &str = "org.freedesktop.Notifications";
+pub(crate) const PATH: &str = "/org/freedesktop/Notifications";
+/// The file of a picture to show whole, in the notices of Vesper itself.
+pub(crate) const PICTURE: &str = "x-vesper-picture";
 
 /// Why a notice went away, in the numbers of the protocol.
 const EXPIRED: u32 = 1;
@@ -168,6 +171,7 @@ fn notice(
         urgent,
         transient: flag("transient"),
         resident: flag("resident"),
+        picture: get::<String>(hints, PICTURE).map(PathBuf::from),
         stay: Stay::of(timeout, urgent),
         at: Local::now(),
         on_screen: false,

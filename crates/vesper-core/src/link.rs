@@ -7,6 +7,7 @@ use std::io::{Error, ErrorKind, Read, Result, Write};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::captures::Take;
 use crate::desktops::Named;
 use crate::energy::{Lid, Times};
 use crate::layout::Area;
@@ -49,10 +50,13 @@ pub enum Event {
     AboveTab(char),
     /// A key of the computer that is for no program.
     Press(Press),
-    /// The user asked for a picture of the screen. Its pixels are BGRA.
-    Captured {
-        width: u32,
-        height: u32,
+    /// The screens as they were when the user asked for a picture, the one of the pointer first. The pixels are BGRA
+    /// and not transparent: the ones of each screen, and after each one the ones around its pointer.
+    Frozen {
+        take: Take,
+        screens: Vec<Shot>,
+        /// The ones that are seen. Each one is over the ones after it.
+        windows: Vec<Seen>,
     },
     /// Nobody uses the computer, and the screens lose light, or somebody does again.
     Dim(bool),
@@ -85,8 +89,46 @@ pub enum Press {
     Power,
 }
 
+/// A screen at a moment, without the pointer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shot {
+    /// Where it is among the others.
+    pub area: Area,
+    /// Its pixels.
+    pub width: u32,
+    pub height: u32,
+    /// The part of them that has the pointer, which comes apart.
+    pub pointer: Option<Patch>,
+}
+
+/// A part of a picture, in its pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Patch {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Patch {
+    /// The bytes of its pixels.
+    pub fn bytes(&self) -> usize {
+        4 * self.width as usize * self.height as usize
+    }
+}
+
+/// A window on the screen, with its title bar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Seen {
+    pub title: String,
+    pub app_id: String,
+    pub area: Area,
+}
+
 /// The name of the bar of a screen among the surfaces that are not windows.
 pub const BAR: &str = "vesper-bar";
+/// The same of the notices of the pictures of the screen, which are never in the next picture.
+pub const TAKEN: &str = "vesper-taken";
 /// Tells the shell that the compositor is a window of another desktop, whose settings it must not touch.
 pub const INSIDE: &str = "VESPER_INSIDE";
 /// How the program of the lock ends when the user may enter. With any other end the session stays locked.
@@ -146,6 +188,8 @@ pub enum Request {
     KeepOn(bool),
     /// Turns the screens on, or off until somebody does something.
     Screens(bool),
+    /// The same as the keys of a picture of the screen. It is answered with [`Event::Frozen`].
+    Capture(Take),
 }
 
 /// An application of the bar.

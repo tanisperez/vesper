@@ -137,6 +137,7 @@ impl Vesper {
             Request::Motions(motions) => self.stage.motions = motions,
             Request::Gesture(on) => self.stage.gesture = on,
             Request::Icons { screen, icons } => self.set_icons(screen, icons),
+            Request::Capture(take) => self.freeze(take),
             Request::Listen(listening) => self.keys.listening = listening,
         }
         self.changed();

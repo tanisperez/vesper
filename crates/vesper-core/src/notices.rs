@@ -1,5 +1,6 @@
 //! What the applications notify: the notices on the screen and the ones that wait in the panel.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use chrono::{DateTime, Local};
@@ -58,6 +59,8 @@ pub struct Notice {
     pub transient: bool,
     /// It stays after one of its actions.
     pub resident: bool,
+    /// The file of a picture that is shown whole.
+    pub picture: Option<PathBuf>,
     pub stay: Stay,
     pub at: DateTime<Local>,
     pub on_screen: bool,
@@ -232,6 +235,7 @@ mod tests {
             urgent: false,
             transient: false,
             resident: false,
+            picture: None,
             stay: Stay::Always,
             at: Local::now(),
             on_screen: false,

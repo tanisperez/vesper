@@ -94,7 +94,8 @@ that is not pinned is looked up once, in the background.
 - **Lists of protocols.** `fixes.rs` lets a program give back its `wl_registry`. Without it each one stays until the
   program ends, and Vulkan asks for several each time that the shell opens a window.
 - **Pictures of the screen** for other programs, as `grim` or the portal, are in `capture.rs`. They draw the screen
-  again, so with the session locked they have the lock.
+  again, so with the session locked they have the lock. The ones that the user asks for are in
+  [their own section](#the-pictures-of-the-screen).
 - **The session** (`session.rs`). On the screens of the computer it tells D-Bus and systemd where the display is,
   and starts `vesper-session.target`, which brings the portals and the programs that open by themselves. It stops
   it at the end.
@@ -235,6 +236,27 @@ Pasting, step by step, with a text and a terminal:
    terminal by the category of its desktop entry.
 3. The compositor waits until that window has the keyboard and no key is down. After 3 seconds it gives up.
 4. It presses Ctrl+Shift+V. In the other programs it is Ctrl+V.
+
+## The pictures of the screen
+
+The compositor draws them and the shell does the rest, from the keys to the file.
+
+1. With the keys the compositor draws each screen again, without the pointer, and sends the pixels (`Event::Frozen`),
+   with a small square around the pointer apart and the places of the windows. So the pointer can be put in the
+   picture or taken out of it later. With Print it is only the screen in use. It does nothing in a locked session.
+2. The shell covers each screen with its own picture (`captures.rs`, `views/captures.rs`). What the user does over
+   them is in `state/capture.rs`, in logical pixels of all the screens together. The compositor gives the keyboard to
+   the one with the pointer.
+3. With a wait, the part is kept, the screens come back, and after it the shell asks for others (`Request::Capture`).
+4. At the end `state/picture.rs` cuts the real pixels, in the background. What was drawn is an SVG
+   (`vesper_core::captures`) with the same lines as on the screen. All the screens together have the scale of the
+   sharpest one.
+
+- **A blur is not one of the letters.** Each square of 12 px is replaced by its average, and that is enlarged, so what
+  was there is not in the file.
+- **The notice has the picture** in a file of the folder of the session, which is deleted when it goes away. The
+  compositor leaves its window (`vesper-taken`) out of the next picture.
+- **A window is cut from the screen**, so what is over it is in the picture too.
 
 ## The energy
 

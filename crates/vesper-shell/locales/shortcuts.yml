@@ -143,6 +143,16 @@ shortcuts.lock:
   es: "Bloquear"
   gl: "Bloquear"
   it: "Blocca"
+shortcuts.capture_region:
+  en: "Picture of a region"
+  es: "Captura de una región"
+  gl: "Captura dunha rexión"
+  it: "Cattura di un'area"
+shortcuts.capture_window:
+  en: "Picture of a window"
+  es: "Captura de una ventana"
+  gl: "Captura dunha xanela"
+  it: "Cattura di una finestra"
 shortcuts.capture:
   en: "Picture of the screen"
   es: "Captura de pantalla"

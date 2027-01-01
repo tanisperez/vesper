@@ -2,6 +2,7 @@
 //! theme and the bar of each screen.
 
 mod bars;
+mod captures;
 mod clipboard;
 mod desktop;
 mod energy;

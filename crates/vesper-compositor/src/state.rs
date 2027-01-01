@@ -143,6 +143,8 @@ pub struct Vesper {
     pub choosing: Option<Choosing>,
     pub stage: Stage,
     pub link: Link,
+    /// It draws the screens for a picture that the user asked for.
+    pub freezing: bool,
     pub lock: Lock,
     pub popups: PopupManager,
     /// The open menus that have the keyboard.
@@ -269,6 +271,7 @@ impl Vesper {
             choosing: None,
             stage: Stage::default(),
             link: Link::default(),
+            freezing: false,
             lock: Lock::default(),
             popups: PopupManager::default(),
             menus: Vec::new(),

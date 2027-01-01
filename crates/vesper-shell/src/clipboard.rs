@@ -60,6 +60,22 @@ pub fn copy_text(text: String, cx: &mut App) {
     });
 }
 
+/// Copies a picture of the shell itself, which is a PNG.
+pub fn copy_picture(bytes: Arc<[u8]>, size: (u32, u32), cx: &mut App) {
+    let Some(history) = history(cx) else {
+        return log::warn!("the picture is not copied");
+    };
+    history.update(cx, |history, cx| {
+        let mime = "image/png".to_string();
+        let content = Content::Picture { mime, bytes, size };
+        history.give(content.clone());
+        let remember = remember(cx);
+        if remember.on && remember.pictures {
+            history.add(content, None, cx);
+        }
+    });
+}
+
 fn remember(cx: &App) -> Remember {
     cx.global::<Settings>().clipboard
 }

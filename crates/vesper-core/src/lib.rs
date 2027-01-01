@@ -4,6 +4,7 @@ pub mod bar;
 pub mod battery;
 pub mod bluetooth;
 pub mod calendar;
+pub mod captures;
 pub mod choosing;
 pub mod clips;
 pub mod clock;

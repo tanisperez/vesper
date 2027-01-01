@@ -255,6 +255,11 @@ mod tests {
         let louder = Keysym::XF86_AudioRaiseVolume;
         assert_eq!(plain("S", louder), Some(Action::Press(Press::Louder)));
         assert_eq!(plain("", Keysym::Print), command(Command::Capture, 0));
+        assert_eq!(
+            plain("A", Keysym::Print),
+            command(Command::CaptureWindow, 0)
+        );
+        assert_eq!(plain("CA", Keysym::s), command(Command::CaptureRegion, 0));
         let terminal = Keysym::from(keysyms::KEY_XF86Switch_VT_3);
         assert_eq!(
             asked("CA", 0, terminal, Keysym::F3),

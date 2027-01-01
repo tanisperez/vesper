@@ -22,6 +22,7 @@ use smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitorSeat
 use smithay::wayland::pointer_constraints::{PointerConstraint, with_pointer_constraint};
 use smithay::wayland::seat::WaylandFocus as _;
 use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
+use vesper_core::captures::Take;
 use vesper_core::layout::{Arrow, Edges};
 use vesper_core::link::{Event as Told, Press};
 use vesper_core::shortcuts::{Command, Held, Keys, SUPER};
@@ -251,7 +252,9 @@ impl Vesper {
             (Command::Files, _) => self.link.tell(Told::Files),
             (Command::Clipboard, _) => self.link.tell(Told::Clipboard),
             (Command::Lock, _) => self.lock(),
-            (Command::Capture, _) => self.capture_for_user(),
+            (Command::Capture, _) => self.freeze(Take::Screen),
+            (Command::CaptureRegion, _) => self.freeze(Take::Region),
+            (Command::CaptureWindow, _) => self.freeze(Take::Window),
             (Command::Desktop, _) => self.show_desktop(place),
             (Command::Beside, _) => {
                 if let Some(desktop) = beside {
@@ -346,22 +349,26 @@ impl Vesper {
         }
     }
 
-    /// A bar or a menu that wants the whole keyboard.
+    /// A bar or a menu that wants the whole keyboard. Of several, the one of the screen with the pointer.
     pub fn exclusive_layer(&self) -> Option<KeyboardFocus> {
-        self.space.outputs().find_map(|output| {
-            let map = layer_map_for_output(output);
-            let wants = |layer: &&smithay::desktop::LayerSurface| {
-                self.is_seen(layer)
-                    && matches!(layer.layer(), Layer::Top | Layer::Overlay)
-                    && layer.cached_state().keyboard_interactivity
-                        == KeyboardInteractivity::Exclusive
-            };
-            map.layers()
-                .rev()
-                .find(wants)
-                .cloned()
-                .map(KeyboardFocus::Layer)
-        })
+        let in_use = self.output_in_use();
+        in_use
+            .iter()
+            .chain(self.space.outputs())
+            .find_map(|output| {
+                let map = layer_map_for_output(output);
+                let wants = |layer: &&smithay::desktop::LayerSurface| {
+                    self.is_seen(layer)
+                        && matches!(layer.layer(), Layer::Top | Layer::Overlay)
+                        && layer.cached_state().keyboard_interactivity
+                            == KeyboardInteractivity::Exclusive
+                };
+                map.layers()
+                    .rev()
+                    .find(wants)
+                    .cloned()
+                    .map(KeyboardFocus::Layer)
+            })
     }
 
     fn pointer_moved<B: InputBackend>(&mut self, event: &B::PointerMotionEvent) {

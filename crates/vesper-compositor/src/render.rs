@@ -31,7 +31,7 @@ use smithay::utils::{
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::wlr_layer::Layer;
 use vesper_core::layout::{Area, Zone};
-use vesper_core::link::Colors;
+use vesper_core::link::{Colors, TAKEN};
 
 use crate::Failure;
 use crate::motion::{Picture, Shown};
@@ -586,6 +586,7 @@ impl Vesper {
             .layers_on(kind)
             .rev()
             .filter(|layer| self.is_seen(layer))
+            .filter(|layer| !self.freezing || layer.namespace() != TAKEN)
             .filter_map(|layer| Some((layer.clone(), map.layer_geometry(layer)?.loc)))
             .collect();
         drop(map);

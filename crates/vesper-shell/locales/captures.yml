@@ -6,8 +6,243 @@ captures.folder:
   es: "Capturas de pantalla"
   gl: "Capturas de pantalla"
   it: "Schermate"
-captures.title:
+captures.both:
+  en: "Screenshot copied and saved"
+  es: "Captura copiada y guardada"
+  gl: "Captura copiada e gardada"
+  it: "Schermata copiata e salvata"
+captures.copied:
+  en: "Screenshot copied"
+  es: "Captura copiada"
+  gl: "Captura copiada"
+  it: "Schermata copiata"
+captures.saved:
   en: "Screenshot saved"
   es: "Captura guardada"
   gl: "Captura gardada"
   it: "Schermata salvata"
+captures.not_saved:
+  en: "The screenshot could not be saved"
+  es: "No se ha podido guardar la captura"
+  gl: "Non se puido gardar a captura"
+  it: "Non è stato possibile salvare la schermata"
+captures.where:
+  en: "%{size}, in %{folder}"
+  es: "%{size}, en %{folder}"
+  gl: "%{size}, en %{folder}"
+  it: "%{size}, in %{folder}"
+captures.open_in:
+  en: "Open in %{name}"
+  es: "Abrir en %{name}"
+  gl: "Abrir en %{name}"
+  it: "Apri in %{name}"
+captures.open:
+  en: "Open"
+  es: "Abrir"
+  gl: "Abrir"
+  it: "Apri"
+captures.show:
+  en: "Show in folder"
+  es: "Ver en la carpeta"
+  gl: "Ver no cartafol"
+  it: "Mostra nella cartella"
+captures.what:
+  en: "What to capture"
+  es: "Qué capturar"
+  gl: "Que capturar"
+  it: "Cosa catturare"
+captures.region:
+  en: "Region"
+  es: "Región"
+  gl: "Rexión"
+  it: "Area"
+captures.window:
+  en: "Window"
+  es: "Ventana"
+  gl: "Xanela"
+  it: "Finestra"
+captures.screen:
+  en: "Screen"
+  es: "Pantalla"
+  gl: "Pantalla"
+  it: "Schermo"
+captures.all:
+  en: "All screens"
+  es: "Todas"
+  gl: "Todas"
+  it: "Tutti"
+captures.pointer:
+  en: "Pointer"
+  es: "Puntero"
+  gl: "Punteiro"
+  it: "Puntatore"
+captures.no_wait:
+  en: "No delay"
+  es: "Sin espera"
+  gl: "Sen espera"
+  it: "Nessuna attesa"
+captures.wait:
+  en: "Delay %{seconds} s"
+  es: "Espera %{seconds} s"
+  gl: "Espera %{seconds} s"
+  it: "Attesa %{seconds} s"
+captures.cancel:
+  en: "Cancel (Esc)"
+  es: "Cancelar (Esc)"
+  gl: "Cancelar (Esc)"
+  it: "Annulla (Esc)"
+captures.tools:
+  en: "Screenshot"
+  es: "Captura"
+  gl: "Captura"
+  it: "Schermata"
+captures.rectangle:
+  en: "Rectangle"
+  es: "Rectángulo"
+  gl: "Rectángulo"
+  it: "Rettangolo"
+captures.arrow:
+  en: "Arrow"
+  es: "Flecha"
+  gl: "Frecha"
+  it: "Freccia"
+captures.pencil:
+  en: "Pencil"
+  es: "Lápiz"
+  gl: "Lapis"
+  it: "Matita"
+captures.text:
+  en: "Text"
+  es: "Texto"
+  gl: "Texto"
+  it: "Testo"
+captures.number:
+  en: "Number"
+  es: "Número"
+  gl: "Número"
+  it: "Numero"
+captures.blur:
+  en: "Blur"
+  es: "Difuminar"
+  gl: "Difuminar"
+  it: "Sfoca"
+captures.type:
+  en: "Type"
+  es: "Escribe"
+  gl: "Escribe"
+  it: "Scrivi"
+captures.red:
+  en: "Red"
+  es: "Rojo"
+  gl: "Vermello"
+  it: "Rosso"
+captures.yellow:
+  en: "Yellow"
+  es: "Amarillo"
+  gl: "Amarelo"
+  it: "Giallo"
+captures.indigo:
+  en: "Indigo"
+  es: "Índigo"
+  gl: "Índigo"
+  it: "Indaco"
+captures.white:
+  en: "White"
+  es: "Blanco"
+  gl: "Branco"
+  it: "Bianco"
+captures.undo:
+  en: "Undo"
+  es: "Deshacer"
+  gl: "Desfacer"
+  it: "Annulla l'ultima modifica"
+captures.save_as:
+  en: "Save as…"
+  es: "Guardar como…"
+  gl: "Gardar como…"
+  it: "Salva con nome…"
+captures.copy_and_save:
+  en: "Copy and save"
+  es: "Copiar y guardar"
+  gl: "Copiar e gardar"
+  it: "Copia e salva"
+captures.copy:
+  en: "Copy"
+  es: "Copiar"
+  gl: "Copiar"
+  it: "Copia"
+captures.save:
+  en: "Save"
+  es: "Guardar"
+  gl: "Gardar"
+  it: "Salva"
+captures.title:
+  en: "Screenshots"
+  es: "Capturas"
+  gl: "Capturas"
+  it: "Schermate"
+captures.settings.end:
+  en: "When finished"
+  es: "Al terminar"
+  gl: "Ao rematar"
+  it: "Al termine"
+captures.settings.enter:
+  en: "What Enter does"
+  es: "Qué se hace con Intro"
+  gl: "Que se fai con Intro"
+  it: "Cosa fa Invio"
+captures.settings.enter_about:
+  en: "Also two clicks inside the region"
+  es: "También con dos clics dentro de la región"
+  gl: "Tamén con dous clics dentro da rexión"
+  it: "Anche con due clic dentro l'area"
+captures.settings.only_copy:
+  en: "Only copy"
+  es: "Solo copiar"
+  gl: "Só copiar"
+  it: "Solo copiare"
+captures.settings.only_save:
+  en: "Only save"
+  es: "Solo guardar"
+  gl: "Só gardar"
+  it: "Solo salvare"
+captures.settings.at_once:
+  en: "Finish when the button is released"
+  es: "Terminar al soltar el ratón"
+  gl: "Rematar ao soltar o rato"
+  it: "Termina al rilascio del mouse"
+captures.settings.at_once_about:
+  en: "Without choosing or drawing anything else"
+  es: "Sin elegir nada más ni anotar"
+  gl: "Sen elixir nada máis nin anotar"
+  it: "Senza scegliere altro né annotare"
+captures.settings.folder:
+  en: "Folder"
+  es: "Carpeta"
+  gl: "Cartafol"
+  it: "Cartella"
+captures.settings.change:
+  en: "Change…"
+  es: "Cambiar…"
+  gl: "Cambiar…"
+  it: "Cambia…"
+captures.settings.content:
+  en: "What is in it"
+  es: "Qué sale"
+  gl: "Que sae"
+  it: "Cosa si vede"
+captures.settings.pointer:
+  en: "The mouse pointer"
+  es: "El puntero del ratón"
+  gl: "O punteiro do rato"
+  it: "Il puntatore del mouse"
+captures.settings.keys:
+  en: "Shortcuts"
+  es: "Atajos"
+  gl: "Atallos"
+  it: "Scorciatoie"
+captures.settings.note:
+  en: "The keys are changed in Keyboard shortcuts. With the session locked no screenshots are taken."
+  es: "Las teclas se cambian en Atajos de teclado. Con la sesión bloqueada no se hacen capturas."
+  gl: "As teclas cámbianse en Atallos de teclado. Coa sesión bloqueada non se fan capturas."
+  it: "I tasti si cambiano in Scorciatoie da tastiera. Con la sessione bloccata non si fanno schermate."

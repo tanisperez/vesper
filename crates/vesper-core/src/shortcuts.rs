@@ -35,6 +35,10 @@ pub enum Command {
     FullScreen,
     Close,
     Lock,
+    /// A picture of a part of the screen, that the user chooses.
+    CaptureRegion,
+    CaptureWindow,
+    /// A picture of the whole screen, without asking.
     Capture,
 }
 
@@ -53,7 +57,7 @@ impl Group {
 
 impl Command {
     /// In the order of the settings.
-    pub const ALL: [Command; 19] = [
+    pub const ALL: [Command; 21] = [
         Command::Menu,
         Command::Launcher,
         Command::App,
@@ -72,6 +76,8 @@ impl Command {
         Command::FullScreen,
         Command::Close,
         Command::Lock,
+        Command::CaptureRegion,
+        Command::CaptureWindow,
         Command::Capture,
     ];
 
@@ -96,6 +102,8 @@ impl Command {
             Command::FullScreen => "full_screen",
             Command::Close => "close",
             Command::Lock => "lock",
+            Command::CaptureRegion => "capture_region",
+            Command::CaptureWindow => "capture_window",
             Command::Capture => "capture",
         }
     }
@@ -122,7 +130,9 @@ impl Command {
             | Command::Center
             | Command::FullScreen
             | Command::Close => Group::Windows,
-            Command::Lock | Command::Capture => Group::Session,
+            Command::Lock | Command::CaptureRegion | Command::CaptureWindow | Command::Capture => {
+                Group::Session
+            }
         }
     }
 
@@ -163,6 +173,8 @@ impl Command {
             Command::FullScreen => &["Super+F11"],
             Command::Close => &["Super+q", "Alt+F4"],
             Command::Lock => &["Super+l"],
+            Command::CaptureRegion => &["Ctrl+Alt+s"],
+            Command::CaptureWindow => &["Alt+Print"],
             Command::Capture => &["Print"],
         }
     }

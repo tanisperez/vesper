@@ -9,6 +9,7 @@ use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Position, Shape, Sizes};
+use vesper_core::captures::{End, Wishes};
 use vesper_core::clips::Remember;
 use vesper_core::desktops::{self, INITIAL};
 use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
@@ -52,6 +53,8 @@ pub struct Settings {
     pub bar_sizes: Sizes,
     /// What is remembered of what is copied.
     pub clipboard: Remember,
+    /// The pictures of the screen.
+    pub captures: Wishes,
     /// How big everything is on a screen, as a percentage, by its key. The others have the usual one.
     pub scales: BTreeMap<String, u16>,
     /// The ids of the applications of the bar, in order.
@@ -83,6 +86,7 @@ impl Default for Settings {
             shape: Shape::default(),
             bar_sizes: Sizes::default(),
             clipboard: Remember::default(),
+            captures: Wishes::default(),
             scales: BTreeMap::new(),
             pinned: PINNED.map(str::to_string).to_vec(),
             start: PINNED
@@ -194,6 +198,26 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         }
         if old.after != new.after {
             set(table, "keep_after_session", new.after);
+        }
+    }
+    if old.captures != settings.captures
+        && let Some(table) = table(root, "captures")
+    {
+        let (old, new) = (&old.captures, &settings.captures);
+        if old.end != new.end {
+            set(table, "after", new.end.key());
+        }
+        if old.at_once != new.at_once {
+            set(table, "at_once", new.at_once);
+        }
+        if old.pointer != new.pointer {
+            set(table, "pointer", new.pointer);
+        }
+        if old.folder != new.folder {
+            match &new.folder {
+                Some(folder) => set(table, "folder", folder.as_str()),
+                None => drop(table.remove("folder")),
+            }
         }
     }
     if old.scales != settings.scales
@@ -407,6 +431,10 @@ fn parse(text: &str) -> Settings {
             .get("clipboard")
             .and_then(toml::Value::as_table)
             .map_or(defaults.clipboard, clipboard),
+        captures: table
+            .get("captures")
+            .and_then(toml::Value::as_table)
+            .map_or(defaults.captures, captures),
         scales: table
             .get("screens")
             .and_then(toml::Value::as_table)
@@ -445,6 +473,20 @@ fn clipboard(table: &toml::Table) -> Remember {
         pictures: switch("pictures").unwrap_or(usual.pictures),
         most: most.map_or(usual.most, |most| most.clamp(1, MOST) as usize),
         after: switch("keep_after_session").unwrap_or(usual.after),
+    }
+}
+
+fn captures(table: &toml::Table) -> Wishes {
+    let usual = Wishes::default();
+    let text = |key: &str| table.get(key).and_then(toml::Value::as_str);
+    let switch = |key: &str| table.get(key).and_then(toml::Value::as_bool);
+    Wishes {
+        end: text("after").and_then(End::parse).unwrap_or(usual.end),
+        at_once: switch("at_once").unwrap_or(usual.at_once),
+        folder: text("folder")
+            .filter(|folder| !folder.is_empty())
+            .map(str::to_string),
+        pointer: switch("pointer").unwrap_or(usual.pointer),
     }
 }
 
@@ -580,6 +622,11 @@ pinned = ["a", 1, "b"]
 pictures = false
 size = -4
 keep_after_session = 1
+[captures]
+after = "copy"
+at_once = "yes"
+folder = ""
+pointer = true
 [screens]
 old = 3
 "DEL U2723" = { scale = 125 }
@@ -613,6 +660,11 @@ mode = "saver"
                 pictures: false,
                 most: 1,
                 ..Remember::default()
+            },
+            captures: Wishes {
+                end: End::Copy,
+                pointer: true,
+                ..Wishes::default()
             },
             scales: BTreeMap::from([("DEL U2723".to_string(), 125)]),
             pinned: vec!["a".to_string(), "b".to_string()],
@@ -650,6 +702,12 @@ mode = "saver"
                 pictures: false,
                 most: 200,
                 after: true,
+            },
+            captures: Wishes {
+                end: End::Save,
+                at_once: true,
+                folder: Some("/a \"b\"/c".to_string()),
+                pointer: true,
             },
             scales: BTreeMap::from([("A \"b\" 1".to_string(), 150), ("c.d".to_string(), 100)]),
             energy: {

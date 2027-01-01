@@ -6,16 +6,15 @@ use std::rc::Rc;
 use gpui_kit::component::Theme;
 use gpui_kit::layer_shell::{KeyboardInteractivity, Layer};
 use gpui_kit::*;
-use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
 use vesper_core::desktops::{self, Change};
 use vesper_core::link::{Colors, Event, Press, Request};
 use vesper_core::shortcuts::Keys;
-use vesper_system::captures::{self, Texts};
 use vesper_system::desktop::{self, Desktop};
 use vesper_system::session::{self, Told};
 use vesper_system::{brightness, players, power};
 
+use crate::captures::Captures;
 use crate::energy::Keeper;
 use crate::state::settings::Settings;
 use crate::views::{
@@ -66,6 +65,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     let launcher = cx.new(|cx| Launcher::new(shared.clone(), cx));
     let history = clipboard::keep_history(shared.tasks.clone(), cx);
     let clips = cx.new(|_| ClipsWindow::new(shared.clone(), history));
+    let captures = cx.new(|_| Captures::default());
     tell_notices(&shared.notices, cx);
     let sound = shared.sound.clone();
     let power = shared.power.clone();
@@ -95,10 +95,21 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                 Event::Dim(on) => keeper.update(cx, |keeper, cx| keeper.dim(on, cx)),
                 Event::Unused => keeper.update(cx, Keeper::unused),
                 Event::Lid(lid) => keeper.update(cx, |keeper, cx| keeper.set_lid(lid, cx)),
-                Event::Captured { width, height } => captured((width, height), pixels, cx),
+                Event::Frozen {
+                    take,
+                    screens,
+                    windows,
+                } => {
+                    launcher.update(cx, Launcher::close);
+                    clips.update(cx, ClipsWindow::close);
+                    captures.update(cx, |captures, cx| {
+                        captures.freeze(take, screens, windows, pixels, cx);
+                    });
+                }
                 Event::Locked(locked) => {
                     launcher.update(cx, Launcher::close);
                     clips.update(cx, ClipsWindow::close);
+                    captures.update(cx, Captures::close);
                     keeper.update(cx, |keeper, _| keeper.set_locked(locked));
                     locked_now(locked, cx);
                 }
@@ -159,20 +170,6 @@ fn pressed(press: Press, sound: &Entity<Sound>, power: &Entity<Power>, cx: &mut 
         // It is of the settings of the energy.
         Press::Power => {}
     }
-}
-
-fn captured(size: (u32, u32), pixels: Vec<u8>, cx: &App) {
-    let texts = Texts {
-        folder: t!("captures.folder").into_owned(),
-        title: t!("captures.title").into_owned(),
-    };
-    let keeping = async move {
-        match captures::keep(&texts, size, pixels) {
-            Ok(file) => captures::tell(texts, file).await,
-            Err(error) => log::warn!("the picture of the screen is lost: {error}"),
-        }
-    };
-    cx.background_executor().spawn(keeping).detach();
 }
 
 /// Locks it when logind asks, and before the computer sleeps.
