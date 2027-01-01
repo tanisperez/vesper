@@ -233,6 +233,7 @@ impl Vesper {
         PointerConstraintsState::new::<Self>(&dh);
         PointerGesturesState::new::<Self>(&dh);
         SecurityContextState::new::<Self, _>(&dh, trusted);
+        crate::fixes::offer(&dh);
         let globals = Globals {
             _outputs: OutputManagerState::new_with_xdg_output::<Self>(&dh),
             _viewporter: ViewporterState::new::<Self>(&dh),

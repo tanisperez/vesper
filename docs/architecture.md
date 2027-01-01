@@ -89,6 +89,8 @@ that is not pinned is looked up once, in the background.
   gone. gpui would repeat for ever the key that closed it.
 - **The keys of the computer**, as the ones of the volume, go to the shell, which has those services. They work
   with the session locked too.
+- **Lists of protocols.** `fixes.rs` lets a program give back its `wl_registry`. Without it each one stays until the
+  program ends, and Vulkan asks for several each time that the shell opens a window.
 - **Pictures of the screen** for other programs, as `grim` or the portal, are in `capture.rs`. They draw the screen
   again, so with the session locked they have the lock.
 - **The session** (`session.rs`). On the screens of the computer it tells D-Bus and systemd where the display is,
