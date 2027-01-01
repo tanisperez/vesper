@@ -14,6 +14,8 @@ use vesper_core::clips::Remember;
 use vesper_core::desk::{Desk, IconSize, Order};
 use vesper_core::desktops::{self, INITIAL};
 use vesper_core::energy::{Energy, Field, Source, Value as Chosen};
+use vesper_core::fields::{Fields, Value as Plain};
+use vesper_core::input::Input;
 use vesper_core::magnify::Magnify;
 use vesper_core::motion::{Motion, Motions, Timed};
 use vesper_core::shortcuts::{Command, Keys, Shortcuts};
@@ -80,6 +82,8 @@ pub struct Settings {
     pub motions: Motions,
     /// How the icons of the bar grow under the pointer.
     pub magnify: Magnify,
+    /// The keyboard, the touchpad and the mouse.
+    pub input: Input,
 }
 
 impl Default for Settings {
@@ -114,6 +118,7 @@ impl Default for Settings {
             gesture: true,
             motions: Motions::default(),
             magnify: Magnify::default(),
+            input: Input::default(),
         }
     }
 }
@@ -333,12 +338,55 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             set(table, "icons_neighbours", i64::from(magnify.reach()));
         }
     }
+    edit_fields(root, &old.input, &settings.input);
     if old.shortcuts != settings.shortcuts
         && let Some(table) = table(root, "shortcuts")
     {
         edit_shortcuts(table, &old.shortcuts, &settings.shortcuts);
     }
     Ok(document.to_string())
+}
+
+/// The plain values that are not the ones of the file.
+fn edit_fields(root: &mut dyn TableLike, old: &impl Fields, new: &impl Fields) {
+    let changed = old.fields().into_iter().zip(new.fields());
+    let changed = changed.filter(|(old, new)| old != new);
+    for (_, ((name, key), value)) in changed {
+        let Some(table) = table(root, name) else {
+            continue;
+        };
+        match value {
+            Plain::Switch(on) => set(table, key, on),
+            Plain::Number(number) => set(table, key, number),
+            Plain::Text(text) => set(table, key, text),
+            Plain::List(values) => set(table, key, list(values.iter())),
+        }
+    }
+}
+
+/// The plain values of the file. A wrong one is as if it was not there.
+fn fields<T: Fields + Default>(table: &toml::Table) -> T {
+    let mut all = T::default();
+    for (place, _) in all.fields() {
+        let found = table.get(place.0).and_then(|table| table.get(place.1));
+        if let Some(value) = found.and_then(plain) {
+            all.set(place, &value);
+        }
+    }
+    all
+}
+
+fn plain(value: &toml::Value) -> Option<Plain> {
+    Some(match value {
+        toml::Value::Boolean(on) => Plain::Switch(*on),
+        toml::Value::Integer(number) => Plain::Number(*number),
+        toml::Value::String(text) => Plain::Text(text.clone()),
+        toml::Value::Array(values) => {
+            let values = values.iter().filter_map(toml::Value::as_str);
+            Plain::List(values.map(str::to_string).collect())
+        }
+        _ => return None,
+    })
 }
 
 /// What each source has is in a table of its own.
@@ -548,6 +596,7 @@ fn parse(text: &str) -> Settings {
             .get("animations")
             .and_then(toml::Value::as_table)
             .map_or(defaults.magnify, magnify),
+        input: fields(&table),
     }
 }
 
@@ -866,6 +915,14 @@ mode = "saver"
                 motions
             },
             magnify: Magnify::default().with_size(64).with_reach(3),
+            input: {
+                let mut input = Input::default();
+                input.keyboard.layouts = vec!["es(cat)".to_string(), "us".to_string()];
+                input.keyboard.delay = 250;
+                input.touchpad.tap = false;
+                input.mouse.size = vesper_core::input::PointerSize::Large;
+                input
+            },
             ..Settings::default()
         };
         for old in [

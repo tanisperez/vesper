@@ -68,6 +68,8 @@ pub struct Screens {
     connected: Vec<(crtc::Handle, connector::Info)>,
     shown: HashMap<crtc::Handle, Shown>,
     keyboards: Vec<Device>,
+    /// The keyboards too.
+    devices: Vec<Device>,
     /// Another session is on the screen.
     away: bool,
 }
@@ -115,6 +117,7 @@ pub fn start(state: &mut Vesper) -> Result<(), Failure> {
         connected: Vec::new(),
         shown: HashMap::new(),
         keyboards: Vec::new(),
+        devices: Vec::new(),
         away: false,
     })));
     state.look_at_screens();
@@ -385,6 +388,7 @@ impl Vesper {
             .seat
             .get_keyboard()
             .map(|keyboard| keyboard.led_state());
+        let input = self.input.clone();
         let Some(screens) = self.screens() else {
             return;
         };
@@ -396,15 +400,12 @@ impl Vesper {
                     }
                     screens.keyboards.push(device.clone());
                 }
-                // A touchpad does what the ones of the other desktops do.
-                if device.config_tap_finger_count() > 0 {
-                    let _ = device.config_tap_set_enabled(true);
-                    let _ = device.config_scroll_set_natural_scroll_enabled(true);
-                    let _ = device.config_dwt_set_enabled(true);
-                }
+                crate::devices::set_up(device, &input);
+                screens.devices.push(device.clone());
             }
             InputEvent::DeviceRemoved { device } => {
-                screens.keyboards.retain(|other| other != device)
+                screens.keyboards.retain(|other| other != device);
+                screens.devices.retain(|other| other != device);
             }
             _ => {}
         }
@@ -503,6 +504,12 @@ impl Screens {
     pub fn change_terminal(&mut self, number: i32) {
         if let Err(error) = self.session.change_vt(number) {
             log::warn!("could not go to the terminal {number}: {error}");
+        }
+    }
+
+    pub fn set_devices_up(&mut self, input: &vesper_core::input::Input) {
+        for device in &mut self.devices {
+            crate::devices::set_up(device, input);
         }
     }
 

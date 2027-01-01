@@ -177,8 +177,15 @@ pub struct Layout {
 
 /// The one of the environment, or the one of the whole computer.
 pub fn layout() -> Layout {
-    if std::env::var_os("XKB_DEFAULT_LAYOUT").is_some() {
-        return Layout::default();
+    let set = |name: &str| std::env::var(name).unwrap_or_default();
+    let own = set("XKB_DEFAULT_LAYOUT");
+    if !own.is_empty() {
+        return Layout {
+            layout: own,
+            variant: set("XKB_DEFAULT_VARIANT"),
+            model: set("XKB_DEFAULT_MODEL"),
+            options: set("XKB_DEFAULT_OPTIONS"),
+        };
     }
     let read = |path| fs::read_to_string(path).unwrap_or_default();
     from_x11(&read("/etc/X11/xorg.conf.d/00-keyboard.conf"))

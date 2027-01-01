@@ -192,6 +192,8 @@ impl Pager {
 /// An icon of the system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
+    /// Its layout, when there are several.
+    Keyboard,
     Wifi,
     Bluetooth,
     Sound,
@@ -200,7 +202,8 @@ pub enum Part {
 }
 
 impl Part {
-    pub const ALL: [Part; 5] = [
+    pub const ALL: [Part; 6] = [
+        Part::Keyboard,
         Part::Wifi,
         Part::Bluetooth,
         Part::Sound,
@@ -217,6 +220,7 @@ impl Part {
     /// Its value in the settings file.
     pub fn key(self) -> &'static str {
         match self {
+            Part::Keyboard => "keyboard",
             Part::Wifi => "wifi",
             Part::Bluetooth => "bluetooth",
             Part::Sound => "sound",
@@ -333,21 +337,31 @@ mod tests {
         let mut parts = Parts::default();
         parts.relocate(Part::Wifi, 2);
         let order = |parts: &Parts| parts.order().map(Part::key).join(" ");
-        assert_eq!(order(&parts), "bluetooth sound wifi battery notices");
+        assert_eq!(
+            order(&parts),
+            "keyboard bluetooth wifi sound battery notices"
+        );
         parts.relocate(Part::Notices, 0);
-        assert_eq!(order(&parts), "notices bluetooth sound wifi battery");
+        assert_eq!(
+            order(&parts),
+            "notices keyboard bluetooth wifi sound battery"
+        );
         parts.relocate(Part::Sound, 99);
-        assert_eq!(order(&parts), "notices bluetooth wifi battery sound");
+        assert_eq!(
+            order(&parts),
+            "notices keyboard bluetooth wifi battery sound"
+        );
         parts.show(Part::Wifi, false);
         assert!(!parts.shows(Part::Wifi));
-        assert_eq!(parts.shown().count(), 4);
+        assert_eq!(parts.shown().count(), 5);
     }
 
     #[test]
     fn the_icons_that_are_not_named_go_last() {
         let (bell, sound) = (Part::Notices, Part::Sound);
         let parts = Parts::new(&[bell, sound, bell], &[Part::Battery]);
-        let order = [bell, sound, Part::Wifi, Part::Bluetooth, Part::Battery];
+        let (wifi, bluetooth) = (Part::Wifi, Part::Bluetooth);
+        let order = [bell, sound, Part::Keyboard, wifi, bluetooth, Part::Battery];
         assert_eq!(parts.order(), order);
         assert_eq!(parts.hidden().collect::<Vec<_>>(), [Part::Battery]);
         let again = Parts::new(&parts.order(), &[Part::Battery]);

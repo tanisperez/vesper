@@ -1,0 +1,123 @@
+_version: 2
+
+# The page of the mouse and the touchpad.
+pointers.title:
+  en: "Mouse and touchpad"
+  es: "Ratón y touchpad"
+  gl: "Rato e touchpad"
+  it: "Mouse e touchpad"
+pointers.about:
+  en: "Speed, scrolling, taps and the size of the pointer"
+  es: "Velocidad, desplazamiento, toques y tamaño del puntero"
+  gl: "Velocidade, desprazamento, toques e tamaño do punteiro"
+  it: "Velocità, scorrimento, tocchi e dimensione del puntatore"
+pointers.touchpad:
+  en: "Touchpad"
+  es: "Touchpad"
+  gl: "Touchpad"
+  it: "Touchpad"
+pointers.tap:
+  en: "Tap to click"
+  es: "Tocar para hacer clic"
+  gl: "Tocar para facer clic"
+  it: "Toccare per fare clic"
+pointers.natural:
+  en: "Natural scrolling"
+  es: "Desplazamiento natural"
+  gl: "Desprazamento natural"
+  it: "Scorrimento naturale"
+pointers.natural_about:
+  en: "The content follows the fingers"
+  es: "El contenido sigue a los dedos"
+  gl: "O contido segue os dedos"
+  it: "Il contenuto segue le dita"
+pointers.right_click:
+  en: "Right click"
+  es: "Clic derecho"
+  gl: "Clic dereito"
+  it: "Clic destro"
+pointers.two_fingers:
+  en: "With two fingers"
+  es: "Con dos dedos"
+  gl: "Con dous dedos"
+  it: "Con due dita"
+pointers.corner:
+  en: "Bottom right corner"
+  es: "Esquina inferior derecha"
+  gl: "Esquina inferior dereita"
+  it: "Angolo in basso a destra"
+pointers.speed:
+  en: "Speed"
+  es: "Velocidad"
+  gl: "Velocidade"
+  it: "Velocità"
+pointers.while_typing:
+  en: "Turn it off while typing"
+  es: "Apagarlo al escribir"
+  gl: "Apagalo ao escribir"
+  it: "Disattivarlo durante la scrittura"
+pointers.with_mouse:
+  en: "Turn it off with a mouse connected"
+  es: "Apagarlo con un ratón conectado"
+  gl: "Apagalo cun rato conectado"
+  it: "Disattivarlo con un mouse collegato"
+pointers.fingers:
+  en: "Gestures with three fingers"
+  es: "Gestos con tres dedos"
+  gl: "Xestos con tres dedos"
+  it: "Gesti con tre dita"
+pointers.sideways:
+  en: "Change of desktop"
+  es: "Cambiar de escritorio"
+  gl: "Cambiar de escritorio"
+  it: "Cambiare scrivania"
+pointers.sideways_about:
+  en: "Moving them sideways"
+  es: "Al moverlos a los lados"
+  gl: "Ao movelos aos lados"
+  it: "Muovendole di lato"
+pointers.mouse:
+  en: "Mouse"
+  es: "Ratón"
+  gl: "Rato"
+  it: "Mouse"
+pointers.acceleration:
+  en: "Acceleration"
+  es: "Aceleración"
+  gl: "Aceleración"
+  it: "Accelerazione"
+pointers.button:
+  en: "Main button"
+  es: "Botón principal"
+  gl: "Botón principal"
+  it: "Pulsante principale"
+pointers.left:
+  en: "Left"
+  es: "Izquierdo"
+  gl: "Esquerdo"
+  it: "Sinistro"
+pointers.right:
+  en: "Right"
+  es: "Derecho"
+  gl: "Dereito"
+  it: "Destro"
+pointers.size:
+  en: "Size of the pointer"
+  es: "Tamaño del puntero"
+  gl: "Tamaño do punteiro"
+  it: "Dimensione del puntatore"
+pointers.normal:
+  en: "Normal"
+  es: "Normal"
+  gl: "Normal"
+  it: "Normale"
+pointers.large:
+  en: "Large"
+  es: "Grande"
+  gl: "Grande"
+  it: "Grande"
+pointers.huge:
+  en: "Very large"
+  es: "Muy grande"
+  gl: "Moi grande"
+  it: "Molto grande"

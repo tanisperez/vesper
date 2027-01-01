@@ -147,7 +147,7 @@ impl Vesper {
         };
         let program = child.id();
         self.lock.program = Some(program);
-        let keyboard = crate::keys::layout().layout;
+        let keyboard = crate::devices::layout(&self.input.keyboard).layout;
         self.lock.link.tell(Event::Keyboard(keyboard));
         let waiting = self.lock.waiting.clone();
         self.lock.link.tell(Event::Waiting(waiting));

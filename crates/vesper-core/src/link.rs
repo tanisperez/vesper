@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::captures::Take;
 use crate::desktops::Named;
 use crate::energy::{Lid, Times};
+use crate::input::Input;
 use crate::layout::Area;
 use crate::motion::Motions;
 use crate::screens::Screen;
@@ -67,6 +68,8 @@ pub enum Event {
     Screens(Vec<Screen>),
     /// The windows that are not minimized, of all the desktops. Each one is over the ones before it.
     Lying(Vec<Lying>),
+    /// The layouts of the keyboard, as `es` or `es(cat)`, and the place of the one in use.
+    Layouts(Vec<String>, usize),
     /// The session was locked, or it is not anymore.
     Locked(bool),
     /// For the lock: the notices that wait.
@@ -183,6 +186,10 @@ pub enum Request {
     Motions(Motions),
     /// Whether three fingers sideways change of desktop.
     Gesture(bool),
+    /// How the keyboard, the touchpad and the mouse behave.
+    Input(Input),
+    /// Uses the layout of the keyboard in that place.
+    Layout(usize),
     /// Where the applications are in the bar of the screen with that corner.
     Icons {
         screen: (i32, i32),

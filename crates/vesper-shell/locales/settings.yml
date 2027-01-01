@@ -336,3 +336,49 @@ settings.scale_note:
   es: "Cada pantalla recuerda el suyo. Los programas de X11 se dibujan al 100 % y se amplían, así que pueden verse algo borrosos."
   gl: "Cada pantalla lembra o seu. Os programas de X11 debúxanse ao 100 % e amplíanse, así que poden verse algo borrosos."
   it: "Ogni schermo ricorda la sua. I programmi X11 sono disegnati al 100% e ingranditi, quindi possono apparire un po' sfocati."
+settings.part_keyboard:
+  en: "Keyboard layout"
+  es: "Distribución del teclado"
+  gl: "Distribución do teclado"
+  it: "Disposizione della tastiera"
+# The groups of the pages.
+settings.group_connections:
+  en: "Connections"
+  es: "Conexiones"
+  gl: "Conexións"
+  it: "Connessioni"
+settings.group_computer:
+  en: "Computer"
+  es: "Equipo"
+  gl: "Equipo"
+  it: "Computer"
+settings.group_looks:
+  en: "Looks"
+  es: "Aspecto"
+  gl: "Aspecto"
+  it: "Aspetto"
+settings.group_applications:
+  en: "Applications"
+  es: "Aplicaciones"
+  gl: "Aplicacións"
+  it: "Applicazioni"
+settings.group_use:
+  en: "Use"
+  es: "Uso"
+  gl: "Uso"
+  it: "Uso"
+settings.group_system:
+  en: "System"
+  es: "Sistema"
+  gl: "Sistema"
+  it: "Sistema"
+settings.search:
+  en: "Search"
+  es: "Buscar"
+  gl: "Buscar"
+  it: "Cerca"
+settings.search_nothing:
+  en: "No page has it"
+  es: "Ninguna página lo tiene"
+  gl: "Ningunha páxina o ten"
+  it: "Nessuna pagina lo contiene"

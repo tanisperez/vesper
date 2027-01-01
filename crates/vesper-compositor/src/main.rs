@@ -6,6 +6,7 @@ mod backend;
 mod capture;
 mod choosing;
 mod cursor;
+mod devices;
 mod fixes;
 mod focus;
 mod grabs;

@@ -53,6 +53,7 @@ fn name(command: Command) -> String {
         Command::FullScreen => t!("shortcuts.full_screen"),
         Command::Close => t!("shortcuts.close"),
         Command::Lock => t!("shortcuts.lock"),
+        Command::Layout => t!("shortcuts.keyboard_layout"),
         Command::CaptureRegion => t!("shortcuts.capture_region"),
         Command::CaptureWindow => t!("shortcuts.capture_window"),
         Command::Capture => t!("shortcuts.capture"),

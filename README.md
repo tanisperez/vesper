@@ -38,6 +38,7 @@ In KDE Plasma the notifications are still the ones of Plasma, and the bell does 
 | Super+E | The file explorer, Hórreo |
 | Super+V | What was copied lately: texts, pictures and files. Enter pastes the selected one |
 | Super+L | Lock the session |
+| Super+Space | The next layout of the keyboard |
 | Super+Shift+S | A picture of a region of the screen, to choose, move and draw over it. Enter copies and saves it, and Ctrl+C only copies it |
 | Alt+Print | A picture of a window |
 | Print | A picture of the whole screen, without asking |
@@ -106,7 +107,7 @@ shape = "full"           # full, floating
 height = 44              # 36 to 72 pixels. 64 in a floating bar
 icon_size = 24           # 16 to 56. The bar grows when they do not fit. 42 in a floating bar
 desktops = "pictures"    # pictures, squares, numbers, dots, one
-icons = ["wifi", "bluetooth", "sound", "battery", "notices"]  # of the system, in their order
+icons = ["keyboard", "wifi", "bluetooth", "sound", "battery", "notices"]  # of the system, in their order
 hidden_icons = []
 date = true              # in the clock
 seconds = false          # the bar then wakes once a second
@@ -131,6 +132,31 @@ folder = "/home/me/Pictures/Work"  # if not, Screenshots, in the one of the pict
 
 [screens."DEL DELL U2723 ABC"]   # the page of the screens writes the name of each one
 scale = 125              # 100, 125, 150, 175, 200, as long as enough fits
+
+[keyboard]
+layouts = ["es", "us(intl)"]  # up to four, as XKB calls them. If not, the ones of the computer
+repeat = true
+delay = 400              # 150 to 1000 ms before it repeats
+rate = 30                # 5 to 60 times in a second
+num_lock = false         # when the session starts
+caps_lock = "caps"       # caps, escape, control, nothing
+compose = "none"         # none, right_control, menu
+
+[touchpad]
+enabled = true
+tap = true
+natural_scroll = true
+right_click = "two_fingers"  # two_fingers, corner
+speed = 50               # 0 to 100, and 50 is the usual one
+off_while_typing = true
+off_with_mouse = false
+
+[mouse]
+speed = 50
+acceleration = true
+natural_scroll = false
+left_handed = false
+pointer_size = "normal"  # normal, large, huge
 
 [power]
 low_level = 20           # the percentage where the battery is low
@@ -172,7 +198,7 @@ lock = "Super+l"
 close = ["Super+q", "Alt+F4"]
 ```
 
-`files`, `captures`, `desktops`, `animations` (but for the icons of the bar) and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
+`files`, `captures`, `keyboard`, `touchpad`, `mouse`, `desktops`, `animations` (but for the icons of the bar) and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
 list, or none with an empty one. The ones that are not there keep their first keys.
 
 `power` only counts in the session of Vesper. In another desktop, its own settings do.

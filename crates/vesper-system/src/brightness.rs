@@ -55,6 +55,53 @@ pub(crate) async fn set(bus: &Bus, percent: u8) -> zbus::Result<()> {
     bus.call(SESSION, "SetBrightness", &body).await.map(drop)
 }
 
+const KEYS: &str = "/sys/class/leds";
+
+/// The light of the keys, in percentages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyLight {
+    pub now: u8,
+    /// Most keyboards only have two or three lights.
+    pub step: u8,
+}
+
+/// `None` when the keys have no light. It reads files.
+pub fn keys() -> Option<KeyLight> {
+    let keys = lit_keys(Path::new(KEYS))?;
+    let (now, max) = (
+        number(&keys, "brightness")?,
+        number(&keys, "max_brightness")?,
+    );
+    Some(KeyLight {
+        now: percent(now, max),
+        step: percent(1, max).max(1),
+    })
+}
+
+/// Zero turns it off.
+pub(crate) async fn set_keys(bus: &Bus, percent: u8) -> zbus::Result<()> {
+    let Some(keys) = lit_keys(Path::new(KEYS)) else {
+        return Ok(());
+    };
+    let name = keys.file_name().unwrap_or_default().to_string_lossy();
+    let max = number(&keys, "max_brightness").unwrap_or_default();
+    let light = f64::from(max) * f64::from(percent.min(100)) / 100.0;
+    let body = ("leds", name.as_ref(), light.round() as u32);
+    bus.call(SESSION, "SetBrightness", &body).await.map(drop)
+}
+
+/// The kernel calls them `<maker>::kbd_backlight`.
+fn lit_keys(lights: &Path) -> Option<PathBuf> {
+    let lights = fs::read_dir(lights).ok()?.flatten();
+    let mut keys = lights.filter(|light| {
+        light
+            .file_name()
+            .to_string_lossy()
+            .ends_with(":kbd_backlight")
+    });
+    keys.next().map(|keys| keys.path())
+}
+
 /// Tells the light of now, and then each time that anybody changes it. It ends when no screen has it.
 pub async fn follow(changes: Sender<u8>) {
     if let Some(screen) = screen(Path::new(SCREENS))

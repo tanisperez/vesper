@@ -39,6 +39,8 @@ pub enum Request {
     Mode(Mode),
     /// The light of the screen, from 0 to 100.
     Brightness(u8),
+    /// The light of the keys, from 0 to 100.
+    KeyLight(u8),
     /// The battery stops charging there. The administrator has to say yes.
     Limit(u8),
 }
@@ -90,6 +92,7 @@ pub async fn run(requests: Receiver<Request>, states: Sender<Power>) {
                         bus.set(MODES, "ActiveProfile", name).await
                     }
                     Request::Brightness(percent) => brightness::set(&bus, percent).await,
+                    Request::KeyLight(percent) => brightness::set_keys(&bus, percent).await,
                     Request::Limit(percent) => {
                         let nudge = nudge.clone();
                         // The user may take their time with the password.

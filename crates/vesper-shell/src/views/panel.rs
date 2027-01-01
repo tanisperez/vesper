@@ -23,6 +23,8 @@ pub enum Kind {
     Sound,
     Battery,
     Calendar,
+    /// Not a panel: its button changes the layout.
+    Keyboard,
     Notices,
     /// The ones of the right button, which have no button of their own.
     Menu,

@@ -17,6 +17,7 @@ use vesper_system::session::Request;
 use super::settings::{self, Page};
 use super::start::{self, Start};
 use super::{FILES, Shared, Tasks, finder, panel, tasks};
+use crate::clipboard;
 use crate::state::finder::Row;
 use crate::state::launcher::{Item, Line, List, Named, Sources, Title};
 use crate::state::locale;
@@ -24,7 +25,6 @@ use crate::state::settings::Settings;
 use crate::state::taskbar::Shortcut;
 use crate::state::uses;
 use crate::theme::metrics;
-use crate::{clipboard, desktop};
 
 const NAMESPACE: &str = "vesper-launcher";
 /// The actions that show before searching: lock, suspend and turn off.
@@ -181,11 +181,7 @@ impl LauncherView {
         let Shared { start, tasks, .. } = shared;
         cx.observe(&start, |this, _, cx| this.find_again(cx))
             .detach();
-        let vesper = desktop::is_vesper(cx);
-        let pages = Page::ALL.into_iter();
-        let pages: Vec<Page> = pages
-            .filter(|page| vesper || !page.only_in_vesper())
-            .collect();
+        let pages: Vec<Page> = Page::all(cx).collect();
         let mut actions: Vec<Request> = start::session_actions(cx).collect();
         actions.sort_by_key(|request| !FIRST_ACTIONS.contains(request));
         if leaving {

@@ -201,6 +201,7 @@ impl Vesper {
                 }
             },
         );
+        self.follow_layout();
         for action in [self.keys.then.take(), action.flatten()]
             .into_iter()
             .flatten()
@@ -252,6 +253,7 @@ impl Vesper {
             (Command::Files, _) => self.link.tell(Told::Files),
             (Command::Clipboard, _) => self.link.tell(Told::Clipboard),
             (Command::Lock, _) => self.lock(),
+            (Command::Layout, _) => self.use_layout(None),
             (Command::Capture, _) => self.freeze(Take::Screen),
             (Command::CaptureRegion, _) => self.freeze(Take::Region),
             (Command::CaptureWindow, _) => self.freeze(Take::Window),

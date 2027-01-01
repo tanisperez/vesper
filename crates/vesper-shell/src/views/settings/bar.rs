@@ -35,6 +35,7 @@ impl Render for Taken {
 
 fn name(part: Part) -> String {
     match part {
+        Part::Keyboard => t!("settings.part_keyboard"),
         Part::Wifi => t!("settings.part_wifi"),
         Part::Bluetooth => t!("settings.part_bluetooth"),
         Part::Sound => t!("settings.part_sound"),
@@ -46,6 +47,7 @@ fn name(part: Part) -> String {
 
 fn icon(part: Part) -> IconName {
     match part {
+        Part::Keyboard => IconName::Keyboard,
         Part::Wifi => IconName::Wifi,
         Part::Bluetooth => IconName::Bluetooth,
         Part::Sound => IconName::Volume2,

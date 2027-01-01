@@ -131,6 +131,11 @@ bar.muted:
   es: "Sonido: silenciado"
   gl: "Son: silenciado"
   it: "Audio: silenziato"
+bar.keyboard:
+  en: "Keyboard: %{name}"
+  es: "Teclado: %{name}"
+  gl: "Teclado: %{name}"
+  it: "Tastiera: %{name}"
 bar.wifi:
   en: "Wi-Fi: %{name}"
   es: "Wi-Fi: %{name}"

@@ -106,6 +106,9 @@ that is not pinned is looked up once, in the background.
 - **The shortcuts** are in `vesper_core::shortcuts`: each command, its first keys and which ones it accepts. The shell
   sends the ones of the settings. While the user chooses new ones, the compositor gives the keys to the shell and to no
   program (`Request::Listen`).
+- **The keyboard, the touchpads and the mice** (`devices.rs`) are as the shell says (`Request::Input`), and before that
+  as they usually are. A device that is connected later is set up in the same way. The compositor tells the shell which
+  layouts there are and the one in use (`Event::Layouts`), which the keys of the keyboard itself may change too.
 - **The last menu of the bar** gives the keyboard back to the window in use as it closes, and not when its surface is
   gone. gpui would repeat for ever the key that closed it.
 - **The keys of the computer**, as the ones of the volume, go to the shell, which has those services. They work
@@ -348,6 +351,11 @@ The sliders of the sizes use `live::try_out`, which applies them and writes noth
 
 The window of the settings is a normal window of the same process, with an `app_id` of its own, so the bar shows it
 as an application.
+
+A part of the settings that only has plain values, as the ones of the keyboard, says which ones they are with
+`vesper_core::fields::Fields`, and the file is read and written from there. Its rows are in `settings/controls.rs`: a
+switch, a `Choice` and a `Dial`, which read their value from the settings and write it there. The pages are in groups,
+and the search of the window looks in the texts that each page names in `Page::words`.
 
 What the compositor needs of them is sent with `desktop::tell`, when the shell starts and each time it is another.
 

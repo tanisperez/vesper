@@ -143,6 +143,11 @@ shortcuts.lock:
   es: "Bloquear"
   gl: "Bloquear"
   it: "Blocca"
+shortcuts.keyboard_layout:
+  en: "Next keyboard layout"
+  es: "Cambiar de distribución"
+  gl: "Cambiar de distribución"
+  it: "Cambia disposizione"
 shortcuts.capture_region:
   en: "Picture of a region"
   es: "Captura de una región"

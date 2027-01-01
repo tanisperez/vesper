@@ -50,6 +50,18 @@ pub fn windows_on(place: usize, screen: Area, cx: &App) -> Vec<(f32, f32, f32, f
         .collect()
 }
 
+/// The layouts of the keyboard, and the place of the one in use.
+#[derive(Default)]
+pub struct Layouts(pub Vec<String>, pub usize);
+
+impl Global for Layouts {}
+
+/// None in another desktop.
+pub fn layouts(cx: &App) -> (&[String], usize) {
+    let known = cx.try_global::<Layouts>();
+    known.map_or((&[], 0), |known| (known.0.as_slice(), known.1))
+}
+
 pub fn is_vesper(cx: &App) -> bool {
     cx.has_global::<Link>()
 }
@@ -71,6 +83,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     );
     tell(|settings| Request::Motions(settings.motions), cx);
     tell(|settings| Request::Gesture(settings.gesture), cx);
+    tell(|settings| Request::Input(settings.input.clone()), cx);
     ask(
         &Request::Desktops(desktops::same(&cx.global::<Settings>().desktops)),
         cx,
@@ -136,6 +149,10 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                     captures.update(cx, Captures::close);
                     keeper.update(cx, |keeper, _| keeper.set_locked(locked));
                     locked_now(locked, cx);
+                }
+                Event::Layouts(layouts, used) => {
+                    cx.set_global(Layouts(layouts, used));
+                    cx.refresh_windows();
                 }
                 Event::Lying(windows) => cx.set_global(Lying(windows)),
                 // They are for the lock.

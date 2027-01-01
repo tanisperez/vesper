@@ -65,6 +65,12 @@ impl Backend {
         }
     }
 
+    pub fn set_devices_up(&mut self, input: &vesper_core::input::Input) {
+        if let Backend::Screens(screens) = self {
+            screens.set_devices_up(input);
+        }
+    }
+
     pub fn lights(&mut self, leds: LedState) {
         if let Backend::Screens(screens) = self {
             screens.lights(leds);

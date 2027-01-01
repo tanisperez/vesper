@@ -108,17 +108,18 @@ copied, and not with the pinned ones over it. Deleting everything is apart from 
 
 | Part | Size | Style |
 | --- | --- | --- |
-| Window | 960 x 700 px, title bar of 40 px | `bg`, telaio's title bar |
-| Pages | 216 px, rows of 30 px | `surface`. The open one, `accent_text` over `accent_subtle` |
+| Window | 1000 x 740 px, title bar of 40 px | `bg`, telaio's title bar |
+| Pages | 216 px, a search of 30 px over them, groups with a title of 11 px, rows of 30 px | `surface`. The open one, `accent_text` over `accent_subtle` |
 | Theme and mode | Three cards side by side | telaio's `ThemePicker` and `ThemeCard`, as in the other applications |
 | Size of a screen | A title of 12 px with its name and its pixels, and a row with the sizes as segments. Only the ones where 1024 x 600 still fit | The description says how much fits |
 | Sizes of the bar | Sliders of 210 px with their number. What is not an application grows with the height, and is never smaller than in a bar of 44 px | As the other rows |
 | Shape of the bar | Cards with a small screen of 124 px, which follows the position | 2 px of `accent` around the chosen one |
 | Row | 56 px at least, together in a box of radius 10 | `raised` with `border` |
-
 | Ways to show the desktops | Cards with a sample of 56 px | As the ones of the shape |
 | Icons of the system | Rows of 43 px with a switch, which are dragged by their grip | The one that moves, over `accent_subtle`. What the computer does not have is not shown |
 | Desktops | Rows of 48 px that are dragged by their grip, field of 280 px | The one in use, its number in `accent_text` over `accent_subtle` |
+| Layouts of the keyboard | Rows of 43 px that are dragged by their grip. A list with a search adds one | The one in use, a mark of `accent_text` over `accent_subtle` |
+| Number of a row | A slider of 210 px and the number with its unit, in `fg_muted` | It is written when it is let go |
 | Animations | In each row, telaio's `NumberStepper` and a switch. The ones of the windows only in Vesper | A switch over all of them |
 | Shortcuts | Rows of 34 px, keys of 20 px | While it waits for the keys, a box of `accent`. Keys that are taken, `danger_subtle` under the row |
 | Clipboard | A switch or a list of 100 px in each row | The button over them leaves what is pinned |

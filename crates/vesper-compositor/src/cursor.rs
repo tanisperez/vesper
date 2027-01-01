@@ -14,7 +14,9 @@ type Picture = (MemoryRenderBuffer, Point<i32, Logical>);
 
 pub struct Cursors {
     theme: CursorTheme,
+    /// The one of the computer, and how many times as big it is.
     size: i32,
+    times: f32,
     known: HashMap<(CursorIcon, i32), Option<Picture>>,
 }
 
@@ -29,13 +31,24 @@ impl Cursors {
         Self {
             theme: CursorTheme::load(&name),
             size: size.unwrap_or(SIZE).clamp(8, 256),
+            times: 1.0,
             known: HashMap::new(),
         }
     }
 
+    pub fn grow(&mut self, times: f32) {
+        self.times = times;
+        self.known.clear();
+    }
+
+    fn pixels(&self) -> i32 {
+        (self.size as f32 * self.times).round() as i32
+    }
+
     /// The picture for a scale, and its point. The ones that move stay still, so the desktop can sleep.
     pub fn picture(&mut self, icon: CursorIcon, scale: i32) -> Option<&Picture> {
-        let (theme, size) = (&self.theme, self.size);
+        let size = self.pixels();
+        let theme = &self.theme;
         let found = self.known.entry((icon, scale)).or_insert_with(|| {
             let names = [icon.name()]
                 .into_iter()
@@ -52,7 +65,7 @@ impl Cursors {
     pub fn plain(&self) -> Option<Image> {
         ["default", "left_ptr"]
             .iter()
-            .find_map(|name| read(&self.theme, name, self.size))
+            .find_map(|name| read(&self.theme, name, self.pixels()))
     }
 }
 

@@ -3,9 +3,12 @@
 mod bar;
 mod captures;
 mod clips;
+mod controls;
 mod desktops;
 mod energy;
+mod keyboard;
 mod motions;
+mod pointers;
 mod scales;
 mod shortcuts;
 mod sizes;
@@ -13,6 +16,7 @@ mod sizes;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{Icon, Root, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -27,7 +31,10 @@ use telaio_ui::components::{
 };
 use telaio_ui::{PaletteExt as _, ThemeChoice};
 use vesper_core::bar::{Position, Shape};
+use vesper_core::search;
 use vesper_system::applications::Application;
+
+use super::field;
 
 use self::desktops::Desktops;
 use self::shortcuts::Keyboard;
@@ -50,46 +57,62 @@ impl Global for Opened {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
+    Screens,
+    Keyboard,
+    Pointers,
+    Power,
     Appearance,
     Bar,
-    Screens,
     Desktops,
     Motions,
     Shortcuts,
     Clipboard,
     Captures,
-    Power,
 }
 
+/// The pages together by what they are about.
+const GROUPS: [(&str, &[Page]); 3] = [
+    (
+        "settings.group_computer",
+        &[Page::Screens, Page::Keyboard, Page::Pointers, Page::Power],
+    ),
+    (
+        "settings.group_looks",
+        &[Page::Appearance, Page::Bar, Page::Desktops, Page::Motions],
+    ),
+    (
+        "settings.group_use",
+        &[Page::Shortcuts, Page::Clipboard, Page::Captures],
+    ),
+];
+
 impl Page {
-    pub const ALL: [Page; 9] = [
-        Page::Appearance,
-        Page::Bar,
-        Page::Screens,
-        Page::Desktops,
-        Page::Motions,
-        Page::Shortcuts,
-        Page::Clipboard,
-        Page::Captures,
-        Page::Power,
-    ];
+    /// The ones of this desktop, in the order of the window.
+    pub fn all(cx: &App) -> impl Iterator<Item = Page> + use<> {
+        let vesper = desktop::is_vesper(cx);
+        let pages = GROUPS.into_iter().flat_map(|(_, pages)| pages);
+        let pages = pages.copied();
+        pages.filter(move |page| vesper || !page.only_in_vesper())
+    }
 
     /// What only the compositor of Vesper does.
-    pub fn only_in_vesper(self) -> bool {
+    fn only_in_vesper(self) -> bool {
         !matches!(self, Page::Appearance | Page::Bar | Page::Motions)
     }
 
     pub fn name(self) -> String {
         match self {
+            Page::Screens => t!("settings.screens"),
+            Page::Keyboard => t!("keyboard.title"),
+            Page::Pointers => t!("pointers.title"),
+            Page::Power => t!("settings.power"),
             Page::Appearance => t!("settings.appearance"),
             Page::Bar => t!("settings.bar"),
-            Page::Screens => t!("settings.screens"),
             Page::Desktops => t!("settings.desktops"),
             Page::Motions => t!("motions.title"),
             Page::Shortcuts => t!("shortcuts.title"),
             Page::Clipboard => t!("clipboard.title"),
             Page::Captures => t!("captures.title"),
-            Page::Power => t!("settings.power"),
         }
         .into_owned()
     }
@@ -97,31 +120,89 @@ impl Page {
     /// What it has, in a few words.
     pub fn about(self) -> String {
         match self {
+            Page::Screens => t!("launcher.about_screens"),
+            Page::Keyboard => t!("keyboard.about"),
+            Page::Pointers => t!("pointers.about"),
+            Page::Power => t!("launcher.about_power"),
             Page::Appearance => t!("launcher.about_appearance"),
             Page::Bar => t!("launcher.about_bar"),
-            Page::Screens => t!("launcher.about_screens"),
             Page::Desktops => t!("launcher.about_desktops"),
             Page::Motions => t!("launcher.about_motions"),
             Page::Shortcuts => t!("launcher.about_shortcuts"),
             Page::Clipboard => t!("launcher.about_clipboard"),
             Page::Captures => t!("launcher.about_captures"),
-            Page::Power => t!("launcher.about_power"),
         }
         .into_owned()
     }
 
     pub fn icon(self) -> IconName {
         match self {
+            Page::Screens => IconName::Monitor,
+            Page::Keyboard => IconName::Keyboard,
+            Page::Pointers => IconName::Mouse,
+            Page::Power => IconName::BatteryFull,
             Page::Appearance => IconName::Sun,
             Page::Bar => IconName::Minus,
-            Page::Screens => IconName::Monitor,
             Page::Desktops => IconName::LayoutGrid,
             Page::Motions => IconName::ChevronsRight,
             Page::Shortcuts => IconName::Keyboard,
             Page::Clipboard => IconName::Clipboard,
             Page::Captures => IconName::Camera,
-            Page::Power => IconName::BatteryFull,
         }
+    }
+
+    /// The texts of its settings, for the search.
+    fn words(self) -> &'static [&'static str] {
+        match self {
+            Page::Screens => &["settings.scale"],
+            Page::Keyboard => &keyboard::WORDS,
+            Page::Pointers => &pointers::WORDS,
+            Page::Power => &[
+                "energy.screen",
+                "energy.dim",
+                "energy.suspend",
+                "energy.lock",
+                "energy.lid",
+                "energy.button",
+                "energy.limit",
+            ],
+            Page::Appearance => &[
+                "settings.theme",
+                "settings.mode",
+                "settings.applications",
+                "settings.language",
+            ],
+            Page::Bar => &[
+                "settings.position",
+                "settings.floating",
+                "settings.bar_height",
+                "settings.bar_icons",
+                "settings.pager",
+                "settings.parts",
+                "settings.clock",
+            ],
+            Page::Desktops => &["settings.gesture"],
+            Page::Motions => &[
+                "motions.open",
+                "motions.close",
+                "motions.minimize",
+                "motions.icons",
+            ],
+            Page::Shortcuts => &[],
+            Page::Captures => &[
+                "captures.settings.folder",
+                "captures.settings.pointer",
+                "captures.settings.at_once",
+            ],
+            Page::Clipboard => &["clipboard.settings.history", "clipboard.settings.pictures"],
+        }
+    }
+
+    /// Whether the search finds it. Nothing finds all of them.
+    fn is_found(self, looked: &str) -> bool {
+        let words = self.words().iter().map(|key| t!(*key).into_owned());
+        let texts = [self.name(), self.about()].into_iter().chain(words);
+        looked.is_empty() || search::find(&texts.collect::<Vec<_>>().join(" "), looked).is_some()
     }
 }
 
@@ -218,8 +299,12 @@ struct SettingsView {
     page: Page,
     icon: Option<Arc<RenderImage>>,
     language: SelectHandle,
+    /// What the user looks for among the pages.
+    search: Entity<InputState>,
+    keyboard: Entity<keyboard::Page>,
+    pointers: Entity<pointers::Page>,
     desktops: Entity<Desktops>,
-    keyboard: Entity<Keyboard>,
+    shortcuts: Entity<Keyboard>,
     bar_sizes: Entity<BarSizes>,
     bar_parts: Entity<bar::Parts>,
     icons: Entity<motions::Icons>,
@@ -228,6 +313,7 @@ struct SettingsView {
     /// Another desktop has its own.
     energy: Option<Entity<energy::Page>>,
     scroll: ScrollHandle,
+    pages_scroll: ScrollHandle,
     _picked: Subscription,
 }
 
@@ -254,12 +340,31 @@ impl SettingsView {
             })
             .detach();
         }
+        let search = cx
+            .new(|cx| InputState::new(window, cx).placeholder(t!("settings.search").into_owned()));
+        cx.subscribe_in(&search, window, |this, input, event, _, cx| {
+            let looked = input.read(cx).value().trim().to_string();
+            match event {
+                InputEvent::Change => cx.notify(),
+                InputEvent::PressEnter { .. } if !looked.is_empty() => {
+                    let first = Page::all(cx).find(|page| page.is_found(&looked));
+                    if let Some(page) = first {
+                        this.show(page, cx);
+                    }
+                }
+                _ => {}
+            }
+        })
+        .detach();
         Self {
             page,
             icon: icon(2 * metrics::SETTINGS_ICON as u32, &cx.svg_renderer()),
             language,
             desktops: cx.new(|cx| Desktops::new(window, cx)),
-            keyboard: cx.new(|cx| Keyboard::new(window, cx)),
+            shortcuts: cx.new(|cx| Keyboard::new(window, cx)),
+            keyboard: cx.new(|cx| keyboard::Page::new(window, cx)),
+            pointers: cx.new(|cx| pointers::Page::new(window, cx)),
+            search,
             bar_sizes: cx.new(|cx| BarSizes::new(window, cx)),
             bar_parts: cx.new(bar::Parts::new),
             icons: cx.new(|cx| motions::Icons::new(window, cx)),
@@ -268,13 +373,14 @@ impl SettingsView {
             energy: crate::energy::keeper(cx)
                 .map(|keeper| cx.new(|cx| energy::Page::new(keeper, window, cx))),
             scroll: ScrollHandle::new(),
+            pages_scroll: ScrollHandle::new(),
             _picked: picked,
         }
     }
 
     fn show(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
-        self.keyboard.update(cx, Keyboard::leave);
+        self.shortcuts.update(cx, Keyboard::leave);
         self.scroll.set_offset(Point::default());
         cx.notify();
     }
@@ -286,48 +392,95 @@ impl SettingsView {
         }
     }
 
+    fn page_row(&self, page: Page, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let palette = cx.palette();
+        let selected = page == self.page;
+        h_flex()
+            .id(("page", page as usize))
+            .role(Role::Button)
+            .aria_selected(selected)
+            .flex_none()
+            .h(px(metrics::SETTINGS_PAGE))
+            .px(px(10.0))
+            .gap(px(9.0))
+            .rounded(px(metrics::RADIUS_SM))
+            .map(|row| match selected {
+                true => row
+                    .bg(palette.accent_subtle)
+                    .text_color(palette.accent_text)
+                    .font_weight(FontWeight::MEDIUM),
+                false => row
+                    .text_color(palette.fg_muted)
+                    .hover(|style| style.bg(palette.hover))
+                    .active(|style| style.bg(palette.pressed)),
+            })
+            .child(Icon::new(page.icon()).with_size(px(16.0)))
+            .child(page.name())
+            .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
+    }
+
     fn pages(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
         let palette = cx.palette();
-        let vesper = desktop::is_vesper(cx);
-        let pages = Page::ALL
-            .into_iter()
-            .filter(|page| vesper || !page.only_in_vesper());
-        let pages = pages.map(|page| {
-            let selected = page == self.page;
-            h_flex()
-                .id(("page", page as usize))
-                .role(Role::Button)
-                .aria_selected(selected)
-                .h(px(metrics::SETTINGS_PAGE))
-                .px(px(10.0))
-                .gap(px(9.0))
-                .rounded(px(metrics::RADIUS_SM))
-                .map(|row| match selected {
-                    true => row
-                        .bg(palette.accent_subtle)
-                        .text_color(palette.accent_text)
-                        .font_weight(FontWeight::MEDIUM),
-                    false => row
-                        .text_color(palette.fg_muted)
-                        .hover(|style| style.bg(palette.hover))
-                        .active(|style| style.bg(palette.pressed)),
-                })
-                .child(Icon::new(page.icon()).with_size(px(16.0)))
-                .child(page.name())
-                .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
+        let looked = self.search.read(cx).value();
+        let looked = looked.trim();
+        let here: Vec<Page> = Page::all(cx).filter(|page| page.is_found(looked)).collect();
+        let nothing = here.is_empty().then(|| {
+            div()
+                .p(px(10.0))
+                .text_color(palette.fg_muted)
+                .child(t!("settings.search_nothing").into_owned())
         });
+        let groups = GROUPS.into_iter().filter_map(|(name, pages)| {
+            let pages = pages.iter().filter(|page| here.contains(page));
+            let rows: Vec<_> = pages.map(|page| self.page_row(*page, cx)).collect();
+            (!rows.is_empty()).then(|| {
+                v_flex()
+                    .flex_none()
+                    .gap(px(1.0))
+                    .child(
+                        div()
+                            .px(px(10.0))
+                            .pt(px(10.0))
+                            .pb(px(2.0))
+                            .text_size(px(metrics::SETTINGS_GROUP_TEXT))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(palette.fg_muted)
+                            .child(t!(name).into_owned()),
+                    )
+                    .children(rows)
+            })
+        });
+        let list = v_flex()
+            .id("pages")
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.pages_scroll)
+            .px(px(10.0))
+            .pb(px(12.0))
+            .children(groups)
+            .children(nothing);
         v_flex()
             .flex_none()
             .w(px(metrics::SETTINGS_PAGES))
             .h_full()
-            .px(px(10.0))
-            .py(px(12.0))
-            .gap(px(2.0))
             .bg(palette.surface)
             .border_r_1()
             .border_color(palette.border)
             .rounded_bl(window::content_corner_radii(window, cx).bottom_left)
-            .children(pages)
+            .child(div().px(px(10.0)).pt(px(12.0)).child(field::search(
+                &self.search,
+                metrics::SETTINGS_SEARCH,
+                window,
+                cx,
+            )))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(list)
+                    .child(ScrollbarOverlay::new(&self.pages_scroll)),
+            )
     }
 
     fn appearance(&self, settings: &Settings, cx: &App) -> Vec<AnyElement> {
@@ -420,7 +573,9 @@ impl Render for SettingsView {
             Page::Screens => scales::page(window, cx),
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
             Page::Motions => motions::page(&settings, &self.icons, cx),
-            Page::Shortcuts => vec![self.keyboard.clone().into_any_element()],
+            Page::Keyboard => vec![self.keyboard.clone().into_any_element()],
+            Page::Pointers => vec![self.pointers.clone().into_any_element()],
+            Page::Shortcuts => vec![self.shortcuts.clone().into_any_element()],
             Page::Clipboard => vec![self.clips.clone().into_any_element()],
             Page::Captures => vec![self.captures.clone().into_any_element()],
             Page::Power => {
@@ -437,7 +592,9 @@ impl Render for SettingsView {
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),
             Page::Clipboard => Some(clips::clear_button(cx)),
             Page::Power => Some(energy::initial_button(cx)),
-            Page::Appearance | Page::Screens | Page::Captures => None,
+            Page::Appearance | Page::Screens | Page::Keyboard | Page::Pointers | Page::Captures => {
+                None
+            }
         };
         let icon = self.icon.clone();
         let title = window::title_bar(window, cx)
@@ -708,4 +865,39 @@ fn shape_card(
         .on_click(move |_, window, cx| {
             live::change(window, cx, |settings| settings.set_shape(shape));
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::{GROUPS, Page};
+
+    fn all() -> impl Iterator<Item = Page> {
+        GROUPS.into_iter().flat_map(|(_, pages)| pages).copied()
+    }
+
+    #[test]
+    fn the_search_finds_what_a_page_has() {
+        rust_i18n::set_locale("es");
+        let found = |looked: &str| {
+            let found = all().filter(|page| page.is_found(looked));
+            found.collect::<Vec<_>>()
+        };
+        assert_eq!(found("compose"), [Page::Keyboard]);
+        assert_eq!(found("desplazamiento nat"), [Page::Pointers]);
+        assert_eq!(found("bateria"), [Page::Power]);
+        assert_eq!(found("xyz"), []);
+        assert_eq!(found("").len(), all().count());
+    }
+
+    #[test]
+    fn every_text_that_is_looked_for_exists() {
+        for language in ["en", "es", "gl", "it"] {
+            for key in all().flat_map(Page::words) {
+                let text = rust_i18n::t!(*key, locale = language);
+                assert_ne!(text, *key);
+            }
+        }
+    }
 }

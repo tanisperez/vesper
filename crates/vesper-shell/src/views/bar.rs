@@ -18,6 +18,7 @@ use vesper_core::battery::{Battery, Level};
 use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
 use vesper_core::desktops::{self, Change};
+use vesper_core::input::split_layout;
 use vesper_core::layout::Area;
 use vesper_core::link::{BAR, Icon as Placed, Request};
 use vesper_core::magnify::{Row as Icons, Seat};
@@ -1025,6 +1026,11 @@ impl Bar {
                 };
                 panel::toggle(kind, &place, room(size), window, cx, build);
             }
+            Kind::Keyboard => {
+                let (layouts, used) = desktop::layouts(cx);
+                let next = (used + 1) % layouts.len().max(1);
+                desktop::ask(&Request::Layout(next), cx);
+            }
             // It has no button.
             Kind::Menu => {}
         }
@@ -1173,6 +1179,7 @@ impl Bar {
     ) -> Option<Stateful<Div>> {
         let palette = cx.palette();
         let button = match part {
+            Part::Keyboard => self.keyboard(hovered, window, cx),
             Part::Wifi => self.wifi(hovered, window, cx),
             Part::Bluetooth => self.bluetooth(hovered, window, cx),
             Part::Sound => self.sound(self.volume(cx)?, hovered, window, cx),
@@ -1199,6 +1206,21 @@ impl Bar {
 
     fn icon(&self, icon: IconName) -> Icon {
         Icon::new(icon).with_size(px(self.look.icon))
+    }
+
+    /// The layout in use, in the letters of its country.
+    fn keyboard(&self, hovered: bool, window: &Window, cx: &Context<Self>) -> Stateful<Div> {
+        let (layouts, used) = desktop::layouts(cx);
+        let code = layouts.get(used).map_or("", |code| split_layout(code).0);
+        let code = code.to_uppercase();
+        let label = t!("bar.keyboard", name = code).into_owned();
+        self.button(Kind::Keyboard, label, hovered, window, cx)
+            .child(
+                div()
+                    .text_size(px(self.look.time))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(code),
+            )
     }
 
     fn wifi(&self, hovered: bool, window: &Window, cx: &Context<Self>) -> Stateful<Div> {
@@ -1467,6 +1489,7 @@ fn shortcut_hint(command: Command, place: usize, cx: &App) -> Option<String> {
 /// The button of an icon of the system opens this.
 fn kind_of(part: Part) -> Kind {
     match part {
+        Part::Keyboard => Kind::Keyboard,
         Part::Wifi => Kind::Wifi,
         Part::Bluetooth => Kind::Bluetooth,
         Part::Sound => Kind::Sound,

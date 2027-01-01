@@ -1,0 +1,154 @@
+_version: 2
+
+# The page of the keyboard.
+keyboard.title:
+  en: "Keyboard"
+  es: "Teclado"
+  gl: "Teclado"
+  it: "Tastiera"
+keyboard.about:
+  en: "Layouts, repetition and special keys"
+  es: "Distribuciones, repetición y teclas especiales"
+  gl: "Distribucións, repetición e teclas especiais"
+  it: "Disposizioni, ripetizione e tasti speciali"
+keyboard.layouts:
+  en: "Layouts"
+  es: "Distribuciones"
+  gl: "Distribucións"
+  it: "Disposizioni"
+keyboard.add:
+  en: "Add…"
+  es: "Añadir…"
+  gl: "Engadir…"
+  it: "Aggiungi…"
+keyboard.remove:
+  en: "Remove %{name}"
+  es: "Quitar %{name}"
+  gl: "Quitar %{name}"
+  it: "Rimuovi %{name}"
+keyboard.in_use:
+  en: "In use"
+  es: "En uso"
+  gl: "En uso"
+  it: "In uso"
+keyboard.writing:
+  en: "Typing"
+  es: "Escribir"
+  gl: "Escribir"
+  it: "Scrittura"
+keyboard.change:
+  en: "Change the layout"
+  es: "Cambiar de distribución"
+  gl: "Cambiar de distribución"
+  it: "Cambiare disposizione"
+keyboard.no_keys:
+  en: "No keys"
+  es: "Sin teclas"
+  gl: "Sen teclas"
+  it: "Nessun tasto"
+keyboard.in_bar:
+  en: "Show it in the bar"
+  es: "Mostrarla en la barra"
+  gl: "Amosala na barra"
+  it: "Mostrarla nella barra"
+keyboard.in_bar_about:
+  en: "Only with more than one"
+  es: "Solo si hay más de una"
+  gl: "Só se hai máis dunha"
+  it: "Solo se ce n'è più di una"
+keyboard.repeat:
+  en: "Repeat a key that stays down"
+  es: "Repetir al mantener pulsada"
+  gl: "Repetir ao manter premida"
+  it: "Ripetere un tasto tenuto premuto"
+keyboard.delay:
+  en: "Delay before it repeats"
+  es: "Espera antes de repetir"
+  gl: "Espera antes de repetir"
+  it: "Attesa prima di ripetere"
+keyboard.milliseconds:
+  en: "%{number} ms"
+  es: "%{number} ms"
+  gl: "%{number} ms"
+  it: "%{number} ms"
+keyboard.rate:
+  en: "Speed"
+  es: "Velocidad"
+  gl: "Velocidade"
+  it: "Velocità"
+# Times in a second.
+keyboard.times:
+  en: "%{number} /s"
+  es: "%{number} /s"
+  gl: "%{number} /s"
+  it: "%{number} /s"
+keyboard.try:
+  en: "Try it"
+  es: "Probar"
+  gl: "Probar"
+  it: "Prova"
+keyboard.try_here:
+  en: "Type here"
+  es: "Escribe aquí"
+  gl: "Escribe aquí"
+  it: "Scrivi qui"
+keyboard.keys:
+  en: "Keys"
+  es: "Teclas"
+  gl: "Teclas"
+  it: "Tasti"
+keyboard.num_lock:
+  en: "Num Lock when the session starts"
+  es: "Bloq Num al iniciar sesión"
+  gl: "Bloq Num ao iniciar sesión"
+  it: "Bloc Num all'avvio della sessione"
+keyboard.caps_lock:
+  en: "Caps Lock"
+  es: "Bloq Mayús"
+  gl: "Bloq Maiús"
+  it: "Bloc Maiusc"
+keyboard.escape:
+  en: "Esc"
+  es: "Esc"
+  gl: "Esc"
+  it: "Esc"
+keyboard.control:
+  en: "Ctrl"
+  es: "Ctrl"
+  gl: "Ctrl"
+  it: "Ctrl"
+keyboard.nothing:
+  en: "Nothing"
+  es: "Nada"
+  gl: "Nada"
+  it: "Niente"
+keyboard.compose:
+  en: "Compose key"
+  es: "Tecla Compose"
+  gl: "Tecla Compose"
+  it: "Tasto Compose"
+keyboard.compose_about:
+  en: "Joins the next keys in one sign: o and c make ©"
+  es: "Une las teclas siguientes en un signo: o y c hacen ©"
+  gl: "Une as teclas seguintes nun signo: o e c fan ©"
+  it: "Unisce i tasti successivi in un segno: o e c fanno ©"
+keyboard.none:
+  en: "None"
+  es: "Ninguna"
+  gl: "Ningunha"
+  it: "Nessuno"
+keyboard.right_control:
+  en: "Right Ctrl"
+  es: "Ctrl derecha"
+  gl: "Ctrl dereita"
+  it: "Ctrl destro"
+keyboard.menu:
+  en: "Menu"
+  es: "Menú"
+  gl: "Menú"
+  it: "Menu"
+keyboard.light:
+  en: "Light of the keys"
+  es: "Luz del teclado"
+  gl: "Luz do teclado"
+  it: "Luce della tastiera"

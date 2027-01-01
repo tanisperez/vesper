@@ -74,6 +74,7 @@ impl Shared {
     /// Whether the computer has what an icon of the system shows.
     pub fn has(&self, part: Part, cx: &App) -> bool {
         match part {
+            Part::Keyboard => crate::desktop::layouts(cx).0.len() > 1,
             Part::Wifi => self.wifi.read(cx).state.present,
             Part::Bluetooth => self.bluetooth.read(cx).state.present,
             Part::Sound => self.sound.read(cx).state.output.is_some(),

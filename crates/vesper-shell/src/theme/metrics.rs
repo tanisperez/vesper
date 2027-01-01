@@ -278,6 +278,13 @@ pub const SETTINGS_HEADING: f32 = 30.0;
 /// The sliders of the sizes of the bar, and their numbers.
 pub const SIZE_SLIDER: f32 = 210.0;
 pub const SIZE_NUMBER: f32 = 44.0;
+pub const DIAL_NUMBER: f32 = 56.0;
+/// A list and a field of a row of the settings.
+pub const SETTINGS_LIST: f32 = 220.0;
+pub const SETTINGS_FIELD: f32 = 32.0;
+/// The search of the pages, and the title of each group.
+pub const SETTINGS_SEARCH: f32 = 30.0;
+pub const SETTINGS_GROUP_TEXT: f32 = 11.0;
 /// The rows of the desktops in the settings.
 pub const DESKTOP_ROW: f32 = 48.0;
 pub const DESKTOP_NAME: (f32, f32) = (280.0, 30.0);

@@ -135,6 +135,8 @@ impl Vesper {
             Request::Shortcuts(shortcuts) => self.keys.shortcuts = shortcuts,
             Request::Desktops(desktops) => self.set_desktops(&desktops),
             Request::Motions(motions) => self.stage.motions = motions,
+            Request::Input(input) => self.set_input(input),
+            Request::Layout(place) => self.use_layout(Some(place)),
             Request::Gesture(on) => self.stage.gesture = on,
             Request::Icons { screen, icons } => self.set_icons(screen, icons),
             Request::Capture(take) => self.freeze(take),

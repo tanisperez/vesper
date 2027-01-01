@@ -161,6 +161,12 @@ pub struct Vesper {
     pub keys: Keys,
     pub cursor: CursorImageStatus,
     pub cursors: Cursors,
+    /// How the user wants the keyboard and the pointers, until the shell says it, as they are usually.
+    pub input: vesper_core::input::Input,
+    /// Whether the numbers of the keyboard were already turned on.
+    pub numbers_set: bool,
+    /// The place of the layout that the shell knows.
+    pub layout_told: usize,
     pub dragged: Option<Dragged>,
     /// The surfaces that keep the screen on.
     pub awake: Vec<WlSurface>,
@@ -219,14 +225,7 @@ impl Vesper {
         let mut seat = seats.new_wl_seat(&dh, "seat0");
         let pointer = seat.add_pointer();
         let layout = crate::keys::layout();
-        let config = XkbConfig {
-            layout: &layout.layout,
-            variant: &layout.variant,
-            model: &layout.model,
-            options: (!layout.options.is_empty()).then(|| layout.options.clone()),
-            ..XkbConfig::default()
-        };
-        if let Err(error) = seat.add_keyboard(config, REPEAT_DELAY, REPEAT_RATE) {
+        if let Err(error) = seat.add_keyboard(layout.config(), REPEAT_DELAY, REPEAT_RATE) {
             log::warn!(
                 "the keyboard layout {:?} does not work: {error}",
                 layout.layout
@@ -286,6 +285,9 @@ impl Vesper {
             keys: Keys::default(),
             cursor: CursorImageStatus::default_named(),
             cursors: Cursors::load(),
+            input: vesper_core::input::Input::default(),
+            numbers_set: false,
+            layout_told: 0,
             dragged: None,
             awake: Vec::new(),
             rest: Rest::default(),

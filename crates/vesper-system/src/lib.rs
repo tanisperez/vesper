@@ -10,6 +10,7 @@ pub mod brightness;
 mod bus;
 pub mod captures;
 pub mod desktop;
+pub mod layouts;
 pub mod login;
 pub mod looks;
 pub mod notices;

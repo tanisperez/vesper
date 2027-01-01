@@ -12,6 +12,8 @@ pub mod desk;
 pub mod desktops;
 pub mod energy;
 pub mod entry;
+pub mod fields;
+pub mod input;
 pub mod kdeglobals;
 pub mod layout;
 pub mod link;
