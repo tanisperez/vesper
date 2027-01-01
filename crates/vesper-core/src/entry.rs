@@ -49,6 +49,8 @@ pub struct Session {
 pub enum Refused {
     /// The password is another. With what the computer says of it, as how long the account is closed.
     Password(Option<String>),
+    /// It needs a password, and nothing was typed.
+    Missing,
     /// Something does not work, whatever the password is.
     Failed(String),
 }

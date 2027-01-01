@@ -87,9 +87,11 @@ impl Gate {
 
     /// Whether the password can be looked at now.
     pub fn check(&mut self, password: &str) -> bool {
-        let entered = self.kind == Kind::Lock || !self.sessions.is_empty();
-        let ready =
-            self.step == Step::Asking && !password.is_empty() && !self.users.is_empty() && entered;
+        let login = self.kind == Kind::Login;
+        let entered = !login || !self.sessions.is_empty();
+        // Who has no password enters without typing. For the lock it would count as a wrong one.
+        let typed = login || !password.is_empty();
+        let ready = self.step == Step::Asking && typed && !self.users.is_empty() && entered;
         if ready {
             self.step = Step::Checking;
             self.refused = None;
@@ -117,6 +119,7 @@ impl Gate {
             return Some(t!("gate.no_sessions", locale = locale).into_owned());
         }
         Some(match self.refused.as_ref()? {
+            Refused::Missing => return None,
             Refused::Password(None) => t!("gate.wrong", locale = locale).into_owned(),
             // What the computer says is worth more, as how long the user has to wait.
             Refused::Password(Some(why)) => why.replace('\n', " "),
@@ -185,6 +188,9 @@ mod tests {
         assert!(!gate.rest(), "there is nothing under it");
         assert!(gate.choose_user(1));
         assert!(!gate.choose_user(2));
+        assert!(gate.check(""), "leo may have no password");
+        gate.refuse(Refused::Missing);
+        assert_eq!(gate.problem("es"), None);
     }
 
     #[test]

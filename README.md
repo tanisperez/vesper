@@ -54,6 +54,21 @@ make install-session   # the whole desktop, to /usr/local, with sudo
 After `make install-session`, Vesper is in the list of sessions of the login of the computer, as SDDM.
 `make uninstall-session` takes it away.
 
+On a computer without another desktop some packages are missing. These are the ones of Arch Linux, tried on a CachyOS
+without a desktop:
+
+| Package | What it is for |
+| --- | --- |
+| `seatd` | It brings `libseat`. `vesper` does not start without it |
+| `greetd` | The login of Vesper |
+| `xorg-xwayland` | The X11 programs |
+| `xdg-desktop-portal-gtk`, `xdg-desktop-portal-wlr` | The dialogs to choose a file, and sharing the screen |
+| `polkit-kde-agent` | It asks for the password of the administrator |
+| `plasma-integration` | Optional: the colors of Vesper in the Qt programs |
+
+The network, Bluetooth, the sound and the battery come from NetworkManager, BlueZ, PipeWire or PulseAudio, and UPower
+with power-profiles-daemon. What is not there has no icon in the bar.
+
 ### The login
 
 Vesper has a login screen of its own, over [greetd](https://sr.ht/~kennylevinsen/greetd/). `make install-session`

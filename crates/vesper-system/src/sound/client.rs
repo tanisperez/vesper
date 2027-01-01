@@ -18,6 +18,9 @@ const LONGEST: usize = 16 * 1024 * 1024;
 /// The number of the message that tells a change.
 const CHANGE: u32 = 66;
 
+/// The bytes of the cookie of PulseAudio.
+const COOKIE: usize = 256;
+
 pub struct Client {
     stream: Async<UnixStream>,
     version: u16,
@@ -41,7 +44,8 @@ impl Client {
             version: MAX_VERSION,
             supports_shm: false,
             supports_memfd: false,
-            cookie: cookie.unwrap_or_default(),
+            // A user who never had sound has none. The servers refuse another size, and know the user by the socket.
+            cookie: cookie.unwrap_or_else(|| vec![0; COOKIE]),
         };
         let answer: AuthReply = client.ask(&Command::Auth(hello)).await?;
         client.version = answer.version.min(MAX_VERSION);

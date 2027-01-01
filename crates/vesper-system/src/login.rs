@@ -3,6 +3,7 @@
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::{env, fs};
 
 use serde::{Deserialize, Serialize};
@@ -42,15 +43,25 @@ enum Answer {
     },
 }
 
+/// A question for a password that nobody typed yet, and who it is for. To give it up would count as a wrong
+/// password, and after some of them the computer closes the account.
+static ASKED: Mutex<Option<(UnixStream, String)>> = Mutex::new(None);
+
 /// Opens it. The session starts when the login ends.
 pub fn enter(user: &User, password: &str, session: &Session) -> Result<(), Refused> {
-    let socket = env::var_os("GREETD_SOCK")
-        .ok_or_else(|| Refused::Failed("greetd is not there".to_string()))?;
-    let failed = |error: io::Error| Refused::Failed(error.to_string());
-    let mut socket = UnixStream::connect(socket).map_err(failed)?;
-    let entered = talk(&mut socket, user, password, session);
+    let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
+    let (mut socket, waits) = match asked.take() {
+        Some((socket, login)) if login == user.login => (socket, true),
+        Some((mut socket, _)) => {
+            let _ = ask(&mut socket, &Request::CancelSession);
+            (socket, false)
+        }
+        None => (connect()?, false),
+    };
+    let entered = talk(&mut socket, user, password, session, waits);
     match &entered {
         Ok(()) => remember(user, session),
+        Err(Refused::Missing) => *asked = Some((socket, user.login.clone())),
         Err(why) => {
             log::info!("nobody entered: {why:?}");
             // The next try starts from nothing.
@@ -60,17 +71,35 @@ pub fn enter(user: &User, password: &str, session: &Session) -> Result<(), Refus
     entered
 }
 
+fn connect() -> Result<UnixStream, Refused> {
+    let socket = env::var_os("GREETD_SOCK")
+        .ok_or_else(|| Refused::Failed("greetd is not there".to_string()))?;
+    UnixStream::connect(socket).map_err(|error| Refused::Failed(error.to_string()))
+}
+
+/// `waits` is whether greetd already asked for the password.
 fn talk(
     socket: &mut (impl Read + Write),
     user: &User,
     password: &str,
     session: &Session,
+    waits: bool,
 ) -> Result<(), Refused> {
     let failed = |error: io::Error| Refused::Failed(error.to_string());
+    if waits && password.is_empty() {
+        return Err(Refused::Missing);
+    }
     let mut password = Some(password);
     let mut said = Vec::new();
-    let username = &user.login;
-    let mut answer = ask(socket, &Request::CreateSession { username }).map_err(failed)?;
+    let first = match waits {
+        true => Request::PostAuthMessageResponse {
+            response: password.take(),
+        },
+        false => Request::CreateSession {
+            username: &user.login,
+        },
+    };
+    let mut answer = ask(socket, &first).map_err(failed)?;
     loop {
         let response = match answer {
             Answer::Success => break,
@@ -93,6 +122,7 @@ fn talk(
                 }
                 // A second question is for something else, as a code.
                 _ => match password.take() {
+                    Some("") => return Err(Refused::Missing),
                     Some(password) => Some(password),
                     None => return Err(Refused::Failed(auth_message)),
                 },
@@ -264,6 +294,14 @@ mod tests {
     }
 
     fn enter(answers: &[&str]) -> (Result<(), Refused>, Vec<String>) {
+        enter_with("secret", false, answers)
+    }
+
+    fn enter_with(
+        password: &str,
+        waits: bool,
+        answers: &[&str],
+    ) -> (Result<(), Refused>, Vec<String>) {
         let user = User {
             login: "ana".to_string(),
             name: "Ana".to_string(),
@@ -276,7 +314,7 @@ mod tests {
             desktops: "Vesper".to_string(),
         };
         let mut greetd = Fake::new(answers);
-        let entered = talk(&mut greetd, &user, "secret", &session);
+        let entered = talk(&mut greetd, &user, password, &session, waits);
         (entered, greetd.asked())
     }
 
@@ -318,6 +356,21 @@ mod tests {
         let (entered, asked) = enter(&[SECRET, SECRET]);
         assert_eq!(entered, Err(Refused::Failed("Password: ".to_string())));
         assert_eq!(asked.len(), 2);
+    }
+
+    #[test]
+    fn nothing_typed_is_enough_only_without_a_password() {
+        assert_eq!(enter_with("", false, &[SUCCESS, SUCCESS]).0, Ok(()));
+        let (entered, asked) = enter_with("", false, &[SECRET]);
+        assert_eq!(entered, Err(Refused::Missing));
+        assert_eq!(asked.len(), 1, "no try is spent");
+        assert_eq!(enter_with("", true, &[]).0, Err(Refused::Missing));
+        let (entered, asked) = enter_with("secret", true, &[SUCCESS, SUCCESS]);
+        assert_eq!(entered, Ok(()));
+        assert_eq!(
+            asked[0],
+            r#"{"type":"post_auth_message_response","response":"secret"}"#
+        );
     }
 
     #[test]
