@@ -70,6 +70,7 @@ These are the ones of Arch Linux, tried on a CachyOS without a desktop:
 | `xorg-xwayland` | The X11 programs |
 | `xdg-desktop-portal-gtk`, `xdg-desktop-portal-wlr` | The dialogs to choose a file, and sharing the screen |
 | `polkit-kde-agent` | It asks for the password of the administrator |
+| `horreo` 0.7.0 | Optional: [the file explorer of Vesper](https://horreo.tanis.codes), which then chooses the files too |
 | `plasma-integration` | Optional: the colors of Vesper in the Qt programs |
 | `cups`, `avahi` | Optional: the printers, with their page in the settings |
 

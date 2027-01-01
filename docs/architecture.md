@@ -428,8 +428,9 @@ and the size of a screen come from `screens::area`, which has what the composito
 - The X11 programs are drawn at 100 % and made bigger, so they look a bit blurry on a screen with another size.
 - An X11 program cannot keep the screen on.
 - The lock does not change to another user.
-- To share the screen, the portal `xdg-desktop-portal-wlr` has to be installed. The dialogs come from the one of
-  GTK.
+- To share the screen, the portal `xdg-desktop-portal-wlr` has to be installed.
+- The dialogs to choose a file are the ones of Hórreo, from its version 0.7.0. Without it they come from the portal of
+  GTK or of KDE. The one of Hórreo does not stay over the program that asked.
 - A GTK 4 dialog that uses X11 has black corners. In Wayland, which is what they use by default, it does not.
 - After the computer sleeps, the clock may take up to a minute to be right.
 - A layer window cannot draw out of itself, so the names of the applications need a window of their own.
