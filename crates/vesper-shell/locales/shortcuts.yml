@@ -1,0 +1,145 @@
+_version: 2
+
+# The page of the shortcuts.
+shortcuts.title:
+  en: "Keyboard shortcuts"
+  es: "Atajos de teclado"
+  gl: "Atallos de teclado"
+  it: "Scorciatoie da tastiera"
+shortcuts.search:
+  en: "Search a shortcut"
+  es: "Buscar un atajo"
+  gl: "Buscar un atallo"
+  it: "Cerca una scorciatoia"
+shortcuts.nothing:
+  en: "No shortcut is like that"
+  es: "Ningún atajo es así"
+  gl: "Ningún atallo é así"
+  it: "Nessuna scorciatoia corrisponde"
+shortcuts.initial:
+  en: "Initial values"
+  es: "Valores iniciales"
+  gl: "Valores iniciais"
+  it: "Valori iniziali"
+shortcuts.press:
+  en: "Press the new keys. Esc cancels"
+  es: "Pulsa las teclas nuevas. Esc cancela"
+  gl: "Preme as teclas novas. Esc cancela"
+  it: "Premi i nuovi tasti. Esc annulla"
+shortcuts.refused:
+  en: "Those cannot be used here. Press others"
+  es: "Esas no sirven aquí. Pulsa otras"
+  gl: "Esas non serven aquí. Preme outras"
+  it: "Quelli non vanno bene qui. Premine altri"
+shortcuts.none:
+  en: "Without shortcut"
+  es: "Sin atajo"
+  gl: "Sen atallo"
+  it: "Senza scorciatoia"
+shortcuts.taken:
+  en: "These keys already belong to %{name}, which would have no shortcut"
+  es: "Estas teclas ya son de %{name}, que se quedaría sin atajo"
+  gl: "Estas teclas xa son de %{name}, que quedaría sen atallo"
+  it: "Questi tasti sono già di %{name}, che resterebbe senza scorciatoia"
+shortcuts.taken_some:
+  en: "These keys already belong to %{name}, which would lose them"
+  es: "Estas teclas ya son de %{name}, que las perdería"
+  gl: "Estas teclas xa son de %{name}, que as perdería"
+  it: "Questi tasti sono già di %{name}, che li perderebbe"
+shortcuts.cancel:
+  en: "Cancel"
+  es: "Cancelar"
+  gl: "Cancelar"
+  it: "Annulla"
+shortcuts.use:
+  en: "Use them here"
+  es: "Usarlas aquí"
+  gl: "Usalas aquí"
+  it: "Usali qui"
+shortcuts.windows:
+  en: "Windows"
+  es: "Ventanas"
+  gl: "Xanelas"
+  it: "Finestre"
+shortcuts.session:
+  en: "Session"
+  es: "Sesión"
+  gl: "Sesión"
+  it: "Sessione"
+
+# What each one does.
+shortcuts.menu:
+  en: "Start menu"
+  es: "Menú de inicio"
+  gl: "Menú de inicio"
+  it: "Menu iniziale"
+shortcuts.application:
+  en: "Open or change to an application of the bar, by its order"
+  es: "Abrir o cambiar a una aplicación de la barra, por su orden"
+  gl: "Abrir ou cambiar a unha aplicación da barra, pola súa orde"
+  it: "Apri o passa a un'applicazione della barra, in base all'ordine"
+shortcuts.another_window:
+  en: "Open another window of that application"
+  es: "Abrir otra ventana de esa aplicación"
+  gl: "Abrir outra xanela desa aplicación"
+  it: "Apri un'altra finestra di quell'applicazione"
+shortcuts.desktop_beside:
+  en: "Go to the previous or the next one"
+  es: "Ir al anterior o al siguiente"
+  gl: "Ir ao anterior ou ao seguinte"
+  it: "Vai al precedente o al successivo"
+shortcuts.desktop:
+  en: "Go to one by its number"
+  es: "Ir a uno por su número"
+  gl: "Ir a un polo seu número"
+  it: "Vai a uno in base al numero"
+shortcuts.move_beside:
+  en: "Take the window to the previous or the next one"
+  es: "Llevar la ventana al anterior o al siguiente"
+  gl: "Levar a xanela ao anterior ou ao seguinte"
+  it: "Porta la finestra al precedente o al successivo"
+shortcuts.move_to_desktop:
+  en: "Take the window to one by its number"
+  es: "Llevar la ventana a uno por su número"
+  gl: "Levar a xanela a un polo seu número"
+  it: "Porta la finestra a uno in base al numero"
+shortcuts.switch:
+  en: "Change to another window"
+  es: "Cambiar de ventana"
+  gl: "Cambiar de xanela"
+  it: "Cambia finestra"
+shortcuts.switch_same:
+  en: "Change between the ones of the same application"
+  es: "Cambiar entre las de la misma aplicación"
+  gl: "Cambiar entre as da mesma aplicación"
+  it: "Passa tra quelle della stessa applicazione"
+shortcuts.snap:
+  en: "Snap to a side, maximize or restore"
+  es: "Encajar en un lado, maximizar o restaurar"
+  gl: "Encaixar nun lado, maximizar ou restaurar"
+  it: "Affianca a un lato, ingrandisci o ripristina"
+shortcuts.center:
+  en: "Center on the screen"
+  es: "Centrar en la pantalla"
+  gl: "Centrar na pantalla"
+  it: "Centra sullo schermo"
+shortcuts.full_screen:
+  en: "Full screen"
+  es: "Pantalla completa"
+  gl: "Pantalla completa"
+  it: "Schermo intero"
+shortcuts.close:
+  en: "Close"
+  es: "Cerrar"
+  gl: "Pechar"
+  it: "Chiudi"
+shortcuts.lock:
+  en: "Lock"
+  es: "Bloquear"
+  gl: "Bloquear"
+  it: "Blocca"
+shortcuts.capture:
+  en: "Picture of the screen"
+  es: "Captura de pantalla"
+  gl: "Captura de pantalla"
+  it: "Cattura dello schermo"

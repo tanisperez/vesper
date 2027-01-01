@@ -208,6 +208,12 @@ pub const MENU_ICON: f32 = 14.0;
 pub const APP_MENU: f32 = 256.0;
 pub const BAR_MENU: f32 = 268.0;
 pub const DESKTOP_MENU: f32 = 256.0;
+pub const SEARCH_ICON: f32 = 15.0;
+/// The page of the shortcuts.
+pub const SHORTCUT_SEARCH: f32 = 32.0;
+pub const SHORTCUT_ROW: f32 = 34.0;
+pub const SHORTCUT_WAIT: f32 = 26.0;
+pub const SHORTCUT_BUTTON: f32 = 28.0;
 /// The title of a page of the settings, which may have a button.
 pub const SETTINGS_HEADING: f32 = 30.0;
 /// The rows of the desktops in the settings.

@@ -515,6 +515,10 @@ impl Vesper {
         let serial = SERIAL_COUNTER.next_serial();
         let (button, state) = (event.button_code(), event.state());
         self.keys.alone = false;
+        self.pressed = match state {
+            ButtonState::Pressed => self.pressed + 1,
+            ButtonState::Released => self.pressed.saturating_sub(1),
+        };
         if state == ButtonState::Pressed && !pointer.is_grabbed() {
             let location = pointer.current_location();
             let start = GrabStartData {

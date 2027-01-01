@@ -6,6 +6,7 @@ mod bluetooth;
 mod calendar;
 mod choices;
 mod faces;
+mod field;
 mod gate;
 mod hint;
 mod levels;

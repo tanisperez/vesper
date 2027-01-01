@@ -319,6 +319,10 @@ impl XdgShellHandler for Vesper {
         }
     }
 
+    fn popup_destroyed(&mut self, surface: PopupSurface) {
+        self.menu_closed(&surface);
+    }
+
     fn reposition_request(
         &mut self,
         surface: PopupSurface,

@@ -1,6 +1,7 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
 mod desktops;
+mod shortcuts;
 
 use std::sync::Arc;
 
@@ -22,6 +23,7 @@ use telaio_ui::{PaletteExt as _, ThemeChoice};
 use vesper_core::bar::{Position, Shape};
 
 use self::desktops::Desktops;
+use self::shortcuts::Keyboard;
 use crate::state::locale::LanguageChoice;
 use crate::state::looks::LooksChoice;
 use crate::state::settings::{Settings, language_key};
@@ -43,11 +45,18 @@ pub enum Page {
     Appearance,
     Bar,
     Desktops,
+    Shortcuts,
     Power,
 }
 
 impl Page {
-    const ALL: [Page; 4] = [Page::Appearance, Page::Bar, Page::Desktops, Page::Power];
+    const ALL: [Page; 5] = [
+        Page::Appearance,
+        Page::Bar,
+        Page::Desktops,
+        Page::Shortcuts,
+        Page::Power,
+    ];
 
     /// What only the compositor of Vesper does.
     fn only_in_vesper(self) -> bool {
@@ -59,6 +68,7 @@ impl Page {
             Page::Appearance => t!("settings.appearance"),
             Page::Bar => t!("settings.bar"),
             Page::Desktops => t!("settings.desktops"),
+            Page::Shortcuts => t!("shortcuts.title"),
             Page::Power => t!("settings.power"),
         }
         .into_owned()
@@ -69,6 +79,7 @@ impl Page {
             Page::Appearance => IconName::Sun,
             Page::Bar => IconName::Minus,
             Page::Desktops => IconName::LayoutGrid,
+            Page::Shortcuts => IconName::Keyboard,
             Page::Power => IconName::BatteryFull,
         }
     }
@@ -151,6 +162,7 @@ struct SettingsView {
     icon: Option<Arc<RenderImage>>,
     language: SelectHandle,
     desktops: Entity<Desktops>,
+    keyboard: Entity<Keyboard>,
     scroll: ScrollHandle,
     _picked: Subscription,
 }
@@ -174,6 +186,7 @@ impl SettingsView {
             icon: icon(2.0 * metrics::SETTINGS_ICON, cx),
             language,
             desktops: cx.new(|cx| Desktops::new(window, cx)),
+            keyboard: cx.new(|cx| Keyboard::new(window, cx)),
             scroll: ScrollHandle::new(),
             _picked: picked,
         }
@@ -181,6 +194,7 @@ impl SettingsView {
 
     fn show(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
+        self.keyboard.update(cx, Keyboard::leave);
         self.scroll.set_offset(Point::default());
         cx.notify();
     }
@@ -359,10 +373,12 @@ impl Render for SettingsView {
             Page::Appearance => self.appearance(&settings, cx),
             Page::Bar => self.bar(&settings, cx),
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
+            Page::Shortcuts => vec![self.keyboard.clone().into_any_element()],
             Page::Power => self.power(&settings, cx),
         };
         let action = match self.page {
             Page::Desktops => Some(desktops::add_button(cx)),
+            Page::Shortcuts => Some(shortcuts::initial_button(cx)),
             _ => None,
         };
         let icon = self.icon.clone();

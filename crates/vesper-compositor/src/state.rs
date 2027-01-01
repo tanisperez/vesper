@@ -140,6 +140,8 @@ pub struct Vesper {
     pub popups: PopupManager,
     /// The open menus that have the keyboard.
     pub menus: Vec<PopupSurface>,
+    /// How many buttons of the pointer are down.
+    pub pressed: usize,
     pub lists: Lists,
     pub captures: Captures,
 
@@ -259,6 +261,7 @@ impl Vesper {
             lock: Lock::default(),
             popups: PopupManager::default(),
             menus: Vec::new(),
+            pressed: 0,
             lists: Lists::new(&dh),
             captures: Captures::new(&dh),
             seat,
@@ -303,7 +306,6 @@ impl Vesper {
     pub fn after_events(&mut self) {
         self.space.refresh();
         self.popups.cleanup();
-        self.after_menus();
         self.awake.retain(smithay::utils::IsAlive::alive);
         let kept_on = self.is_kept_on();
         self.idle.set_is_inhibited(kept_on);
@@ -315,13 +317,25 @@ impl Vesper {
         }
     }
 
-    /// The window in use gets the keyboard again when the last menu closes. Smithay would leave it to who opened the
-    /// menu, which may be the bar.
-    fn after_menus(&mut self) {
+    /// The window in use gets the keyboard and the pointer again when the last menu closes. Smithay would leave the
+    /// keyboard to who opened the menu, which may be the bar, and the pointer with the menu until it moves.
+    pub fn menu_closed(&mut self, closed: &PopupSurface) {
         let before = self.menus.len();
-        self.menus.retain(PopupSurface::alive);
-        if before > 0 && self.menus.is_empty() {
-            self.focus_active();
+        self.menus.retain(|menu| menu != closed && menu.alive());
+        if before == 0 || !self.menus.is_empty() {
+            return;
+        }
+        // Now that its surface is still there, so its program knows that it does not have the keys anymore. gpui would
+        // repeat for ever the one that closed it.
+        if let Some(keyboard) = self.seat.get_keyboard() {
+            keyboard.unset_grab(self);
+        }
+        self.focus_active();
+        let pointer = self.pointer.clone();
+        if pointer.is_grabbed() && self.pressed == 0 {
+            let time = self.clock.now().as_millis();
+            pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), time);
+            self.look_under_pointer();
         }
     }
 

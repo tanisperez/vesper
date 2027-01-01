@@ -1,17 +1,16 @@
 //! The applications of the menus, to choose which ones are always in the bar.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
-use telaio_ui::components::{edit_menu_area, input_halo, no_input_menu};
 use vesper_core::bar::Position;
 
 use super::start::{Start, picture};
-use super::{Tasks, panel};
+use super::{Tasks, field, panel};
 use crate::state::start;
 use crate::theme::metrics;
 
@@ -177,7 +176,7 @@ impl Pick {
 }
 
 impl Render for Pick {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.palette();
         let pinned = self.tasks.read(cx).bar.pinned();
         let rows = self.shown.iter().enumerate();
@@ -191,29 +190,7 @@ impl Render for Pick {
             };
             panel::note(text, cx)
         });
-        let field = h_flex()
-            .h(px(metrics::PICK_FIELD))
-            .px(px(10.0))
-            .gap(px(8.0))
-            .rounded(px(metrics::RADIUS_SM))
-            .border_1()
-            .border_color(palette.accent)
-            .bg(palette.raised)
-            .shadow(input_halo(palette.focus_halo))
-            .child(
-                Icon::new(IconName::Search)
-                    .with_size(px(15.0))
-                    .text_color(palette.fg_muted),
-            )
-            .child(
-                edit_menu_area(&self.input).flex_1().min_w_0().child(
-                    Input::new(&self.input)
-                        .context_menu(no_input_menu())
-                        .appearance(false)
-                        .text_size(px(metrics::PANEL_TEXT))
-                        .p_0(),
-                ),
-            );
+        let field = field::search(&self.input, metrics::PICK_FIELD, window, cx);
         let content = v_flex()
             .child(
                 h_flex()
