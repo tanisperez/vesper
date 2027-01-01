@@ -44,6 +44,9 @@ pub struct Keeper {
     before_dim: Option<u8>,
     /// The light that this asked for, until it comes.
     own_light: Option<u8>,
+    /// In a window of another desktop, which is the one that minds the computer: nobody using the window says
+    /// nothing about who uses the computer.
+    inside: bool,
     asleep: bool,
     woke: Option<Instant>,
     dimming: Task<()>,
@@ -94,7 +97,6 @@ impl Keeper {
         ask(&Request::Rest(times), cx);
         // A shell that ended may have left it on.
         ask(&Request::KeepOn(false), cx);
-        // Inside of a window they are of the other desktop.
         let inside = std::env::var_os(vesper_core::link::INSIDE).is_some();
         let button = match inside {
             true => Task::ready(None),
@@ -115,6 +117,7 @@ impl Keeper {
             kept_on: false,
             before_dim: None,
             own_light: None,
+            inside,
             asleep: false,
             woke: None,
             dimming: Task::ready(()),
@@ -165,6 +168,7 @@ impl Keeper {
         }
         if let Some(mode) = wanted.1.filter(|_| changed || asked.1 != wanted.1)
             && modes.contains(&mode)
+            && !self.inside
         {
             self.power.read(cx).ask(power::Request::Mode(mode));
         }
@@ -220,6 +224,7 @@ impl Keeper {
         };
         match act {
             Act::Nothing => {}
+            Act::Suspend | Act::TurnOff if self.inside => {}
             Act::Lock => ask(&Request::Lock, cx),
             Act::ScreenOff => ask(&Request::Screens(false), cx),
             Act::Suspend => session(Ask::Suspend, cx),
@@ -294,12 +299,19 @@ impl Keeper {
     }
 
     fn set_light(&mut self, percent: u8, cx: &App) {
+        if self.inside {
+            return;
+        }
+        log::info!("the light of the screen goes to {percent} %");
         self.own_light = Some(percent);
         self.power.read(cx).ask(power::Request::Brightness(percent));
     }
 
     /// Nobody uses the computer, and it is time to sleep.
     pub fn unused(&mut self, cx: &mut Context<Self>) {
+        if self.inside {
+            return;
+        }
         let keepers = cx.background_executor().spawn(session::keepers());
         cx.spawn(async move |this, cx| {
             let keepers = keepers.await;
