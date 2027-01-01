@@ -98,6 +98,8 @@ pub struct Energy {
     pub when_critical: Act,
     /// Whether the session is locked when the screen goes off and when the computer sleeps.
     pub lock: bool,
+    /// The minutes without use before the session is locked, with the screen still on. None when it is 0.
+    pub lock_after: u32,
     /// Whether the music stops when the computer sleeps.
     pub pause: bool,
 }
@@ -138,6 +140,7 @@ impl Default for Energy {
             critical: 5,
             when_critical: Act::Suspend,
             lock: true,
+            lock_after: 0,
             pause: true,
         }
     }
@@ -160,6 +163,7 @@ pub enum Field {
     Critical,
     WhenCritical,
     Lock,
+    LockAfter,
     Pause,
 }
 
@@ -208,11 +212,12 @@ impl Field {
         Field::Button,
         Field::Mode,
     ];
-    pub const ALWAYS: [Field; 5] = [
+    pub const ALWAYS: [Field; 6] = [
         Field::Low,
         Field::Critical,
         Field::WhenCritical,
         Field::Lock,
+        Field::LockAfter,
         Field::Pause,
     ];
 
@@ -231,6 +236,7 @@ impl Field {
             Field::Critical => "critical_level",
             Field::WhenCritical => "critical",
             Field::Lock => "lock",
+            Field::LockAfter => "lock_after",
             Field::Pause => "pause_music",
         }
     }
@@ -240,7 +246,7 @@ impl Field {
         let numbers = |numbers: &[u32]| numbers.iter().copied().map(Value::Number).collect();
         let acts = |acts: &[Act]| acts.iter().copied().map(Value::Act).collect();
         match self {
-            Field::Dim | Field::ScreenOff | Field::ScreenOffLocked => {
+            Field::Dim | Field::ScreenOff | Field::ScreenOffLocked | Field::LockAfter => {
                 numbers(&[0, 1, 2, 5, 10, 15, 30, 60])
             }
             Field::Light => numbers(&[0, 10, 30, 50, 70, 100]),
@@ -269,7 +275,11 @@ impl Field {
     pub fn parse(self, text: &str) -> Option<Value> {
         const DAY: u32 = 24 * 60;
         let most = match self {
-            Field::Dim | Field::ScreenOff | Field::ScreenOffLocked | Field::Suspend => DAY,
+            Field::Dim
+            | Field::ScreenOff
+            | Field::ScreenOffLocked
+            | Field::LockAfter
+            | Field::Suspend => DAY,
             Field::Light | Field::Low | Field::Critical => 100,
             _ => {
                 let mut choices = self.choices().into_iter();
@@ -298,6 +308,7 @@ impl Energy {
             Field::Critical => Value::Number(self.critical),
             Field::WhenCritical => Value::Act(self.when_critical),
             Field::Lock => Value::Switch(self.lock),
+            Field::LockAfter => Value::Number(self.lock_after),
             Field::Pause => Value::Switch(self.pause),
         }
     }
@@ -313,6 +324,7 @@ impl Energy {
             Field::Suspend => &mut profile.suspend,
             Field::Low => &mut self.low,
             Field::Critical => &mut self.critical,
+            Field::LockAfter => &mut self.lock_after,
             _ => {
                 match (field, value) {
                     (Field::Lid, Value::Act(act)) => profile.lid = act,
@@ -341,6 +353,7 @@ impl Energy {
             screen_off_locked: profile.screen_off_locked.saturating_mul(60),
             suspend: seconds(profile.suspend),
             lock: self.lock,
+            lock_after: seconds(self.lock_after),
         }
     }
 
@@ -378,6 +391,8 @@ pub struct Times {
     pub suspend: Option<u32>,
     /// Whether the session is locked when the screens go off.
     pub lock: bool,
+    /// Locked without turning the screens off.
+    pub lock_after: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

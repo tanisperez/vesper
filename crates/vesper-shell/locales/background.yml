@@ -1,0 +1,28 @@
+_version: 2
+
+# What is behind the windows.
+background.desktop:
+  en: "Background of the desktop"
+  es: "Fondo de escritorio"
+  gl: "Fondo de escritorio"
+  it: "Sfondo della scrivania"
+background.choose:
+  en: "Choose…"
+  es: "Elegir…"
+  gl: "Escoller…"
+  it: "Scegli…"
+background.own:
+  en: "The sky of Vesper"
+  es: "El cielo de Vesper"
+  gl: "O ceo de Vesper"
+  it: "Il cielo di Vesper"
+background.as_desktop:
+  en: "The one of the desktop"
+  es: "El del escritorio"
+  gl: "O do escritorio"
+  it: "Quello della scrivania"
+background.change:
+  en: "Change the background…"
+  es: "Cambiar el fondo…"
+  gl: "Cambiar o fondo…"
+  it: "Cambia lo sfondo…"

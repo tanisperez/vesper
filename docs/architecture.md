@@ -212,6 +212,10 @@ bars. The services wait for the changes to be told and never ask from time to ti
   is open. Their changes go through `nmcli`, which keeps the rest of a connection and its passwords as they were.
 - **Pairing**: the page of the Bluetooth looks for devices only while it is seen. BlueZ asks the agent of `bluetooth`
   for the code of a device that was chosen there, and the agent refuses any other.
+- **User**: the name and the picture go through AccountsService, so the login has them too. The password is changed
+  with `passwd`, which gets the answers in its input and never in its arguments.
+- **Startup**: the entries of `autostart`, the folders of every desktop. systemd starts them with the session, and one
+  of the computer that is turned off has its own copy for the user.
 - **Applications by default**: `defaults` reads and writes `mimeapps.list`, the lists of every desktop, so the other
   applications follow them too. A kind of file, such as the pictures, is many types: a change moves the ones that
   opened with the same application, and the ones that the user gave to another stay. `xdg-mime` says what opens a type

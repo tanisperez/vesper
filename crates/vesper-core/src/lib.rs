@@ -1,5 +1,6 @@
 //! The model of the Vesper shell. Plain data and decisions: no IO and no `gpui`.
 
+pub mod background;
 pub mod bar;
 pub mod battery;
 pub mod bluetooth;

@@ -9,6 +9,7 @@ use std::{env, fs};
 use serde::{Deserialize, Serialize};
 use vesper_core::entry::{Refused, Session, User};
 
+use crate::account;
 use crate::applications::{command, main_group, unescape};
 
 const SESSIONS: [&str; 2] = [
@@ -169,7 +170,14 @@ fn ask(socket: &mut (impl Read + Write), request: &Request) -> io::Result<Answer
 
 /// The people of the computer.
 pub fn users() -> Vec<User> {
-    vesper_core::entry::users(&fs::read_to_string("/etc/passwd").unwrap_or_default())
+    let users = fs::read_to_string("/etc/passwd").unwrap_or_default();
+    let users = vesper_core::entry::users(&users).into_iter();
+    users
+        .map(|user| User {
+            picture: account::picture(&user.login),
+            ..user
+        })
+        .collect()
 }
 
 /// The desktops of the computer, by name.
@@ -305,6 +313,7 @@ mod tests {
         let user = User {
             login: "ana".to_string(),
             name: "Ana".to_string(),
+            picture: None,
         };
         let session = Session {
             id: "vesper".to_string(),

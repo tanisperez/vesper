@@ -4,6 +4,7 @@
 //! What changes by itself is a service with a `run`: it sends its state each time it is another and
 //! receives requests.
 
+pub mod account;
 pub mod applications;
 pub mod bluetooth;
 pub mod brightness;
@@ -24,5 +25,6 @@ pub mod power;
 pub mod recents;
 pub mod session;
 pub mod sound;
+pub mod startup;
 pub mod test_sound;
 pub mod wifi;

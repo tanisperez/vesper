@@ -471,6 +471,10 @@ impl Desk {
             item(t!("desk.open_in_files"), here).into(),
             item(t!("desk.terminal"), terminal).into(),
             Row::Line,
+            item(t!("background.change"), |_, cx| {
+                cx.defer(settings::open_background);
+            })
+            .into(),
             item(t!("desk.settings"), |_, cx| {
                 cx.defer(settings::open);
             })

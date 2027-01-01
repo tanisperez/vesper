@@ -1,0 +1,38 @@
+_version: 2
+
+# The applications that start with the session.
+startup.title:
+  en: "Startup"
+  es: "Al iniciar sesión"
+  gl: "Ao iniciar sesión"
+  it: "All'avvio"
+startup.about:
+  en: "The applications that start with the session"
+  es: "Las aplicaciones que arrancan con la sesión"
+  gl: "As aplicacións que arrincan coa sesión"
+  it: "Le applicazioni che partono con la sessione"
+startup.applications:
+  en: "Applications"
+  es: "Aplicaciones"
+  gl: "Aplicacións"
+  it: "Applicazioni"
+startup.add:
+  en: "Add"
+  es: "Añadir"
+  gl: "Engadir"
+  it: "Aggiungi"
+startup.add_about:
+  en: "One of the installed applications"
+  es: "Una de las aplicaciones instaladas"
+  gl: "Unha das aplicacións instaladas"
+  it: "Una delle applicazioni installate"
+startup.remove:
+  en: "Remove"
+  es: "Quitar"
+  gl: "Quitar"
+  it: "Rimuovi"
+startup.note:
+  en: "The changes are seen the next time that you log in"
+  es: "Los cambios se ven la próxima vez que entres"
+  gl: "Os cambios vense a próxima vez que entres"
+  it: "Le modifiche si vedono al prossimo accesso"

@@ -15,7 +15,7 @@ use vesper_cli::IDENTITY;
 use vesper_core::entry::User;
 use vesper_core::link::{Event, UNLOCKED};
 use vesper_system::desktop::{self, Events};
-use vesper_system::{login, password, power, session, wifi};
+use vesper_system::{account, login, password, power, session, wifi};
 
 use crate::state::gate::{Gate, Kind};
 use crate::state::locale as language;
@@ -57,8 +57,10 @@ async fn open(kind: Kind, events: Events, enters: Rc<Cell<bool>>, cx: &mut Async
     let gate = cx.background_executor().spawn(async move {
         match kind {
             Kind::Lock => {
+                let login = session::login();
                 let user = User {
-                    login: session::login(),
+                    picture: account::picture(&login),
+                    login,
                     name: session::user_name(),
                 };
                 Gate::lock(user, password::is_missing())

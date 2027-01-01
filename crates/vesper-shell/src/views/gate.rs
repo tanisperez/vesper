@@ -21,6 +21,7 @@ use vesper_system::{login, password};
 use super::wallpaper::wallpaper;
 use super::{Faces, Power, Wifi, bar, hinted, wifi};
 use crate::state::gate::{self, Gate, Kind, Step};
+use crate::state::settings::Settings;
 use crate::state::{date, locale};
 use crate::theme::metrics;
 
@@ -413,34 +414,6 @@ impl GateView {
             .child(wake)
     }
 
-    fn face(&self, user: &User, size: f32, chosen: bool, cx: &App) -> Div {
-        let palette = cx.palette();
-        let (bg, fg, edge) = match chosen {
-            true => (palette.accent_subtle, palette.accent_text, palette.accent),
-            false => (palette.overlay, palette.fg_muted, palette.border_strong),
-        };
-        let initial: String = user
-            .name
-            .chars()
-            .take(1)
-            .flat_map(char::to_uppercase)
-            .collect();
-        div()
-            .flex_none()
-            .size(px(size))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .border_2()
-            .border_color(edge)
-            .bg(bg)
-            .text_color(fg)
-            .text_size(px(size * metrics::GATE_INITIAL))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(initial)
-    }
-
     fn users(&self, cx: &Context<Self>) -> Div {
         let gate = &self.state.read(cx).gate;
         let users = gate.users.iter().enumerate().map(|(place, user)| {
@@ -448,7 +421,7 @@ impl GateView {
                 return v_flex()
                     .items_center()
                     .gap(px(14.0))
-                    .child(self.face(user, metrics::GATE_FACE, true, cx))
+                    .child(face(user, metrics::GATE_FACE, true, cx))
                     .child(
                         div()
                             .text_size(px(metrics::GATE_NAME))
@@ -465,7 +438,7 @@ impl GateView {
                 .items_center()
                 .gap(px(12.0))
                 .text_size(px(14.0))
-                .child(self.face(user, metrics::GATE_OTHER_FACE, false, cx))
+                .child(face(user, metrics::GATE_OTHER_FACE, false, cx))
                 .child(div().max_w_full().truncate().child(user.name.clone()))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let chosen = this.state.update(cx, |state, cx| {
@@ -762,6 +735,43 @@ fn item(icon: AnyElement, text: String) -> Div {
         .child(text)
 }
 
+/// The picture of a user, or else the first letter of the name.
+pub fn face(user: &User, size: f32, chosen: bool, cx: &App) -> Div {
+    let palette = cx.palette();
+    let (bg, fg, edge) = match chosen {
+        true => (palette.accent_subtle, palette.accent_text, palette.accent),
+        false => (palette.overlay, palette.fg_muted, palette.border_strong),
+    };
+    let initial: String = user
+        .name
+        .chars()
+        .take(1)
+        .flat_map(char::to_uppercase)
+        .collect();
+    div()
+        .flex_none()
+        .size(px(size))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .border_2()
+        .border_color(edge)
+        .bg(bg)
+        .text_color(fg)
+        .text_size(px(size * metrics::GATE_INITIAL))
+        .font_weight(FontWeight::SEMIBOLD)
+        .map(|face| match &user.picture {
+            Some(picture) => face.child(
+                img(picture.clone())
+                    .size_full()
+                    .rounded_full()
+                    .object_fit(ObjectFit::Cover),
+            ),
+            None => face.child(initial),
+        })
+}
+
 fn button(id: &'static str, content: Div, cx: &App) -> Stateful<Div> {
     let hover = cx.palette().hover;
     content
@@ -779,7 +789,7 @@ impl Render for GateView {
             .font_family(telaio_ui::Fonts::default().ui_family)
             .text_size(px(metrics::PANEL_TEXT))
             .text_color(palette.fg)
-            .child(wallpaper(cx))
+            .child(wallpaper(cx.global::<Settings>().background.of_lock(), cx))
             .child(self.time(cx));
         let Some(asks) = &self.asks else {
             return base.into_any_element();

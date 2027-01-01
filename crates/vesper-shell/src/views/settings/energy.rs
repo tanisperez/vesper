@@ -233,6 +233,7 @@ impl Page {
             Field::Low => (t!("energy.low_level"), None),
             Field::Critical | Field::WhenCritical => (t!("energy.critical_level"), None),
             Field::Lock => (t!("start.lock"), Some(t!("energy.lock_about"))),
+            Field::LockAfter => (t!("user.lock_after"), None),
             Field::Pause => (t!("energy.pause"), None),
         };
         let control = match field {

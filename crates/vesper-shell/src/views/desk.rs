@@ -638,7 +638,7 @@ impl Render for Desk {
             .size_full()
             .overflow_hidden()
             .font_family(telaio_ui::Fonts::default().ui_family)
-            .child(wallpaper(cx));
+            .child(wallpaper(&cx.global::<Settings>().background.desktop, cx));
         let Some(folder) = self.folder.clone() else {
             return desk;
         };

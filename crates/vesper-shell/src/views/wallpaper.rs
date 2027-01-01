@@ -77,7 +77,19 @@ const STARS: [(f32, f32, f32); 6] = [
 ];
 const STARS_OPACITY: f32 = 0.55;
 
-pub fn wallpaper(cx: &App) -> impl IntoElement + use<> {
+/// The picture of the user, over the drawing: it takes a while to be read, and the file may not be there.
+pub fn wallpaper(picture: &str, cx: &App) -> impl IntoElement + use<> {
+    let picture = (!picture.is_empty()).then(|| {
+        img(std::path::PathBuf::from(picture))
+            .absolute()
+            .inset_0()
+            .size_full()
+            .object_fit(ObjectFit::Cover)
+    });
+    div().absolute().inset_0().child(sky(cx)).children(picture)
+}
+
+fn sky(cx: &App) -> impl IntoElement + use<> {
     let colors = if cx.theme().is_dark() { DARK } else { LIGHT };
     canvas(
         |_, _, _| {},

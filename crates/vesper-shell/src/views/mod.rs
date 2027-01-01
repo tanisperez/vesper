@@ -39,7 +39,7 @@ pub use choices::Choices;
 pub use clips::ClipsWindow;
 pub use desk::Desk;
 pub use faces::Faces;
-pub use gate::{Entered, GateView, State as GateState, keyboard as gate_keyboard};
+pub use gate::{Entered, GateView, State as GateState, face, keyboard as gate_keyboard};
 pub use launcher::Launcher;
 pub use levels::Levels;
 pub use service::Service;

@@ -1,5 +1,7 @@
 //! Who may enter: the users of the computer, what they enter to, and why they are turned away.
 
+use std::path::PathBuf;
+
 /// Somebody who can log in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct User {
@@ -7,6 +9,8 @@ pub struct User {
     pub login: String,
     /// The one that they wrote, or else the same.
     pub name: String,
+    /// The file of its picture.
+    pub picture: Option<PathBuf>,
 }
 
 /// The first and the last number of the people. The others are of the computer itself.
@@ -29,6 +33,7 @@ fn user(line: &str) -> Option<User> {
     (person && enters).then(|| User {
         login: (*login).to_string(),
         name: if name.is_empty() { *login } else { name }.to_string(),
+        picture: None,
     })
 }
 

@@ -218,12 +218,12 @@ fn parse(id: &str, text: &str, language: &str, path: &Path) -> Option<Applicatio
 }
 
 /// The names of the desktop that is running, `KDE` or `Vesper`.
-fn desktops() -> String {
+pub(crate) fn desktops() -> String {
     env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()
 }
 
 /// Whether an entry that is only for some desktops, or not for some, is for this one.
-fn shown_in(only: Option<&str>, not: Option<&str>, desktops: &str) -> bool {
+pub(crate) fn shown_in(only: Option<&str>, not: Option<&str>, desktops: &str) -> bool {
     let has = |list: &str| {
         let mut names = list.split(';').filter(|name| !name.is_empty());
         names.any(|name| desktops.split(':').any(|desktop| desktop == name))

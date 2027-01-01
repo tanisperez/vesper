@@ -1,6 +1,7 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
 mod about;
+mod backgrounds;
 mod bar;
 mod bluetooth;
 mod captures;
@@ -19,6 +20,8 @@ mod scales;
 mod shortcuts;
 mod sizes;
 mod sounds;
+mod startup;
+mod user;
 
 use std::sync::Arc;
 
@@ -76,11 +79,13 @@ pub enum Page {
     Desktops,
     Motions,
     Programs,
+    Startup,
     Notices,
     Shortcuts,
     Clipboard,
     Captures,
     Region,
+    User,
     About,
 }
 
@@ -106,13 +111,16 @@ const GROUPS: [(&str, &[Page]); 6] = [
     ),
     (
         "settings.group_applications",
-        &[Page::Programs, Page::Notices],
+        &[Page::Programs, Page::Startup, Page::Notices],
     ),
     (
         "settings.group_use",
         &[Page::Shortcuts, Page::Clipboard, Page::Captures],
     ),
-    ("settings.group_system", &[Page::Region, Page::About]),
+    (
+        "settings.group_system",
+        &[Page::Region, Page::User, Page::About],
+    ),
 ];
 
 impl Page {
@@ -145,6 +153,8 @@ impl Page {
             Page::Screens => t!("settings.screens"),
             Page::Sound => t!("sound.title"),
             Page::Notices => t!("notices.title"),
+            Page::Startup => t!("startup.title"),
+            Page::User => t!("user.title"),
             Page::Network => t!("network.title"),
             Page::Bluetooth => t!("bluetooth.title"),
             Page::Programs => t!("programs.title"),
@@ -170,6 +180,8 @@ impl Page {
             Page::Screens => t!("launcher.about_screens"),
             Page::Sound => t!("sound.about"),
             Page::Notices => t!("notices.about"),
+            Page::Startup => t!("startup.about"),
+            Page::User => t!("user.about"),
             Page::Network => t!("network.about"),
             Page::Bluetooth => t!("bluetooth.about"),
             Page::Programs => t!("programs.about"),
@@ -194,6 +206,8 @@ impl Page {
             Page::Screens => IconName::Monitor,
             Page::Sound => IconName::Volume2,
             Page::Notices => IconName::Bell,
+            Page::Startup => IconName::Play,
+            Page::User => IconName::User,
             Page::Network => IconName::Wifi,
             Page::Bluetooth => IconName::Bluetooth,
             Page::Programs => IconName::AppWindow,
@@ -218,6 +232,8 @@ impl Page {
             Page::Screens => &["settings.scale"],
             Page::Sound => &sounds::WORDS,
             Page::Notices => &notices::WORDS,
+            Page::Startup => &startup::WORDS,
+            Page::User => &user::WORDS,
             Page::Network => &network::WORDS,
             Page::Bluetooth => &bluetooth::WORDS,
             Page::Programs => &programs::WORDS,
@@ -234,7 +250,12 @@ impl Page {
                 "energy.button",
                 "energy.limit",
             ],
-            Page::Appearance => &["settings.theme", "settings.mode", "settings.applications"],
+            Page::Appearance => &[
+                "settings.theme",
+                "settings.mode",
+                "settings.applications",
+                "background.desktop",
+            ],
             Page::Bar => &[
                 "settings.position",
                 "settings.floating",
@@ -315,6 +336,11 @@ pub fn open_page(page: Page, cx: &mut App) {
     open_at(page, Some(None), cx);
 }
 
+/// Where the background of the desktop is chosen.
+pub fn open_background(cx: &mut App) {
+    open_page(Page::Appearance, cx);
+}
+
 /// The page of the desktops, with the name of one ready to change.
 pub fn open_desktop(place: usize, cx: &mut App) {
     open_at(Page::Desktops, Some(Some(place)), cx);
@@ -390,6 +416,8 @@ struct SettingsView {
     network: Option<Entity<network::Page>>,
     bluetooth: Option<Entity<bluetooth::Page>>,
     programs: Option<Entity<programs::Page>>,
+    startup: Option<Entity<startup::Page>>,
+    user: Option<Entity<user::Page>>,
     region: Option<Entity<region::Page>>,
     about: Option<Entity<about::Page>>,
     /// Another desktop has its own.
@@ -457,6 +485,8 @@ impl SettingsView {
             network: None,
             bluetooth: None,
             programs: None,
+            startup: None,
+            user: None,
             region: None,
             about: None,
             energy: crate::energy::keeper(cx)
@@ -475,6 +505,12 @@ impl SettingsView {
             }
             Page::Bluetooth if self.bluetooth.is_none() => {
                 self.bluetooth = bluetooth::Page::new(cx);
+            }
+            Page::Startup if self.startup.is_none() => {
+                self.startup = startup::Page::new(window, cx);
+            }
+            Page::User if self.user.is_none() => {
+                self.user = Some(cx.new(|cx| user::Page::new(window, cx)));
             }
             Page::Programs if self.programs.is_none() => {
                 self.programs = Some(cx.new(|cx| programs::Page::new(window, cx)));
@@ -634,8 +670,17 @@ impl SettingsView {
                 h_flex().gap(px(12.0)).children(modes),
             ),
             rows(
-                [LabeledRow::new(t!("settings.applications"), applications)
-                    .description(t!("settings.applications_about"))],
+                [
+                    backgrounds::row(
+                        "background",
+                        t!("background.desktop"),
+                        t!("background.own").into_owned(),
+                        |settings| &mut settings.background.desktop,
+                        cx,
+                    ),
+                    LabeledRow::new(t!("settings.applications"), applications)
+                        .description(t!("settings.applications_about")),
+                ],
                 cx,
             ),
         ]
@@ -694,6 +739,8 @@ impl Render for SettingsView {
             Page::Captures => vec![self.captures.clone().into_any_element()],
             Page::Sound => one(&self.sounds),
             Page::Notices => one(&self.notices),
+            Page::Startup => one(&self.startup),
+            Page::User => one(&self.user),
             Page::Network => one(&self.network),
             Page::Bluetooth => one(&self.bluetooth),
             Page::Programs => one(&self.programs),

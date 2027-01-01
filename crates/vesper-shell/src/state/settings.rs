@@ -8,6 +8,7 @@ use std::{fs, io};
 use telaio_app::language::LanguageChoice;
 use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
+use vesper_core::background::Background;
 use vesper_core::bar::{Pager, Part, Parts, Position, Shape, Sizes};
 use vesper_core::captures::{End, Wishes};
 use vesper_core::clips::Remember;
@@ -91,6 +92,7 @@ pub struct Settings {
     pub notices: Manners,
     pub region: Region,
     pub programs: Programs,
+    pub background: Background,
 }
 
 impl Default for Settings {
@@ -129,6 +131,7 @@ impl Default for Settings {
             notices: Manners::default(),
             region: Region::default(),
             programs: Programs::default(),
+            background: Background::default(),
         }
     }
 }
@@ -352,6 +355,7 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
     edit_fields(root, &old.notices, &settings.notices);
     edit_fields(root, &old.region, &settings.region);
     edit_fields(root, &old.programs, &settings.programs);
+    edit_fields(root, &old.background, &settings.background);
     if old.shortcuts != settings.shortcuts
         && let Some(table) = table(root, "shortcuts")
     {
@@ -613,6 +617,7 @@ fn parse(text: &str) -> Settings {
         notices: fields(&table),
         region: fields(&table),
         programs: fields(&table),
+        background: fields(&table),
     }
 }
 
@@ -896,6 +901,10 @@ mode = "saver"
                 pictures: false,
                 most: 200,
                 after: true,
+            },
+            background: Background {
+                desktop: "/home/ana/sea.jpg".to_string(),
+                lock: "/home/ana/night.jpg".to_string(),
             },
             programs: Programs {
                 terminal: "codes.tanis.tterm.desktop".to_string(),

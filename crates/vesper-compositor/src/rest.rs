@@ -53,6 +53,7 @@ impl Default for Rest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
     Dim,
+    Lock,
     Off,
     Suspend,
 }
@@ -71,9 +72,11 @@ impl Rest {
             (false, false) => self.times.screen_off.map(time),
         };
         let dim = self.times.dim.filter(|_| !locked && !self.dimmed);
+        let lock = self.times.lock_after.filter(|_| !locked && !login);
         let suspend = self.times.suspend.filter(|_| !login).map(time);
         let stages = [
             (Stage::Dim, dim.map(time).filter(|_| !self.off)),
+            (Stage::Lock, lock.map(time)),
             (Stage::Off, off.filter(|_| !self.off)),
             (
                 Stage::Suspend,
@@ -176,6 +179,7 @@ impl Vesper {
                     self.rest.dimmed = true;
                     self.link.tell(Event::Dim(true));
                 }
+                Stage::Lock => self.lock_unused(),
                 Stage::Off => self.turn_screens_off(),
                 Stage::Suspend => {
                     log::info!("nobody uses the computer");
@@ -187,14 +191,18 @@ impl Vesper {
         self.wait_to_rest();
     }
 
+    /// The lock counts as use, and nobody did anything.
+    fn lock_unused(&mut self) {
+        let (last, told, dimmed) = (self.rest.last, self.rest.told, self.rest.dimmed);
+        self.rest.dimmed = false;
+        self.lock();
+        (self.rest.last, self.rest.told, self.rest.dimmed) = (last, told, dimmed);
+    }
+
     /// Until somebody does something.
     pub fn turn_screens_off(&mut self) {
         if self.rest.times.lock {
-            // The lock counts as use, and nobody did anything.
-            let (last, told, dimmed) = (self.rest.last, self.rest.told, self.rest.dimmed);
-            self.rest.dimmed = false;
-            self.lock();
-            (self.rest.last, self.rest.told, self.rest.dimmed) = (last, told, dimmed);
+            self.lock_unused();
         }
         log::info!("the screens are off");
         self.rest.off = true;
@@ -233,6 +241,7 @@ mod tests {
             screen_off_locked: 90,
             suspend: Some(300),
             lock: true,
+            lock_after: None,
         };
         Rest {
             times,
@@ -264,6 +273,16 @@ mod tests {
         rest.times.screen_off_locked = 0;
         assert_eq!(rest.next(true, false), Some((Stage::Off, WRITING)));
         assert_eq!(rest.next(true, true), Some((Stage::Off, LOGIN)));
+    }
+
+    #[test]
+    fn the_lock_may_come_before_the_screens_go_off() {
+        let mut rest = rest();
+        rest.dimmed = true;
+        rest.times.lock_after = Some(100);
+        assert_eq!(rest.next(false, false), Some((Stage::Lock, seconds(100))));
+        assert_eq!(rest.next(true, false), Some((Stage::Off, seconds(90))));
+        assert_eq!(rest.next(false, true), Some((Stage::Off, LOGIN)));
     }
 
     #[test]

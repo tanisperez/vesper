@@ -148,6 +148,7 @@ mod tests {
         User {
             login: login.to_string(),
             name: login.to_string(),
+            picture: None,
         }
     }
 

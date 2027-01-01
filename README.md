@@ -170,6 +170,10 @@ off = ["codes.tanis.ted"]  # the applications that cannot notify
 [programs]
 terminal = ""            # its entry, such as "codes.tanis.tterm.desktop". The one of the system when it is empty
 
+[background]
+desktop = ""             # the file of a picture. The sky of Vesper when it is empty
+lock = ""                # the one of the desktop when it is empty
+
 [region]
 twelve_hours = false     # 6:42 PM and not 18:42
 week_from_sunday = false
@@ -179,6 +183,7 @@ low_level = 20           # the percentage where the battery is low
 critical_level = 5
 critical = "suspend"     # nothing, suspend, turn_off
 lock = true              # when the screen goes off and when the computer sleeps
+lock_after = 0           # minutes without use, with the screen still on. Never when it is 0
 pause_music = true       # when the computer sleeps
 
 [power.battery]          # the same in [power.plugged] and [power.low]
