@@ -2,19 +2,21 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use rust_i18n::t;
 use telaio_ui::PaletteExt as _;
+use telaio_ui::components::switch_halo::switch_halo;
 use telaio_ui::components::{IconButton, LabeledRow, SecondaryButton, text_field};
 use vesper_core::desktops::{Change, MOST};
 
 use super::{note, rows, segments};
-use crate::desktop;
 use crate::state::settings::Settings;
 use crate::theme::metrics;
 use crate::views::tasks::InUse;
+use crate::{desktop, live};
 
 pub struct Desktops {
     /// The field of each name.
@@ -216,6 +218,13 @@ impl Render for Desktops {
             settings.desktop_names,
             |settings, names| settings.desktop_names = names,
         );
+        let gesture =
+            Switch::new("gesture")
+                .checked(settings.gesture)
+                .on_click(|on, window, cx| {
+                    let on = *on;
+                    live::change(window, cx, |settings| settings.gesture = on);
+                });
         let list: Vec<_> = (0..count)
             .filter_map(|place| self.row(place, count, cx))
             .collect();
@@ -248,8 +257,15 @@ impl Render for Desktops {
             .child(list)
             .child(note(t!("settings.desktops_about"), cx))
             .child(rows(
-                [LabeledRow::new(t!("settings.in_the_bar"), shows)
-                    .description(t!("settings.in_the_bar_about"))],
+                [
+                    LabeledRow::new(t!("settings.in_the_bar"), shows)
+                        .description(t!("settings.in_the_bar_about")),
+                    LabeledRow::new(
+                        t!("settings.gesture"),
+                        switch_halo("gesture-halo", gesture, &palette),
+                    )
+                    .description(t!("settings.gesture_about")),
+                ],
                 cx,
             ))
     }

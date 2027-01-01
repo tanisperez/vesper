@@ -126,6 +126,9 @@ impl Vesper {
             Request::Waiting(waiting) => self.waiting(waiting),
             Request::Shortcuts(shortcuts) => self.keys.shortcuts = shortcuts,
             Request::Desktops(desktops) => self.set_desktops(&desktops),
+            Request::Motions(motions) => self.stage.motions = motions,
+            Request::Gesture(on) => self.stage.gesture = on,
+            Request::Icons { screen, icons } => self.set_icons(screen, icons),
             Request::Listen(listening) => self.keys.listening = listening,
         }
         self.changed();

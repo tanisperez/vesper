@@ -12,6 +12,7 @@ pub mod kdeglobals;
 pub mod layout;
 pub mod link;
 pub mod looks;
+pub mod motion;
 pub mod notices;
 pub mod search;
 pub mod shortcuts;

@@ -28,6 +28,8 @@ the live page before changing it or writing UI, never a local copy.
 - **Each system icon opens its own panel.** There is no single panel of quick settings.
 - A floating bar becomes full while a window is maximized. The bar hides under a full screen window.
 - telaio's **Indigo** is the default theme, and the symbol is a four-pointed star.
+- The animations are on by default, and each one has its time in the settings. Without them nothing takes time.
+- The keys of an application of the bar are Super and its number. The ones of a desktop have Ctrl too.
 - Name **Vesper**, app id `codes.tanis.vesper`, prefix `VESPER_`, settings in `~/.config/vesper`. The
   binary of the shell is `vesper-shell`: `vesper` is kept for the compositor.
 

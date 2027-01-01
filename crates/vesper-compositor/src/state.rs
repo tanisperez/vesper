@@ -56,6 +56,7 @@ use crate::keys::Keys;
 use crate::link::Link;
 use crate::lists::Lists;
 use crate::lock::Lock;
+use crate::motion::Stage;
 use crate::render::Painter;
 use crate::rest::Rest;
 use crate::session::Session;
@@ -135,6 +136,7 @@ pub struct Vesper {
     /// The gap that the user is moving.
     pub moving_gap: Option<Area>,
     pub choosing: Option<Choosing>,
+    pub stage: Stage,
     pub link: Link,
     pub lock: Lock,
     pub popups: PopupManager,
@@ -257,6 +259,7 @@ impl Vesper {
             splits: Vec::new(),
             moving_gap: None,
             choosing: None,
+            stage: Stage::default(),
             link: Link::default(),
             lock: Lock::default(),
             popups: PopupManager::default(),
@@ -309,6 +312,7 @@ impl Vesper {
         self.awake.retain(smithay::utils::IsAlive::alive);
         let kept_on = self.is_kept_on();
         self.idle.set_is_inhibited(kept_on);
+        self.end_motions();
         self.draw();
         self.give_captures(None);
         self.tell_lists();
@@ -346,6 +350,8 @@ impl Vesper {
                 continue;
             }
             screen.dirty = false;
+            let moving = self.is_moving();
+            let screen = &mut self.screens[place];
             let output = screen.output.clone();
             let Some(mut backend) = self.backend.take() else {
                 return;
@@ -360,6 +366,7 @@ impl Vesper {
             else {
                 continue;
             };
+            screen.dirty |= moving;
             match drawn {
                 // The screen tells when it shows it.
                 Drawn::Told => screen.waiting = true,

@@ -12,7 +12,8 @@ and the radii are telaio's, with Indigo as the default theme.
 | Application | 36 x 40 px, icon of 24 px, radius 8 | `hover`, and `pressed` in the active one |
 | Mark of a window | 4 x 4 px, 3 px between them, 4 at most | `fg_muted`. In the active application `accent`, and the first is 14 px wide |
 | Start | 40 px, star of 18 px, and a line of 1 x 20 px after it | `accent_text`, over `accent_subtle` when open |
-| Desktops | 24 px each, and a line after them. Only with two or more | `fg_muted`. The current one, `accent_text` over `accent_subtle` |
+| Application while it is moved | 40 px, icon of 24 px, under the pointer | `overlay`. A dashed gap of `accent` where it would go |
+| Desktops | 24 px each, or as wide as their names, and a line after them. Only with two or more | `fg_muted`. The current one, `accent_text` over `accent_subtle` |
 | Wi-Fi | 34 px, icon of 18 px | The waves that the signal does not reach at 28 %. Without a network, all at 45 % |
 | Bluetooth | 34 px, icon of 18 px | `fg` |
 | Sound | 34 px, icon of 18 px | `fg`. The wheel changes the volume 5 % each step |
@@ -46,7 +47,9 @@ Each icon opens its own panel, never one for everything. Only one is open at a t
 | Battery | 320 px, charge of 26 px over a bar of 6 px | Bar in `success`, `warning` from 30 %, `danger` from 10 % |
 | Calendar | 300 px, days of 34 px, 2 px between them | Today in `accent`, the days of other months in `fg_muted` |
 
-A panel closes with its button, with Escape and with a click anywhere else. In the calendar the left and
+| Menu of the right button | Rows of 30 px, icon of 14 px | `hover`. The keys on the right, in `fg_muted` |
+
+An application, a desktop and the rest of the bar have a menu each. A panel closes with its button, with Escape and with a click anywhere else. In the calendar the left and
 right arrows change the month and Home goes back to today.
 
 The mockup of each panel ends in a link to its settings. It is left out until there is a page for each one.
@@ -61,8 +64,24 @@ The mockup of each panel ends in a link to its settings. It is left out until th
 | Shape of the bar | Cards with a small screen of 124 px, which follows the position | 2 px of `accent` around the chosen one |
 | Row | 56 px at least, together in a box of radius 10 | `raised` with `border` |
 
+| Desktops | Rows of 48 px that are dragged by their grip, field of 280 px | The one in use, its number in `accent_text` over `accent_subtle` |
+| Animations | In each row, telaio's `NumberStepper` and a switch | A switch over all of them |
+| Shortcuts | Rows of 34 px, keys of 20 px | While it waits for the keys, a box of `accent`. Keys that are taken, `danger_subtle` under the row |
+
 It opens with the button of the start menu or by its name in the search. Only the pages that work are shown.
 Hiding the bar by itself and choosing its screens are in the mockup and are not built.
+
+## Animations
+
+They are fast first and slow at the end: `cubic-bezier(.2, .8, .2, 1)`.
+
+| What | Time | How |
+| --- | --- | --- |
+| Open | 180 ms | From 95 % of its size, and from nothing |
+| Close | 140 ms | The other way round |
+| Minimize and restore | 220 ms | To 5 % of its size, over its icon in the bar |
+| Maximize and snap | 200 ms | From one place and size to the other, with the old picture going away over the new one |
+| Change of desktop | 260 ms | The windows go sideways the width of the screen. The bar and the wallpaper stay |
 
 ## The wallpaper
 

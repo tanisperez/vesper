@@ -9,6 +9,7 @@ use telaio_ui::{ColorTheme, ThemeChoice};
 use toml_edit::{DocumentMut, Item, TableLike, Value};
 use vesper_core::bar::{Position, Shape};
 use vesper_core::desktops::{self, INITIAL};
+use vesper_core::motion::{Motion, Motions, Timed};
 use vesper_core::shortcuts::{Command, Keys, Shortcuts};
 
 use super::looks::LooksChoice;
@@ -56,6 +57,9 @@ pub struct Settings {
     pub desktops: Vec<String>,
     /// Whether the bar shows their names, and not their numbers.
     pub desktop_names: bool,
+    /// Whether three fingers sideways change of desktop.
+    pub gesture: bool,
+    pub motions: Motions,
 }
 
 impl Default for Settings {
@@ -79,6 +83,8 @@ impl Default for Settings {
             shortcuts: Shortcuts::default(),
             desktops: vec![String::new(); INITIAL],
             desktop_names: false,
+            gesture: true,
+            motions: Motions::default(),
         }
     }
 }
@@ -166,7 +172,10 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
             set(power, "lock", settings.lock_when_off);
         }
     }
-    let desktops = |settings: &Settings| (settings.desktops.clone(), settings.desktop_names);
+    let desktops = |settings: &Settings| {
+        let switches = (settings.desktop_names, settings.gesture);
+        (settings.desktops.clone(), switches)
+    };
     if desktops(&old) != desktops(settings)
         && let Some(desktops) = table(root, "desktops")
     {
@@ -176,6 +185,14 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         if old.desktop_names != settings.desktop_names {
             set(desktops, "show_names", settings.desktop_names);
         }
+        if old.gesture != settings.gesture {
+            set(desktops, "gesture", settings.gesture);
+        }
+    }
+    if old.motions != settings.motions
+        && let Some(table) = table(root, "animations")
+    {
+        edit_motions(table, &old.motions, &settings.motions);
     }
     if old.shortcuts != settings.shortcuts
         && let Some(table) = table(root, "shortcuts")
@@ -183,6 +200,27 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         edit_shortcuts(table, &old.shortcuts, &settings.shortcuts);
     }
     Ok(document.to_string())
+}
+
+/// Each one has its time, and the ones that are off are in a list, so they keep it.
+fn edit_motions(table: &mut dyn TableLike, old: &Motions, new: &Motions) {
+    if old.on != new.on {
+        set(table, "enabled", new.on);
+    }
+    for motion in Motion::ALL {
+        let time = new.of(motion).time;
+        if old.of(motion).time != time {
+            set(table, motion.key(), i64::from(time));
+        }
+    }
+    let off = |motions: &Motions| {
+        let off = Motion::ALL.into_iter();
+        let off = off.filter(|motion| !motions.of(*motion).on);
+        off.map(Motion::key).collect::<Vec<_>>()
+    };
+    if off(old) != off(new) {
+        set(table, "off", list(off(new).into_iter()));
+    }
 }
 
 /// The ones that are as in a new desktop are not in the file.
@@ -302,7 +340,33 @@ fn parse(text: &str) -> Settings {
         desktop_names: of_desktops("show_names")
             .and_then(toml::Value::as_bool)
             .unwrap_or(defaults.desktop_names),
+        gesture: of_desktops("gesture")
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(defaults.gesture),
+        motions: table
+            .get("animations")
+            .and_then(toml::Value::as_table)
+            .map_or(defaults.motions, motions),
     }
+}
+
+fn motions(table: &toml::Table) -> Motions {
+    let mut motions = Motions::default();
+    let on = table.get("enabled").and_then(toml::Value::as_bool);
+    motions.on = on.unwrap_or(motions.on);
+    let off = table.get("off").and_then(toml::Value::as_array);
+    let off = off.into_iter().flatten().filter_map(toml::Value::as_str);
+    let off: Vec<_> = off.filter_map(Motion::parse).collect();
+    for motion in Motion::ALL {
+        let time = table.get(motion.key()).and_then(toml::Value::as_integer);
+        let time = time.and_then(|time| u32::try_from(time).ok());
+        let timed = Timed {
+            on: !off.contains(&motion),
+            time: time.unwrap_or(motions.of(motion).time),
+        };
+        motions.set(motion, timed);
+    }
+    motions
 }
 
 /// Each command has a text or several, and an empty list leaves it without keys.
@@ -398,6 +462,17 @@ lock = false
             pinned: vec!["b".to_string(), "a".to_string()],
             desktops: vec!["Work".to_string(), String::new()],
             desktop_names: true,
+            gesture: false,
+            motions: {
+                let mut motions = Motions::default();
+                motions.on = false;
+                let timed = Timed {
+                    on: false,
+                    time: 90,
+                };
+                motions.set(Motion::Close, timed);
+                motions
+            },
             ..Settings::default()
         };
         for old in ["", "bar = 3\ntheme = 1", "bar = { shape = \"full\" }"] {

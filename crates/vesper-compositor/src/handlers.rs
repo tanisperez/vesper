@@ -67,6 +67,7 @@ use smithay::wayland::xdg_activation::{
 };
 use smithay::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
 use smithay::xwayland::XWaylandClientData;
+use vesper_core::motion::Motion;
 use vesper_core::layout::{Edges, Zone};
 
 use crate::focus::KeyboardFocus;
@@ -93,6 +94,13 @@ impl CompositorHandler for Vesper {
         let x11 = client.get_data::<XWaylandClientData>();
         &x11.expect("only programs and Xwayland connect")
             .compositor_state
+    }
+
+    /// What a program showed is still there, and not anymore when its window goes away.
+    fn destroyed(&mut self, surface: &WlSurface) {
+        if let Some(id) = self.by_surface(surface).map(|managed| managed.id) {
+            self.goes(id, Motion::Close);
+        }
     }
 
     fn new_surface(&mut self, surface: &WlSurface) {

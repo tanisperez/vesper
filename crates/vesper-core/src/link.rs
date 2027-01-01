@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::desktops::Named;
 use crate::layout::Area;
+use crate::motion::Motions;
 use crate::shortcuts::{Keys, Shortcuts};
 
 /// From the compositor.
@@ -54,6 +55,8 @@ pub enum Press {
     Previous,
 }
 
+/// The name of the bar of a screen among the surfaces that are not windows.
+pub const BAR: &str = "vesper-bar";
 /// Tells the shell that the compositor is a window of another desktop, whose settings it must not touch.
 pub const INSIDE: &str = "VESPER_INSIDE";
 /// How the program of the lock ends when the user may enter. With any other end the session stays locked.
@@ -90,6 +93,15 @@ pub enum Request {
     Shortcuts(Shortcuts),
     /// The desktops, in their order. The windows of the ones that are gone go to another.
     Desktops(Vec<Named>),
+    /// How everything moves.
+    Motions(Motions),
+    /// Whether three fingers sideways change of desktop.
+    Gesture(bool),
+    /// Where the applications are in the bar of the screen with that corner.
+    Icons {
+        screen: (i32, i32),
+        icons: Vec<Icon>,
+    },
     /// The next keys are for a shortcut, until it says that they are not.
     Listen(bool),
     /// When nobody uses the computer for these minutes, the screens go off, and the session may be locked. With 0
@@ -98,6 +110,15 @@ pub enum Request {
         minutes: u32,
         lock: bool,
     },
+}
+
+/// An application of the bar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Icon {
+    /// The names of its windows.
+    pub app_ids: Vec<String>,
+    /// Its middle, from the corner of the bar.
+    pub middle: (i32, i32),
 }
 
 /// Some windows to choose one from.

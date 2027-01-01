@@ -198,3 +198,13 @@ settings.names:
   es: "Nombres"
   gl: "Nomes"
   it: "Nomi"
+settings.gesture:
+  en: "Three finger gesture"
+  es: "Gesto con tres dedos"
+  gl: "Xesto con tres dedos"
+  it: "Gesto con tre dita"
+settings.gesture_about:
+  en: "Sideways on the touchpad"
+  es: "Hacia los lados en el panel táctil"
+  gl: "Cara aos lados no panel táctil"
+  it: "Di lato sul touchpad"

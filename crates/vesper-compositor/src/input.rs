@@ -30,6 +30,7 @@ use crate::choosing::{Choosing, NAMESPACE};
 use crate::focus::KeyboardFocus;
 use crate::grabs::edge_cursor;
 use crate::keys::{self, Action, Choose};
+use crate::motion::Fate;
 use crate::render::{Button, button_at};
 use crate::state::Vesper;
 use crate::windows::{BORDER, Place};
@@ -674,6 +675,9 @@ impl Vesper {
         match event {
             InputEvent::GestureSwipeBegin { event } => {
                 let (time, fingers) = (event.time_msec(), event.fingers());
+                if self.fingers_down(fingers) {
+                    return;
+                }
                 pointer.gesture_swipe_begin(
                     self,
                     &GestureSwipeBeginEvent {
@@ -685,10 +689,25 @@ impl Vesper {
             }
             InputEvent::GestureSwipeUpdate { event } => {
                 let (time, delta) = (event.time_msec(), event.delta());
+                match self.fingers_move(delta, time) {
+                    Fate::Ours => return,
+                    Fate::Late => pointer.gesture_swipe_begin(
+                        self,
+                        &GestureSwipeBeginEvent {
+                            serial,
+                            time,
+                            fingers: 3,
+                        },
+                    ),
+                    Fate::Program => {}
+                }
                 pointer.gesture_swipe_update(self, &GestureSwipeUpdateEvent { time, delta });
             }
             InputEvent::GestureSwipeEnd { event } => {
                 let (time, cancelled) = (event.time_msec(), event.cancelled());
+                if self.fingers_up(time, cancelled) == Fate::Ours {
+                    return;
+                }
                 pointer.gesture_swipe_end(
                     self,
                     &GestureSwipeEndEvent {

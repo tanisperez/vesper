@@ -15,6 +15,7 @@ mod link;
 mod lists;
 mod lock;
 mod log;
+mod motion;
 mod render;
 mod rest;
 mod session;

@@ -67,10 +67,24 @@ that is not pinned is looked up once, in the background.
   turn (`insert_idle`), or the desktop stops for ever.
 - **What it tells the shell** goes over a socket that only they have, which is the standard input of the shell
   (`vesper_core::link`): the windows to choose from with their pictures, the key of the start menu, and back, the
-  colors of the title bars and what the user clicked. Without the shell, or with another bar, all but that works.
+  colors of the title bars, the settings that are for it, as the desktops, the shortcuts and the animations, and what
+  the user clicked. Without the shell, or with another bar, all but that works.
 - **Choosing a window** (`choosing.rs`) is one thing with two reasons: Alt+Tab, and what to put in the other half
   of the screen after a window takes one. The compositor has the keys and the list, and the shell draws it
   (`views/choices.rs`).
+- **What moves** (`motion.rs`) is only what is seen: the windows and the desktops already are where they end, so the
+  pointer, the keyboard and the programs never wait. `vesper_core::motion` says where each thing is at each moment. A
+  window on its way is drawn apart, with its title bar and its shadow, and that picture goes to the screen with another
+  size. One that closes leaves its last picture, which is taken when its surface goes away, before Smithay forgets it.
+  A program takes some time to draw a new size, so the old picture goes away over the new one. The bar says where its
+  icons are (`Request::Icons`), which is where the minimized windows go.
+- **Three fingers sideways** change of desktop, and the desktops go with them. Until it is known that they go
+  sideways, the program under the pointer knows nothing, and then it gets the whole gesture or none of it.
+- **The shortcuts** are in `vesper_core::shortcuts`: each command, its first keys and which ones it accepts. The shell
+  sends the ones of the settings. While the user chooses new ones, the compositor gives the keys to the shell and to no
+  program (`Request::Listen`).
+- **The last menu of the bar** gives the keyboard back to the window in use as it closes, and not when its surface is
+  gone. gpui would repeat for ever the key that closed it.
 - **The keys of the computer**, as the ones of the volume, go to the shell, which has those services. They work
   with the session locked too.
 - **Pictures of the screen** for other programs, as `grim` or the portal, are in `capture.rs`. They draw the screen
@@ -212,6 +226,8 @@ They are a global of gpui, `Settings`. `live::change` is the only thing that cha
 language and the colors, writes the file and lets what depends on them know. The bars open again when their place
 or their shape is another, because a layer window cannot change them. The window of the settings is a normal
 window of the same process, with an `app_id` of its own, so the bar shows it as an application.
+
+What the compositor needs of them is sent with `desktop::tell`, when the shell starts and each time it is another.
 
 ## What wakes the shell
 

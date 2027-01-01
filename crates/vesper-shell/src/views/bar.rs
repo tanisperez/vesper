@@ -1,6 +1,6 @@
 //! The bar: the applications, the battery and the clock.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -17,6 +17,7 @@ use vesper_core::battery::{Battery, Level};
 use vesper_core::calendar::MAX_WEEKS;
 use vesper_core::clock;
 use vesper_core::desktops::{self, Change};
+use vesper_core::link::{BAR, Icon as Placed, Request};
 use vesper_core::shortcuts::Command;
 use vesper_core::sound::Volume;
 use vesper_core::windows::{Desktop, marks, own_name};
@@ -38,9 +39,6 @@ use crate::state::settings::Settings;
 use crate::state::taskbar::Item;
 use crate::state::{date, keys, locale};
 use crate::theme::metrics;
-
-/// The name the compositor sees, for its own rules.
-const NAMESPACE: &str = "vesper-bar";
 
 /// The window of the bar on a screen. The compositor keeps the other windows out of its place.
 pub fn window_options(
@@ -72,7 +70,7 @@ pub fn window_options(
             Shape::Floating => WindowBackgroundAppearance::Transparent,
         },
         kind: WindowKind::LayerShell(LayerShellOptions {
-            namespace: NAMESPACE.to_string(),
+            namespace: BAR.to_string(),
             layer: Layer::Top,
             anchor,
             exclusive_zone: Some(px(HEIGHT)),
@@ -99,6 +97,8 @@ pub struct Bar {
     moving: Option<(usize, usize)>,
     /// Where the first application was drawn.
     first: Rc<Cell<Pixels>>,
+    /// What the compositor knows of the places of the applications.
+    told: Rc<RefCell<Option<Request>>>,
     _minutes: Task<()>,
 }
 
@@ -152,6 +152,7 @@ impl Bar {
             wheel: 0.0,
             moving: None,
             first: Rc::default(),
+            told: Rc::default(),
             _minutes: every_minute(cx),
         }
     }
@@ -517,6 +518,41 @@ impl Bar {
             apps.insert(to.min(apps.len()), gap.into_any_element());
         }
         apps
+    }
+
+    /// Tells the compositor where each application was drawn, which is where its windows go when they are minimized.
+    fn tell_icons(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        if !desktop::is_vesper(cx) {
+            return None;
+        }
+        let (first, told) = (self.first.clone(), self.told.clone());
+        let app_ids = self.shared.tasks.read(cx).bar.app_ids();
+        let tell = move |at: Bounds<Pixels>, (), window: &mut Window, cx: &mut App| {
+            let corner = window.display(cx).map(|screen| screen.bounds().origin);
+            let corner = corner.unwrap_or_default();
+            let step = metrics::APP_BUTTON_WIDTH + metrics::BAR_GAP;
+            let middle = f32::from(first.get()) + metrics::APP_BUTTON_WIDTH / 2.0;
+            let icons = app_ids.into_iter().enumerate();
+            let icons = icons.filter(|(_, app_ids)| !app_ids.is_empty());
+            let icons = icons.map(|(place, app_ids)| Placed {
+                app_ids,
+                middle: (
+                    (middle + place as f32 * step).round() as i32,
+                    f32::from(at.center().y).round() as i32,
+                ),
+            });
+            let now = Request::Icons {
+                screen: (f32::from(corner.x) as i32, f32::from(corner.y) as i32),
+                icons: icons.collect(),
+            };
+            let mut told = told.borrow_mut();
+            if told.as_ref() != Some(&now) {
+                desktop::ask(&now, cx);
+                *told = Some(now);
+            }
+        };
+        // All the places are known when the first thing is painted.
+        Some(canvas(|_, _, _| {}, tell).absolute().inset_0())
     }
 
     /// With its key.
@@ -906,6 +942,7 @@ impl Render for Bar {
         // stay lit.
         let hovered = window.is_window_hovered();
         h_flex()
+            .relative()
             .size_full()
             .px(px(metrics::BAR_PADDING))
             .gap(px(metrics::BAR_GAP))
@@ -941,6 +978,7 @@ impl Render for Bar {
                     bar.border_t(border).border_color(palette.border)
                 }
             })
+            .children(self.tell_icons(cx))
             .child(self.start(hovered, window, cx))
             .child(line(cx))
             .children(self.apps(hovered, cx))

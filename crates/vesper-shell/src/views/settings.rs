@@ -1,6 +1,7 @@
 //! The window of the settings: its pages on the left, and what each one changes, at once.
 
 mod desktops;
+mod motions;
 mod shortcuts;
 
 use std::sync::Arc;
@@ -45,15 +46,17 @@ pub enum Page {
     Appearance,
     Bar,
     Desktops,
+    Motions,
     Shortcuts,
     Power,
 }
 
 impl Page {
-    const ALL: [Page; 5] = [
+    const ALL: [Page; 6] = [
         Page::Appearance,
         Page::Bar,
         Page::Desktops,
+        Page::Motions,
         Page::Shortcuts,
         Page::Power,
     ];
@@ -68,6 +71,7 @@ impl Page {
             Page::Appearance => t!("settings.appearance"),
             Page::Bar => t!("settings.bar"),
             Page::Desktops => t!("settings.desktops"),
+            Page::Motions => t!("motions.title"),
             Page::Shortcuts => t!("shortcuts.title"),
             Page::Power => t!("settings.power"),
         }
@@ -79,6 +83,7 @@ impl Page {
             Page::Appearance => IconName::Sun,
             Page::Bar => IconName::Minus,
             Page::Desktops => IconName::LayoutGrid,
+            Page::Motions => IconName::ChevronsRight,
             Page::Shortcuts => IconName::Keyboard,
             Page::Power => IconName::BatteryFull,
         }
@@ -373,11 +378,13 @@ impl Render for SettingsView {
             Page::Appearance => self.appearance(&settings, cx),
             Page::Bar => self.bar(&settings, cx),
             Page::Desktops => vec![self.desktops.clone().into_any_element()],
+            Page::Motions => motions::page(&settings, cx),
             Page::Shortcuts => vec![self.keyboard.clone().into_any_element()],
             Page::Power => self.power(&settings, cx),
         };
         let action = match self.page {
             Page::Desktops => Some(desktops::add_button(cx)),
+            Page::Motions => Some(motions::initial_button(cx)),
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),
             _ => None,
         };

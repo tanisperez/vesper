@@ -14,7 +14,7 @@ The bar has, on every screen:
 - **Start menu**, with the pinned applications, a search of applications and recent files, and the session.
 - **Applications**: the pinned ones and the ones with windows, with a mark for each window. A click starts an
   application, switches to its window or minimizes it, and goes to the next one when there are several. A
-  middle click starts it again. Resting the pointer shows its name, or the list of its windows.
+  middle click starts it again, and dragging it changes its place. The right button pins it or closes its windows. Resting the pointer shows its name, or the list of its windows.
 - **Virtual desktops**, when there are two or more.
 - **Wi-Fi, Bluetooth, sound, battery, calendar and notifications**, each one with its own panel.
 
@@ -28,11 +28,16 @@ In KDE Plasma the notifications are still the ones of Plasma, and the bell does 
 | Alt+Tab, Alt+Shift+Tab | Change of window. Q closes the selected one |
 | Alt and the key under Escape | The same, only with the windows of the application in use |
 | Super and an arrow | Put the window in a half or a quarter of the screen, maximize it or minimize it |
-| Super+1 to 9, Ctrl+Alt and an arrow | Change of virtual desktop |
-| Super+Shift+1 to 9 | Take the window to that virtual desktop |
-| Super+F11, Alt+F4 | Full screen, close |
+| Super+1 to 9 | Open the application of the bar in that place, or change to it. With Shift, another window of it |
+| Ctrl+Super and left or right, or 1 to 9 | Change of virtual desktop. With Shift, take the window there |
+| Super+C | Put the window in the middle of the screen |
+| Super+F11 | Full screen |
+| Super+Q, Alt+F4 | Close the window |
+| Ctrl+Shift+Escape | The monitor of resources, Latexo |
 | Super+L | Lock the session |
 | Print | Keep a picture of the screen in the folder of the pictures |
+
+They can be changed in the settings. Three fingers sideways on the touchpad change of virtual desktop too.
 
 ## Building from source
 
@@ -83,7 +88,28 @@ pinned = ["codes.tanis.horreo", "codes.tanis.ted"]
 [power]
 screen_off = 10
 lock = true
+
+[desktops]
+names = ["Work", ""]     # up to nine. An empty one is called by its number
+show_names = false       # their names in the bar, and not their numbers
+gesture = true           # three fingers sideways
+
+[animations]
+enabled = true
+open = 180               # from 50 to 1000 ms
+close = 140
+minimize = 220
+place = 200
+desktop = 260
+off = ["close"]          # the ones that do not move
+
+[shortcuts]
+lock = "Super+l"
+close = ["Super+q", "Alt+F4"]
 ```
+
+`desktops`, `animations` and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
+list, or none with an empty one. The ones that are not there keep their first keys.
 
 `power` says when the screen goes off, only in the session of Vesper: `screen_off` has the minutes, and 0 is never.
 With `lock` the session is locked then.

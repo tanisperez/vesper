@@ -191,6 +191,18 @@ impl Taskbar {
         windows.map(|window| (window.id, window.active)).collect()
     }
 
+    /// The names of the windows of each application, in the order of the bar.
+    pub fn app_ids(&self) -> Vec<Vec<String>> {
+        let ids = |shortcut| {
+            let windows = self.windows_of(shortcut).into_iter();
+            let mut ids: Vec<String> = windows.map(|window| window.app_id.clone()).collect();
+            ids.sort();
+            ids.dedup();
+            ids
+        };
+        self.shortcuts().map(ids).collect()
+    }
+
     fn shortcuts(&self) -> impl Iterator<Item = &Shortcut> {
         self.pinned.iter().chain(&self.running)
     }

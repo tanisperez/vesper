@@ -53,6 +53,8 @@ pub fn keep(shared: &Shared, cx: &mut App) {
         |settings| Request::Shortcuts(settings.shortcuts.clone()),
         cx,
     );
+    tell(|settings| Request::Motions(settings.motions), cx);
+    tell(|settings| Request::Gesture(settings.gesture), cx);
     ask(
         &Request::Desktops(desktops::same(&cx.global::<Settings>().desktops)),
         cx,
@@ -222,8 +224,10 @@ fn tell(read: fn(&Settings) -> Request, cx: &mut App) {
     .detach();
 }
 
+type Heard = dyn Fn(Option<Keys>, &mut App);
+
 /// Who waits for the keys of a shortcut.
-struct Listener(Rc<dyn Fn(Option<Keys>, &mut App)>);
+struct Listener(Rc<Heard>);
 
 impl Global for Listener {}
 

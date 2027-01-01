@@ -16,9 +16,11 @@ use smithay::wayland::seat::WaylandFocus as _;
 use smithay::wayland::shell::xdg::{SurfaceCachedState, XdgToplevelSurfaceData};
 use vesper_core::desktops::{INITIAL, MOST, Named, destinations};
 use vesper_core::layout::{self, Area, Arrow, Edges, Split, Zone};
+use vesper_core::motion::Motion;
 
 use crate::choosing::Choosing;
 use crate::focus::KeyboardFocus;
+use crate::motion::Moving;
 use crate::render::Frame;
 use crate::state::{Vesper, rectangle};
 
@@ -88,6 +90,7 @@ pub struct Managed {
     pub framed: bool,
     pub frame: Frame,
     pub resizing: Cell<Option<Resizing>>,
+    pub moving: Option<Moving>,
     /// A menu or a tooltip of an X11 program, which goes where it wants.
     pub loose: bool,
 }
@@ -193,6 +196,7 @@ impl Vesper {
             framed,
             frame: Frame::default(),
             resizing: Cell::new(None),
+            moving: None,
             loose,
         });
         self.last_window
@@ -289,9 +293,10 @@ impl Vesper {
             Place::Free => self.map(id),
             place => {
                 self.map(id);
-                self.put_on(id, place, &output);
+                self.fill(id, place, &output);
             }
         }
+        self.comes(id, Motion::Open);
         if !loose {
             self.activate(id);
         }
@@ -310,6 +315,7 @@ impl Vesper {
 
     /// Takes a window out of the screen. The program may show it again.
     pub fn hide_window(&mut self, id: u32) {
+        self.goes(id, Motion::Close);
         if let Some(managed) = self.managed_mut(id) {
             managed.ready = false;
             managed.minimized = false;
@@ -340,6 +346,7 @@ impl Vesper {
             self.show_desktop(desktop);
         } else if was_minimized {
             self.map(id);
+            self.comes(id, Motion::Minimize);
         }
         self.recent.retain(|recent| *recent != id);
         self.recent.insert(0, id);
@@ -403,6 +410,7 @@ impl Vesper {
     }
 
     pub fn minimize(&mut self, id: u32) {
+        self.goes(id, Motion::Minimize);
         let Some(managed) = self.managed_mut(id) else {
             return;
         };
@@ -421,7 +429,8 @@ impl Vesper {
         if desktop >= self.desktops.len() || desktop == self.desktop {
             return;
         }
-        self.desktop = desktop;
+        let was = std::mem::replace(&mut self.desktop, desktop);
+        self.slide_from(was);
         self.show_windows();
         self.look_under_pointer();
     }
@@ -446,6 +455,7 @@ impl Vesper {
         if now.is_empty() {
             return;
         }
+        self.stop_sliding();
         let count = self.desktops.len();
         let places = destinations(count, now);
         let mut before: Vec<Option<Desktop>> = self.desktops.drain(..).map(Some).collect();
@@ -497,10 +507,15 @@ impl Vesper {
     }
 
     pub fn put_on(&mut self, id: u32, place: Place, output: &Output) {
+        let before = self.before(id);
+        let told = self.fill(id, place, output);
+        self.moved_from(id, before, told);
+    }
+
+    /// The same, at once. Gives the size that the program was told, with the title bar.
+    fn fill(&mut self, id: u32, place: Place, output: &Output) -> Option<(i32, i32)> {
         let (free, screen) = (self.free_area(output), self.screen_area(output));
-        let Some(desktop) = self.managed(id).map(|managed| managed.desktop) else {
-            return;
-        };
+        let desktop = self.managed(id)?.desktop;
         // The first one of a screen starts with the halves.
         if !self
             .windows
@@ -511,13 +526,8 @@ impl Vesper {
                 .retain(|(other, number, _)| (other, *number) != (output, desktop));
         }
         let split = self.split(output, desktop);
-        let Some(managed) = self.managed(id) else {
-            return;
-        };
-        let now = self.outer_area(managed);
-        let Some(managed) = self.managed_mut(id) else {
-            return;
-        };
+        let now = self.outer_area(self.managed(id)?);
+        let managed = self.managed_mut(id)?;
         if managed.place == Place::Free && managed.ready {
             managed.free = Some(now);
         }
@@ -542,6 +552,7 @@ impl Vesper {
             relocate(&mut self.space, &window, location);
         }
         self.changed();
+        target.map(|area| (area.width, area.height))
     }
 
     pub fn split(&self, output: &Output, desktop: usize) -> Split {
@@ -602,7 +613,9 @@ impl Vesper {
         let free = self.free_area(&output);
         let (x, y) = layout::place(free, size.width, size.height, &[]);
         if managed.place == Place::Free {
-            return self.move_window(id, (x, y + bar).into());
+            let before = self.before(id);
+            self.move_window(id, (x, y + bar).into());
+            return self.moved_from(id, before, None);
         }
         if let Some(managed) = self.managed_mut(id) {
             managed.free = Some(Area::new(x, y, size.width, size.height));
@@ -649,15 +662,15 @@ impl Vesper {
                 continue;
             }
             let place = managed.place;
-            if place != Place::Free {
-                self.put(id, place);
-                continue;
-            }
             let outer = self.outer_area(managed);
             let bar = managed.title_bar();
             let Some(output) = self.output_of(managed) else {
                 continue;
             };
+            if place != Place::Free {
+                self.fill(id, place, &output);
+                continue;
+            }
             let free = self.free_area(&output);
             let reached = outer.x < free.right() - TITLE_BAR
                 && outer.right() > free.x + TITLE_BAR

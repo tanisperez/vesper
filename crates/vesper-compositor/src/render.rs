@@ -12,22 +12,29 @@ use smithay::backend::renderer::element::memory::{
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
+use smithay::backend::renderer::element::texture::TextureRenderElement;
+use smithay::backend::renderer::element::utils::RescaleRenderElement;
 use smithay::backend::renderer::element::{AsRenderElements as _, Kind, render_elements};
 use smithay::backend::renderer::gles::element::PixelShaderElement;
 use smithay::backend::renderer::gles::{
     GlesError, GlesPixelProgram, GlesRenderer, GlesTexture, Uniform, UniformName, UniformType,
 };
-use smithay::backend::renderer::{Bind as _, Color32F, ExportMem as _, Offscreen as _};
+use smithay::backend::renderer::{
+    Bind as _, Color32F, ExportMem as _, Offscreen as _, Texture as _,
+};
 use smithay::desktop::{LayerSurface, layer_map_for_output};
 use smithay::input::pointer::{CursorImageStatus, CursorImageSurfaceData};
 use smithay::output::Output;
-use smithay::utils::{IsAlive as _, Logical, Physical, Point, Rectangle, Scale, Transform};
+use smithay::utils::{
+    Buffer as Pixels, IsAlive as _, Logical, Physical, Point, Rectangle, Scale, Size, Transform,
+};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::wlr_layer::Layer;
 use vesper_core::layout::{Area, Zone};
 use vesper_core::link::Colors;
 
 use crate::Failure;
+use crate::motion::{Picture, Shown};
 use crate::state::{Vesper, rectangle};
 use crate::windows::{Managed, Place, TITLE_BAR};
 
@@ -36,6 +43,7 @@ render_elements! {
     Surface=WaylandSurfaceRenderElement<GlesRenderer>,
     Picture=MemoryRenderBufferRenderElement<GlesRenderer>,
     Shape=PixelShaderElement,
+    Moving=RescaleRenderElement<TextureRenderElement<GlesTexture>>,
 }
 
 /// A screen that is off, in a window.
@@ -374,9 +382,9 @@ impl Canvas {
 
 /// Where something of the desktop is on a screen, in its pixels.
 #[derive(Clone, Copy)]
-struct View {
-    origin: Point<i32, Logical>,
-    scale: Scale<f64>,
+pub struct View {
+    pub origin: Point<i32, Logical>,
+    pub scale: Scale<f64>,
 }
 
 impl View {
@@ -420,21 +428,9 @@ impl Vesper {
             (width * scale).round().max(1.0) as i32,
             (height * scale).round().max(1.0) as i32,
         );
-        let view = View {
-            origin: (outer.x, outer.y).into(),
-            scale: Scale::from(scale),
-        };
-        let managed = self.by_window(window).ok_or("it is gone")?;
-        let at = view.at(managed.location - window.geometry().loc);
-        let own = window.render_elements::<WaylandSurfaceRenderElement<GlesRenderer>>(
-            renderer, at, view.scale, 1.0,
-        );
-        let mut elements: Vec<Element> = own.into_iter().map(Element::from).collect();
-        self.frame_elements(renderer, window, view, &mut elements);
-        let mut texture: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, size.into())?;
-        let mut target = renderer.bind(&mut texture)?;
-        let mut damage = OutputDamageTracker::new(size, scale, Transform::Normal);
-        damage.render_output(renderer, &mut target, 0, &elements, Color32F::TRANSPARENT)?;
+        let origin = (outer.x, outer.y).into();
+        let mut texture = self.draw_window(renderer, window, (origin, size.into(), scale), None)?;
+        let target = renderer.bind(&mut texture)?;
         let all = Rectangle::from_size(size.into());
         let copy = renderer.copy_framebuffer(&target, all, Fourcc::Abgr8888)?;
         let mut pixels = renderer.map_texture(&copy)?.to_vec();
@@ -442,6 +438,65 @@ impl Vesper {
             pixel.swap(0, 2);
         }
         Ok((size, pixels))
+    }
+
+    /// A window with its shadow, as it would be on a screen of that scale. `canvas` is where it was drawn before.
+    pub fn draw_whole(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        window: &smithay::desktop::Window,
+        scale: f64,
+        canvas: Option<GlesTexture>,
+    ) -> Result<Picture, Failure> {
+        let managed = self.by_window(window).ok_or("it is gone")?;
+        let outer = rectangle(self.outer_area(managed));
+        let mut drawn = window.bbox();
+        drawn.loc += managed.location - window.geometry().loc;
+        let mut area = outer;
+        area.loc -= (SHADOW, SHADOW).into();
+        area.size += (2 * SHADOW, 2 * SHADOW).into();
+        let area = area.merge(drawn);
+        let size = area.size.to_f64().to_physical(scale).to_i32_ceil();
+        let texture = self.draw_window(renderer, window, (area.loc, size, scale), canvas)?;
+        Ok(Picture {
+            texture,
+            area: Rectangle::new(area.loc - outer.loc, area.size),
+            size: (outer.size.w, outer.size.h),
+        })
+    }
+
+    /// Draws a window with its title bar and its shadow: what there is from a point, with a size and a scale.
+    fn draw_window(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        window: &smithay::desktop::Window,
+        (origin, size, scale): (Point<i32, Logical>, Size<i32, Physical>, f64),
+        canvas: Option<GlesTexture>,
+    ) -> Result<GlesTexture, Failure> {
+        let view = View {
+            origin,
+            scale: Scale::from(scale),
+        };
+        let managed = self.by_window(window).ok_or("it is gone")?;
+        let at = view.at(managed.location - window.geometry().loc);
+        let own = window.render_elements::<WaylandSurfaceRenderElement<GlesRenderer>>(
+            renderer, at, view.scale, 1.0,
+        );
+        if own.is_empty() {
+            return Err("it has nothing to show".into());
+        }
+        let mut elements: Vec<Element> = own.into_iter().map(Element::from).collect();
+        self.frame_elements(renderer, window, view, &mut elements);
+        let buffer: Size<i32, Pixels> = (size.w, size.h).into();
+        let mut texture = match canvas.filter(|canvas| canvas.size() == buffer) {
+            Some(canvas) => canvas,
+            None => renderer.create_buffer(Fourcc::Abgr8888, buffer)?,
+        };
+        let mut target = renderer.bind(&mut texture)?;
+        let mut damage = OutputDamageTracker::new(size, scale, Transform::Normal);
+        damage.render_output(renderer, &mut target, 0, &elements, Color32F::TRANSPARENT)?;
+        drop(target);
+        Ok(texture)
     }
 
     /// Everything that is on a screen, the front first.
@@ -473,29 +528,54 @@ impl Vesper {
         if covered.is_none() {
             self.layer(renderer, output, Layer::Top, view, &mut elements);
         }
-        let shown: Vec<_> = self.space.elements().rev().cloned().collect();
-        for (place, window) in shown.iter().enumerate() {
-            let location = self.space.element_location(window).unwrap_or_default();
-            let at = view.at(location - window.geometry().loc);
-            let own = window.render_elements::<WaylandSurfaceRenderElement<GlesRenderer>>(
-                renderer, at, view.scale, 1.0,
-            );
-            elements.extend(own.into_iter().map(Element::from));
-            self.frame_elements(renderer, window, view, &mut elements);
+        let shown = self.windows_seen(renderer, output, view);
+        for (place, (shown, far)) in shown.into_iter().enumerate() {
+            let window = match shown {
+                Shown::Window(window) => window,
+                Shown::Ghost(element) => {
+                    elements.push(*element);
+                    continue;
+                }
+            };
+            let mut moved = view;
+            moved.origin.x -= far;
+            let moving = self.moving_elements(renderer, &window, moved, &mut elements);
+            if !moving {
+                self.window_elements(renderer, &window, moved, &mut elements);
+            }
             if place == 0 {
                 self.gap_element(view, &mut elements);
                 self.preview_element(view, &mut elements);
             }
-            if covered.is_some_and(|id| {
-                self.by_window(window)
-                    .is_some_and(|managed| managed.id == id)
-            }) {
-                return elements;
+            let own = self.by_window(&window).map(|managed| managed.id);
+            if covered.is_some() && covered == own {
+                if !moving && far == 0 {
+                    return elements;
+                }
+                // The bars are under it until it arrives.
+                self.layer(renderer, output, Layer::Top, view, &mut elements);
             }
         }
         self.layer(renderer, output, Layer::Bottom, view, &mut elements);
         self.layer(renderer, output, Layer::Background, view, &mut elements);
         elements
+    }
+
+    /// A window that is where it goes.
+    fn window_elements(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        window: &smithay::desktop::Window,
+        view: View,
+        elements: &mut Vec<Element>,
+    ) {
+        let location = self.by_window(window).map(|managed| managed.location);
+        let at = view.at(location.unwrap_or_default() - window.geometry().loc);
+        let own = window.render_elements::<WaylandSurfaceRenderElement<GlesRenderer>>(
+            renderer, at, view.scale, 1.0,
+        );
+        elements.extend(own.into_iter().map(Element::from));
+        self.frame_elements(renderer, window, view, elements);
     }
 
     fn layer(

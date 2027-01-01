@@ -1,0 +1,73 @@
+_version: 2
+
+# The page of the animations.
+motions.title:
+  en: "Animations"
+  es: "Animaciones"
+  gl: "Animacións"
+  it: "Animazioni"
+motions.about:
+  en: "Without them, everything changes at once"
+  es: "Apagadas, todo cambia al instante"
+  gl: "Apagadas, todo cambia ao instante"
+  it: "Spente, tutto cambia all'istante"
+motions.initial:
+  en: "Initial values"
+  es: "Valores iniciales"
+  gl: "Valores iniciais"
+  it: "Valori iniziali"
+motions.open:
+  en: "Open a window"
+  es: "Abrir una ventana"
+  gl: "Abrir unha xanela"
+  it: "Aprire una finestra"
+motions.open_about:
+  en: "It grows a little and appears"
+  es: "Crece un poco y aparece"
+  gl: "Medra un pouco e aparece"
+  it: "Cresce un po' e appare"
+motions.close:
+  en: "Close a window"
+  es: "Cerrar una ventana"
+  gl: "Pechar unha xanela"
+  it: "Chiudere una finestra"
+motions.close_about:
+  en: "It shrinks a little and disappears"
+  es: "Encoge un poco y desaparece"
+  gl: "Encolle un pouco e desaparece"
+  it: "Si riduce un po' e scompare"
+motions.minimize:
+  en: "Minimize and restore"
+  es: "Minimizar y restaurar"
+  gl: "Minimizar e restaurar"
+  it: "Ridurre a icona e ripristinare"
+motions.minimize_about:
+  en: "It goes to its icon in the bar, and comes back from it"
+  es: "Va a su icono de la barra y vuelve de él"
+  gl: "Vai á súa icona da barra e volve dela"
+  it: "Va alla sua icona nella barra e ne ritorna"
+motions.place:
+  en: "Maximize and snap"
+  es: "Maximizar y encajar"
+  gl: "Maximizar e encaixar"
+  it: "Ingrandire e affiancare"
+motions.place_about:
+  en: "It goes from one size to the other"
+  es: "Pasa de un tamaño al otro"
+  gl: "Pasa dun tamaño ao outro"
+  it: "Passa da una dimensione all'altra"
+motions.desktop:
+  en: "Change of desktop"
+  es: "Cambiar de escritorio"
+  gl: "Cambiar de escritorio"
+  it: "Cambiare desktop"
+motions.desktop_about:
+  en: "The windows slide to one side"
+  es: "Las ventanas se deslizan hacia un lado"
+  gl: "As xanelas esvaran cara a un lado"
+  it: "Le finestre scorrono di lato"
+motions.note:
+  en: "From %{least} to %{most} ms, in steps of %{step}. With the three finger gesture, the change of desktop follows the fingers, and the time only counts when they leave."
+  es: "De %{least} a %{most} ms, de %{step} en %{step}. Con el gesto de tres dedos, el cambio de escritorio sigue a los dedos y el tiempo solo cuenta al soltar."
+  gl: "De %{least} a %{most} ms, de %{step} en %{step}. Co xesto de tres dedos, o cambio de escritorio segue os dedos e o tempo só conta ao soltar."
+  it: "Da %{least} a %{most} ms, di %{step} in %{step}. Con il gesto con tre dita, il cambio di desktop segue le dita e il tempo conta solo al rilascio."

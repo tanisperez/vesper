@@ -22,12 +22,15 @@ pub struct Item {
     action: Action,
 }
 
+type Act = dyn Fn(&mut Window, &mut App);
+type Build = dyn Fn(&mut Window, &mut App) -> AnyView;
+
 /// What an item does.
 #[derive(Clone)]
 enum Action {
-    Do(Rc<dyn Fn(&mut Window, &mut App)>),
+    Do(Rc<Act>),
     /// Shows a panel in place of the menu, in the same window: a second one would not get the keyboard.
-    Show(Rc<dyn Fn(&mut Window, &mut App) -> AnyView>),
+    Show(Rc<Build>),
 }
 
 pub enum Row {
@@ -226,7 +229,7 @@ impl Menu {
             .text_size(px(metrics::MENU_TEXT))
             .text_color(color)
             .child(
-                Icon::new(item.icon.clone())
+                Icon::new(item.icon)
                     .with_size(px(metrics::MENU_ICON))
                     .text_color(color),
             )
