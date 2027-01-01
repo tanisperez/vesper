@@ -1286,7 +1286,7 @@ impl Bar {
             0 => t!("notices.title").into_owned(),
             count => locale::plural("bar.notices", count),
         };
-        let icon = match notices.silent {
+        let icon = match notices.is_quiet(&self.now) {
             true => IconName::BellOff,
             false => IconName::Bell,
         };

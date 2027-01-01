@@ -16,6 +16,7 @@ use vesper_system::brightness;
 
 use super::Sound;
 use super::panel::{self, Kind};
+use super::settings::{self, Page};
 use super::sound::volume_icon;
 use crate::energy;
 use crate::state::settings::Settings;
@@ -97,7 +98,8 @@ impl Levels {
     }
 
     fn show(&mut self, level: Level, cx: &mut Context<Self>) {
-        if panel::shows(level.panel(), cx) {
+        let in_page = matches!(level, Level::Sound(_)) && settings::shows(Page::Sound, cx);
+        if in_page || panel::shows(level.panel(), cx) {
             return;
         }
         self.shown = level;

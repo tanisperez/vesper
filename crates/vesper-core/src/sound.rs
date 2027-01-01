@@ -54,7 +54,7 @@ impl Volume {
     }
 }
 
-/// A place where the sound can come out: a sound card, or one of its connectors.
+/// A place where the sound can come out, or in: a sound card, or one of its connectors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Output {
     /// How the sound server calls the card.
@@ -71,6 +71,8 @@ pub struct Output {
 pub struct Device {
     pub id: String,
     pub volume: Volume,
+    /// From 0, all at the left, to 100. `None` when it has not two channels.
+    pub balance: Option<u8>,
 }
 
 /// An application that makes sound.
@@ -91,6 +93,8 @@ pub struct Sound {
     pub output: Option<Device>,
     pub outputs: Vec<Output>,
     pub input: Option<Device>,
+    /// The places where it can come in.
+    pub inputs: Vec<Output>,
     pub applications: Vec<Application>,
 }
 

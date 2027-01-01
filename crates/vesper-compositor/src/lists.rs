@@ -78,6 +78,8 @@ pub struct Lists {
     asked: HashMap<ClientId, u32>,
     /// What the shell knows of where the windows are, or nothing when it has just started.
     pub lying: Option<Vec<Lying>>,
+    /// Whether the shell knows that a window has the whole screen.
+    pub full: bool,
 }
 
 impl Lists {
@@ -89,6 +91,7 @@ impl Lists {
             watchers: Vec::new(),
             asked: HashMap::new(),
             lying: None,
+            full: false,
         }
     }
 }
@@ -121,8 +124,21 @@ impl Vesper {
         }
     }
 
+    /// Tells the shell when the window in front takes the whole screen.
+    fn tell_full(&mut self) {
+        let here = |managed: &&Managed| managed.desktop == self.desktop && !managed.minimized;
+        let windows = self.recent.iter().filter_map(|id| self.managed(*id));
+        let front = windows.filter(here).find(|managed| managed.ready);
+        let full = front.is_some_and(|managed| managed.place == Place::FullScreen);
+        if self.lists.full != full && self.link.is_open() {
+            self.link.tell(Event::FullScreen(full));
+            self.lists.full = full;
+        }
+    }
+
     pub fn tell_lists(&mut self) {
         self.tell_lying();
+        self.tell_full();
         let mut lists = std::mem::take(&mut self.lists.listeners);
         lists.retain(|listener| listener.manager.is_alive());
         if !lists.is_empty() {

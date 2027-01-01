@@ -2,28 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::fields::{Fields, Place, Value, put};
-
-/// A choice with a few values, as the file writes them.
-macro_rules! choice {
-    ($(#[$about:meta])* $name:ident { $($(#[$first:meta])* $value:ident => $key:literal,)+ }) => {
-        $(#[$about])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-        pub enum $name { $($(#[$first])* $value,)+ }
-
-        impl $name {
-            pub const ALL: &[$name] = &[$($name::$value),+];
-
-            pub fn key(self) -> &'static str {
-                match self { $($name::$value => $key,)+ }
-            }
-
-            pub fn parse(key: &str) -> Option<Self> {
-                Self::ALL.iter().copied().find(|choice| choice.key() == key)
-            }
-        }
-    };
-}
+use crate::fields::{Fields, Place, Value, choice, put};
 
 choice!(
     /// What the key of the capital letters does.

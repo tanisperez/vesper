@@ -120,6 +120,7 @@ copied, and not with the pinned ones over it. Deleting everything is apart from 
 | Desktops | Rows of 48 px that are dragged by their grip, field of 280 px | The one in use, its number in `accent_text` over `accent_subtle` |
 | Layouts of the keyboard | Rows of 43 px that are dragged by their grip. A list with a search adds one | The one in use, a mark of `accent_text` over `accent_subtle` |
 | Number of a row | A slider of 210 px and the number with its unit, in `fg_muted` | It is written when it is let go |
+| Applications that notify | Rows of 43 px with the icon, the name and a switch. The ones of this session and the ones that are off | As the other rows |
 | Animations | In each row, telaio's `NumberStepper` and a switch. The ones of the windows only in Vesper | A switch over all of them |
 | Shortcuts | Rows of 34 px, keys of 20 px | While it waits for the keys, a box of `accent`. Keys that are taken, `danger_subtle` under the row |
 | Clipboard | A switch or a list of 100 px in each row | The button over them leaves what is pinned |

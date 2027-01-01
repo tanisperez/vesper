@@ -21,3 +21,78 @@ notices.none:
   es: "No hay notificaciones"
   gl: "Non hai notificacións"
   it: "Nessuna notifica"
+notices.about:
+  en: "Do not disturb, how they come and from whom"
+  es: "No molestar, cómo salen y de quién"
+  gl: "Non molestar, como saen e de quen"
+  it: "Non disturbare, come appaiono e da chi"
+notices.silence_about:
+  en: "They are kept in the bell, out of the screen"
+  es: "Se guardan en la campana, sin salir en la pantalla"
+  gl: "Gárdanse na campá, sen saír na pantalla"
+  it: "Restano nella campana, senza apparire sullo schermo"
+notices.by_hours:
+  en: "By hours"
+  es: "Por horas"
+  gl: "Por horas"
+  it: "A orari"
+notices.from:
+  en: "From"
+  es: "Desde"
+  gl: "Desde"
+  it: "Dalle"
+notices.to:
+  en: "To"
+  es: "Hasta"
+  gl: "Ata"
+  it: "Alle"
+notices.not_over_full:
+  en: "With a window in full screen"
+  es: "Con una ventana a pantalla completa"
+  gl: "Cunha xanela a pantalla completa"
+  it: "Con una finestra a schermo intero"
+notices.how:
+  en: "How they come"
+  es: "Cómo salen"
+  gl: "Como saen"
+  it: "Come appaiono"
+notices.time:
+  en: "Time on the screen"
+  es: "Duración"
+  gl: "Duración"
+  it: "Durata"
+notices.seconds:
+  en: "%{number} seconds"
+  es: "%{number} segundos"
+  gl: "%{number} segundos"
+  it: "%{number} secondi"
+notices.in_lock:
+  en: "With the session locked"
+  es: "Con la sesión bloqueada"
+  gl: "Coa sesión bloqueada"
+  it: "Con la sessione bloccata"
+notices.lock_whole:
+  en: "With their title"
+  es: "Con su título"
+  gl: "Co seu título"
+  it: "Con il titolo"
+notices.lock_names:
+  en: "Without what they say"
+  es: "Sin su contenido"
+  gl: "Sen o seu contido"
+  it: "Senza il contenuto"
+notices.lock_nothing:
+  en: "None"
+  es: "Ninguna"
+  gl: "Ningunha"
+  it: "Nessuna"
+notices.applications:
+  en: "Applications"
+  es: "Aplicaciones"
+  gl: "Aplicacións"
+  it: "Applicazioni"
+notices.applications_none:
+  en: "The applications that notify will be here"
+  es: "Aquí salen las aplicaciones que notifican"
+  gl: "Aquí saen as aplicacións que notifican"
+  it: "Qui appaiono le applicazioni che inviano notifiche"

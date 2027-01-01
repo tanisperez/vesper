@@ -45,18 +45,18 @@ pub type Offer = fn() -> Vec<(&'static str, String)>;
 /// A list to choose one value from.
 pub struct Choice {
     id: &'static str,
-    offer: Offer,
-    offered: Vec<(&'static str, String)>,
+    offered: Vec<(String, String)>,
     list: SelectHandle,
     _picking: Subscription,
 }
 
-fn options(offered: &[(&'static str, String)]) -> Vec<SelectOption> {
-    let option = |(value, name): &(&'static str, String)| SelectOption::new(*value, name.clone());
+fn options(offered: &[(String, String)]) -> Vec<SelectOption> {
+    let option = |(value, name): &(String, String)| SelectOption::new(value.clone(), name.clone());
     offered.iter().map(option).collect()
 }
 
 impl Choice {
+    /// One of the settings.
     pub fn new(
         id: &'static str,
         offer: Offer,
@@ -65,30 +65,68 @@ impl Choice {
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<Self> {
-        cx.new(|cx| {
-            let offered = offer();
-            let now = get(cx.global::<Settings>());
-            let list = select_state(options(&offered), Some(now), false, window, cx);
-            let picking = on_pick(&list, window, cx, move |_, value, window, cx| {
+        let offered = move || -> Vec<(String, String)> {
+            let offered = offer().into_iter();
+            offered
+                .map(|(value, name)| (value.to_string(), name))
+                .collect()
+        };
+        let choice = Self::free(
+            id,
+            move |value, window, cx| {
                 live::change(window, cx, |settings| set(settings, value));
-            });
-            cx.observe_global_in::<Settings>(window, move |this: &mut Self, window, cx| {
-                let offered = (this.offer)();
-                if offered != this.offered {
-                    set_options(&this.list, options(&offered), false, window, cx);
-                    this.offered = offered;
-                }
-                pick(&this.list, get(cx.global::<Settings>()), window, cx);
+            },
+            window,
+            cx,
+        );
+        choice.update(cx, |choice, cx| {
+            let now = get(cx.global::<Settings>());
+            choice.show(offered(), Some(now), window, cx);
+            cx.observe_global_in::<Settings>(window, move |this, window, cx| {
+                let now = get(cx.global::<Settings>());
+                this.show(offered(), Some(now), window, cx);
             })
             .detach();
+        });
+        choice
+    }
+
+    /// One whose values are not of the settings. It has none until [`Self::show`].
+    pub fn free(
+        id: &'static str,
+        change: impl Fn(&str, &mut Window, &mut App) + 'static,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<Self> {
+        cx.new(|cx| {
+            let list = select_state(Vec::new(), None, false, window, cx);
+            let picking = on_pick(&list, window, cx, move |_, value, window, cx| {
+                change(value, window, cx);
+            });
             Self {
                 id,
-                offer,
-                offered,
+                offered: Vec::new(),
                 list,
                 _picking: picking,
             }
         })
+    }
+
+    pub fn show(
+        &mut self,
+        offered: Vec<(String, String)>,
+        now: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if offered != self.offered {
+            set_options(&self.list, options(&offered), false, window, cx);
+            self.offered = offered;
+            cx.notify();
+        }
+        if let Some(now) = now {
+            pick(&self.list, now, window, cx);
+        }
     }
 }
 
@@ -100,9 +138,11 @@ impl Render for Choice {
 
 /// A number that is dragged, with its unit at the right.
 pub struct Dial {
-    label: fn() -> String,
+    label: Rc<dyn Fn() -> String>,
     unit: fn(u16) -> String,
     now: u16,
+    /// While the user drags it, what comes from another place is already old.
+    moving: bool,
     slider: Entity<SliderState>,
 }
 
@@ -151,7 +191,7 @@ impl Dial {
 
     /// One whose value is not of the settings. `change` is called while it moves, and `end` when it is let go.
     pub fn free(
-        label: fn() -> String,
+        label: impl Fn() -> String + 'static,
         unit: fn(u16) -> String,
         (range, step, now): (RangeInclusive<u16>, u16, u16),
         change: Changing,
@@ -172,18 +212,23 @@ impl Dial {
                 window,
                 move |this: &mut Self, _, event, window, cx| match event {
                     SliderEvent::Change(value) => {
+                        this.moving = true;
                         this.now = value.end().round() as u16;
                         change(this.now, window, cx);
                         cx.notify();
                     }
-                    SliderEvent::Release(_) => end(cx),
+                    SliderEvent::Release(_) => {
+                        this.moving = false;
+                        end(cx);
+                    }
                 },
             )
             .detach();
             Self {
-                label,
+                label: Rc::new(label),
                 unit,
                 now,
+                moving: false,
                 slider,
             }
         })
@@ -191,7 +236,7 @@ impl Dial {
 
     /// Goes to a value that changed in another place.
     pub fn show(&mut self, now: u16, window: &mut Window, cx: &mut Context<Self>) {
-        if self.now == now {
+        if self.now == now || self.moving {
             return;
         }
         self.now = now;

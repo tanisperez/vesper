@@ -40,6 +40,10 @@ pub enum Request {
     Mute(Target, bool),
     /// Another output: the card and its connector.
     Output(String, Option<String>),
+    /// The same for the microphone.
+    Input(String, Option<String>),
+    /// How much of an output is at the right, from 0 to 100.
+    Balance(String, u8),
 }
 
 /// Tells the state each time it changes and does what is asked, until one of both ends.
@@ -119,7 +123,10 @@ fn replaces(new: &Request, old: &Request) -> bool {
     match (new, old) {
         (Request::Volume(new, _), Request::Volume(old, _))
         | (Request::Mute(new, _), Request::Mute(old, _)) => new == old,
-        (Request::Output(..), Request::Output(..)) => true,
+        (Request::Output(..), Request::Output(..)) | (Request::Input(..), Request::Input(..)) => {
+            true
+        }
+        (Request::Balance(new, _), Request::Balance(old, _)) => new == old,
         _ => false,
     }
 }
@@ -189,6 +196,32 @@ async fn ask(client: &mut Client, request: &Request) -> Result<(), ProtocolError
             }
             client.order(&Command::SetDefaultSink(name(device)?)).await
         }
+        Request::Input(device, port) => {
+            if let Some(port) = port {
+                let order = SetPortParams {
+                    index: None,
+                    name: Some(name(device)?),
+                    port_name: name(port)?,
+                };
+                client.order(&Command::SetSourcePort(order)).await?;
+            }
+            let order = Command::SetDefaultSource(name(device)?);
+            client.order(&order).await
+        }
+        Request::Balance(device, right) => {
+            let device_name = Some(name(device)?);
+            let sink = GetSinkInfo {
+                index: None,
+                name: device_name.clone(),
+            };
+            let sink: SinkInfo = client.ask(&Command::GetSinkInfo(sink)).await?;
+            let order = SetDeviceVolumeParams {
+                device_index: None,
+                device_name,
+                volume: balanced(&sink.cvolume, *right),
+            };
+            client.order(&Command::SetSinkVolume(order)).await
+        }
     }
 }
 
@@ -225,6 +258,67 @@ fn scaled(volume: &ChannelVolume, percent: u8) -> ChannelVolume {
     scaled
 }
 
+/// How much of two channels is at the right.
+fn balance(volume: &ChannelVolume) -> Option<u8> {
+    let [left, right] = volume.channels() else {
+        return None;
+    };
+    let (left, right) = (f64::from(left.as_u32()), f64::from(right.as_u32()));
+    let loudest = left.max(right);
+    let middle = 50.0;
+    let balance = match loudest > 0.0 {
+        true => middle + middle * (right - left) / loudest,
+        false => middle,
+    };
+    Some(balance.round() as u8)
+}
+
+/// Two channels with the loudest as it is.
+fn balanced(volume: &ChannelVolume, right: u8) -> ChannelVolume {
+    if volume.channels().len() != 2 {
+        return *volume;
+    }
+    let loudest = volume.channels().iter().map(Level::as_u32).max();
+    let loudest = f64::from(loudest.unwrap_or_default());
+    let right = f64::from(right.min(100)) / 50.0;
+    let mut balanced = ChannelVolume::empty();
+    for part in [2.0 - right, right] {
+        let raw = loudest * part.min(1.0);
+        balanced.push(Level::from_u32_clamped(raw.round() as u32));
+    }
+    balanced
+}
+
+/// Each place of the microphones that has something plugged into it.
+fn inputs(sources: &[SourceInfo], default: Option<u32>) -> Vec<Output> {
+    let mut inputs = Vec::new();
+    let real = sources.iter();
+    for source in real.filter(|source| source.monitor_of_sink_index.is_none()) {
+        let own = text(source.description.as_ref().unwrap_or(&source.name));
+        let in_use = default == Some(source.index);
+        let input = |port: Option<&PortInfo>, active| Output {
+            device: text(&source.name),
+            port: port.map(|port| text(&port.name)),
+            name: match port.and_then(|port| port.description.as_ref()) {
+                Some(port) => text(port),
+                None => own.clone(),
+            },
+            kind: kind(port, &source.props),
+            active: in_use && active,
+        };
+        if source.ports.is_empty() {
+            inputs.push(input(None, true));
+        }
+        for (index, port) in source.ports.iter().enumerate() {
+            let active = index == source.active_port;
+            if port.available != PortAvailable::No || active {
+                inputs.push(input(Some(port), active));
+            }
+        }
+    }
+    inputs
+}
+
 fn sound(
     server: &ServerInfo,
     sinks: &[SinkInfo],
@@ -242,6 +336,7 @@ fn sound(
     Sound {
         output: sink.map(|sink| device(&sink.name, &sink.cvolume, sink.muted)),
         outputs: outputs(sinks, sink.map(|sink| sink.index)),
+        inputs: inputs(sources, source.map(|source| source.index)),
         input: source.map(|source| device(&source.name, &source.cvolume, source.muted)),
         applications: applications(streams),
     }
@@ -254,6 +349,7 @@ fn device(id: &CString, volume: &ChannelVolume, muted: bool) -> Device {
             percent: percent(volume),
             muted,
         },
+        balance: balance(volume),
     }
 }
 
@@ -389,6 +485,18 @@ mod tests {
         assert_eq!(scaled(&channels(&[0, 0]), 100), channels(&[normal, normal]));
         for asked in 0..=100 {
             assert_eq!(percent(&scaled(&volume, asked)), asked);
+        }
+    }
+
+    #[test]
+    fn the_loudest_channel_stays_when_the_balance_changes() {
+        let normal = Level::NORM.as_u32();
+        let volume = channels(&[normal, normal]);
+        assert_eq!(balance(&volume), Some(50));
+        assert_eq!(balance(&channels(&[normal])), None);
+        for right in [0, 20, 50, 80, 100] {
+            let moved = balanced(&volume, right);
+            assert_eq!((balance(&moved), percent(&moved)), (Some(right), 100));
         }
     }
 

@@ -8,10 +8,12 @@ mod desktops;
 mod energy;
 mod keyboard;
 mod motions;
+mod notices;
 mod pointers;
 mod scales;
 mod shortcuts;
 mod sizes;
+mod sounds;
 
 use std::sync::Arc;
 
@@ -58,6 +60,7 @@ impl Global for Opened {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Screens,
+    Sound,
     Keyboard,
     Pointers,
     Power,
@@ -65,21 +68,29 @@ pub enum Page {
     Bar,
     Desktops,
     Motions,
+    Notices,
     Shortcuts,
     Clipboard,
     Captures,
 }
 
 /// The pages together by what they are about.
-const GROUPS: [(&str, &[Page]); 3] = [
+const GROUPS: [(&str, &[Page]); 4] = [
     (
         "settings.group_computer",
-        &[Page::Screens, Page::Keyboard, Page::Pointers, Page::Power],
+        &[
+            Page::Screens,
+            Page::Sound,
+            Page::Keyboard,
+            Page::Pointers,
+            Page::Power,
+        ],
     ),
     (
         "settings.group_looks",
         &[Page::Appearance, Page::Bar, Page::Desktops, Page::Motions],
     ),
+    ("settings.group_applications", &[Page::Notices]),
     (
         "settings.group_use",
         &[Page::Shortcuts, Page::Clipboard, Page::Captures],
@@ -97,12 +108,17 @@ impl Page {
 
     /// What only the compositor of Vesper does.
     fn only_in_vesper(self) -> bool {
-        !matches!(self, Page::Appearance | Page::Bar | Page::Motions)
+        !matches!(
+            self,
+            Page::Appearance | Page::Bar | Page::Motions | Page::Sound
+        )
     }
 
     pub fn name(self) -> String {
         match self {
             Page::Screens => t!("settings.screens"),
+            Page::Sound => t!("sound.title"),
+            Page::Notices => t!("notices.title"),
             Page::Keyboard => t!("keyboard.title"),
             Page::Pointers => t!("pointers.title"),
             Page::Power => t!("settings.power"),
@@ -121,6 +137,8 @@ impl Page {
     pub fn about(self) -> String {
         match self {
             Page::Screens => t!("launcher.about_screens"),
+            Page::Sound => t!("sound.about"),
+            Page::Notices => t!("notices.about"),
             Page::Keyboard => t!("keyboard.about"),
             Page::Pointers => t!("pointers.about"),
             Page::Power => t!("launcher.about_power"),
@@ -138,6 +156,8 @@ impl Page {
     pub fn icon(self) -> IconName {
         match self {
             Page::Screens => IconName::Monitor,
+            Page::Sound => IconName::Volume2,
+            Page::Notices => IconName::Bell,
             Page::Keyboard => IconName::Keyboard,
             Page::Pointers => IconName::Mouse,
             Page::Power => IconName::BatteryFull,
@@ -155,6 +175,8 @@ impl Page {
     fn words(self) -> &'static [&'static str] {
         match self {
             Page::Screens => &["settings.scale"],
+            Page::Sound => &sounds::WORDS,
+            Page::Notices => &notices::WORDS,
             Page::Keyboard => &keyboard::WORDS,
             Page::Pointers => &pointers::WORDS,
             Page::Power => &[
@@ -230,6 +252,16 @@ pub fn icon(pixels: u32, renderer: &SvgRenderer) -> Option<Arc<RenderImage>> {
     let side = DevicePixels(pixels as i32);
     let drawn = renderer.render_parsed(&svg, SvgSize::ExactSize(size(side, side)));
     drawn.ok()
+}
+
+/// Whether the user is looking at that page.
+pub fn shows(page: Page, cx: &mut App) -> bool {
+    let opened = cx.try_global::<Opened>();
+    let Some((window, view)) = opened.and_then(|opened| opened.0.clone()) else {
+        return false;
+    };
+    let same = view.read_with(cx, |view, _| view.page == page);
+    same.unwrap_or_default() && window.is_active(cx).unwrap_or_default()
 }
 
 /// Opens the window, or brings it to the front.
@@ -310,6 +342,8 @@ struct SettingsView {
     icons: Entity<motions::Icons>,
     clips: Entity<clips::Page>,
     captures: Entity<captures::Page>,
+    sounds: Option<Entity<sounds::Page>>,
+    notices: Option<Entity<notices::Page>>,
     /// Another desktop has its own.
     energy: Option<Entity<energy::Page>>,
     scroll: ScrollHandle,
@@ -370,6 +404,8 @@ impl SettingsView {
             icons: cx.new(|cx| motions::Icons::new(window, cx)),
             clips: cx.new(|cx| clips::Page::new(window, cx)),
             captures: cx.new(|cx| captures::Page::new(window, cx)),
+            sounds: sounds::Page::new(window, cx),
+            notices: notices::Page::new(window, cx),
             energy: crate::energy::keeper(cx)
                 .map(|keeper| cx.new(|cx| energy::Page::new(keeper, window, cx))),
             scroll: ScrollHandle::new(),
@@ -578,12 +614,9 @@ impl Render for SettingsView {
             Page::Shortcuts => vec![self.shortcuts.clone().into_any_element()],
             Page::Clipboard => vec![self.clips.clone().into_any_element()],
             Page::Captures => vec![self.captures.clone().into_any_element()],
-            Page::Power => {
-                let page = self.energy.clone();
-                page.map(IntoElement::into_any_element)
-                    .into_iter()
-                    .collect()
-            }
+            Page::Sound => one(&self.sounds),
+            Page::Notices => one(&self.notices),
+            Page::Power => one(&self.energy),
         };
         let action = match self.page {
             Page::Bar => Some(sizes::initial_button(cx)),
@@ -592,9 +625,7 @@ impl Render for SettingsView {
             Page::Shortcuts => Some(shortcuts::initial_button(cx)),
             Page::Clipboard => Some(clips::clear_button(cx)),
             Page::Power => Some(energy::initial_button(cx)),
-            Page::Appearance | Page::Screens | Page::Keyboard | Page::Pointers | Page::Captures => {
-                None
-            }
+            _ => None,
         };
         let icon = self.icon.clone();
         let title = window::title_bar(window, cx)
@@ -656,6 +687,12 @@ impl Render for SettingsView {
                     .child(content),
             )
     }
+}
+
+/// The page of a service, which may not be there.
+fn one<V: Render>(page: &Option<Entity<V>>) -> Vec<AnyElement> {
+    let page = page.iter().cloned();
+    page.map(IntoElement::into_any_element).collect()
 }
 
 fn languages() -> Vec<SelectOption> {
@@ -879,14 +916,13 @@ mod tests {
 
     #[test]
     fn the_search_finds_what_a_page_has() {
-        rust_i18n::set_locale("es");
         let found = |looked: &str| {
             let found = all().filter(|page| page.is_found(looked));
             found.collect::<Vec<_>>()
         };
         assert_eq!(found("compose"), [Page::Keyboard]);
-        assert_eq!(found("desplazamiento nat"), [Page::Pointers]);
-        assert_eq!(found("bateria"), [Page::Power]);
+        assert_eq!(found("natural scr"), [Page::Pointers]);
+        assert_eq!(found("suspensi"), [Page::Power]);
         assert_eq!(found("xyz"), []);
         assert_eq!(found("").len(), all().count());
     }

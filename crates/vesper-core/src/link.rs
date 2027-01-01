@@ -70,6 +70,8 @@ pub enum Event {
     Lying(Vec<Lying>),
     /// The layouts of the keyboard, as `es` or `es(cat)`, and the place of the one in use.
     Layouts(Vec<String>, usize),
+    /// Whether the window in front has the whole screen.
+    FullScreen(bool),
     /// The session was locked, or it is not anymore.
     Locked(bool),
     /// For the lock: the notices that wait.
@@ -154,6 +156,8 @@ pub struct Waiting {
     pub count: usize,
     /// When the last one came, in seconds since 1970.
     pub at: i64,
+    /// The title of the last one, when the user wants it in the lock.
+    pub title: Option<String>,
 }
 
 /// From the shell.

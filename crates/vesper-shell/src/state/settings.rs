@@ -18,6 +18,7 @@ use vesper_core::fields::{Fields, Value as Plain};
 use vesper_core::input::Input;
 use vesper_core::magnify::Magnify;
 use vesper_core::motion::{Motion, Motions, Timed};
+use vesper_core::notices::Manners;
 use vesper_core::shortcuts::{Command, Keys, Shortcuts};
 
 use super::looks::LooksChoice;
@@ -84,6 +85,8 @@ pub struct Settings {
     pub magnify: Magnify,
     /// The keyboard, the touchpad and the mouse.
     pub input: Input,
+    /// How the notices come.
+    pub notices: Manners,
 }
 
 impl Default for Settings {
@@ -119,6 +122,7 @@ impl Default for Settings {
             motions: Motions::default(),
             magnify: Magnify::default(),
             input: Input::default(),
+            notices: Manners::default(),
         }
     }
 }
@@ -339,6 +343,7 @@ fn edit(text: &str, settings: &Settings) -> Result<String, toml_edit::TomlError>
         }
     }
     edit_fields(root, &old.input, &settings.input);
+    edit_fields(root, &old.notices, &settings.notices);
     if old.shortcuts != settings.shortcuts
         && let Some(table) = table(root, "shortcuts")
     {
@@ -597,6 +602,7 @@ fn parse(text: &str) -> Settings {
             .and_then(toml::Value::as_table)
             .map_or(defaults.magnify, magnify),
         input: fields(&table),
+        notices: fields(&table),
     }
 }
 

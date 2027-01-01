@@ -21,4 +21,5 @@ pub mod power;
 pub mod recents;
 pub mod session;
 pub mod sound;
+pub mod test_sound;
 pub mod wifi;

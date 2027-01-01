@@ -13,7 +13,7 @@ use vesper_core::link::{self, Colors, Event, Press, Request};
 use vesper_core::shortcuts::Keys;
 use vesper_system::desktop::{self, Desktop};
 use vesper_system::session::{self, Told};
-use vesper_system::{brightness, players, power};
+use vesper_system::{brightness, notices, players, power};
 
 use crate::captures::Captures;
 use crate::energy::Keeper;
@@ -96,6 +96,7 @@ pub fn keep(shared: &Shared, cx: &mut App) {
     tell_notices(&shared.notices, cx);
     let sound = shared.sound.clone();
     let power = shared.power.clone();
+    let notices = shared.notices.clone();
     let tasks = shared.tasks.clone();
     let keeper = energy::keep(&power, &launcher, cx);
     follow_session(&keeper, cx);
@@ -153,6 +154,9 @@ pub fn keep(shared: &Shared, cx: &mut App) {
                 Event::Layouts(layouts, used) => {
                     cx.set_global(Layouts(layouts, used));
                     cx.refresh_windows();
+                }
+                Event::FullScreen(full) => {
+                    notices.read(cx).ask(notices::Request::FullScreen(full));
                 }
                 Event::Lying(windows) => cx.set_global(Lying(windows)),
                 // They are for the lock.

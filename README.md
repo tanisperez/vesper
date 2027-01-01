@@ -158,6 +158,15 @@ natural_scroll = false
 left_handed = false
 pointer_size = "normal"  # normal, large, huge
 
+[notifications]
+quiet_hours = false      # off the screen from one hour to the other. The urgent ones always come
+quiet_from = 23
+quiet_to = 8
+quiet_full_screen = true # also while a window has the whole screen
+seconds = 5              # on the screen, when its application does not say it
+in_lock = "names"        # whole, names, nothing
+off = ["codes.tanis.ted"]  # the applications that cannot notify
+
 [power]
 low_level = 20           # the percentage where the battery is low
 critical_level = 5
@@ -198,7 +207,7 @@ lock = "Super+l"
 close = ["Super+q", "Alt+F4"]
 ```
 
-`files`, `captures`, `keyboard`, `touchpad`, `mouse`, `desktops`, `animations` (but for the icons of the bar) and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
+`files`, `captures`, `keyboard`, `touchpad`, `mouse`, `notifications`, `desktops`, `animations` (but for the icons of the bar) and `shortcuts` are only for the session of Vesper. Each shortcut has its keys, several in a
 list, or none with an empty one. The ones that are not there keep their first keys.
 
 `power` only counts in the session of Vesper. In another desktop, its own settings do.

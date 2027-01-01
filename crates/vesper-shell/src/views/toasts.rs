@@ -42,6 +42,17 @@ pub struct Toasts {
 impl Toasts {
     pub fn new(notices: Entity<Notices>, faces: Entity<Faces>, cx: &mut Context<Self>) -> Self {
         cx.observe(&notices, |this, _, cx| this.follow(cx)).detach();
+        let manners = |cx: &App| cx.global::<Settings>().notices.clone();
+        let mut told = manners(cx);
+        notices.read(cx).ask(Request::Manners(told.clone()));
+        cx.observe_global::<Settings>(move |this, cx| {
+            let now = manners(cx);
+            if told != now {
+                told.clone_from(&now);
+                this.notices.read(cx).ask(Request::Manners(now));
+            }
+        })
+        .detach();
         let place = |cx: &App| {
             let settings = cx.global::<Settings>();
             (settings.position, settings.shape)

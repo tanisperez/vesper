@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_channel::{Receiver, Sender};
 use chrono::Local;
 use futures_util::FutureExt as _;
-use vesper_core::notices::{Action, Notice, Notices, Stay};
+use vesper_core::notices::{Action, Manners, Notice, Notices, Stay};
 use zbus::fdo::{RequestNameFlags, RequestNameReply};
 use zbus::object_server::SignalEmitter;
 use zbus::{MatchRule, OwnedVariant, Variant};
@@ -29,6 +29,10 @@ const CLOSED: u32 = 3;
 pub enum Request {
     /// Do not disturb.
     Silence(bool),
+    /// How the user wants to hear of them.
+    Manners(Manners),
+    /// Whether a window has the whole screen.
+    FullScreen(bool),
     Act(u32, String),
     /// Off the screen because its time ended.
     Hide(u32),
@@ -251,6 +255,8 @@ async fn answer(bus: &Bus, shared: &Shared, request: Request) -> zbus::Result<()
         }
     };
     match request {
+        Request::Manners(manners) => shared.change(|notices| notices.manners = manners),
+        Request::FullScreen(full) => shared.change(|notices| notices.full_screen = full),
         Request::Silence(silent) => shared.change(|notices| notices.silent = silent),
         Request::See => shared.change(Notices::see),
         Request::Hide(id) => {

@@ -36,3 +36,38 @@ sound.unmute:
   es: "Activar el sonido: %{name}"
   gl: "Activar o son: %{name}"
   it: "Riattiva: %{name}"
+sound.about:
+  en: "Devices, volume and applications"
+  es: "Dispositivos, volumen y aplicaciones"
+  gl: "Dispositivos, volume e aplicacións"
+  it: "Dispositivi, volume e applicazioni"
+sound.device:
+  en: "Device"
+  es: "Dispositivo"
+  gl: "Dispositivo"
+  it: "Dispositivo"
+sound.balance:
+  en: "Balance"
+  es: "Equilibrio"
+  gl: "Equilibrio"
+  it: "Bilanciamento"
+sound.try:
+  en: "Try it"
+  es: "Probar"
+  gl: "Probar"
+  it: "Prova"
+sound.play:
+  en: "Play"
+  es: "Reproducir"
+  gl: "Reproducir"
+  it: "Riproduci"
+sound.nothing_sounds:
+  en: "The applications that make sound will be here"
+  es: "Aquí salen las aplicaciones que están sonando"
+  gl: "Aquí saen as aplicacións que están soando"
+  it: "Qui appaiono le applicazioni che riproducono suoni"
+sound.none:
+  en: "This computer has no sound"
+  es: "Este equipo no tiene sonido"
+  gl: "Este equipo non ten son"
+  it: "Questo computer non ha audio"

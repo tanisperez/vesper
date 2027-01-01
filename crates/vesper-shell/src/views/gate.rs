@@ -366,7 +366,11 @@ impl GateView {
                             div()
                                 .text_size(px(metrics::KEYS_TEXT))
                                 .text_color(palette.fg_muted)
-                                .child(locale::plural("gate.notice", waiting.count)),
+                                .truncate()
+                                .child(match &waiting.title {
+                                    Some(title) if !title.is_empty() => title.clone(),
+                                    _ => locale::plural("gate.notice", waiting.count),
+                                }),
                         ),
                 )
                 .children(at.map(|at| {

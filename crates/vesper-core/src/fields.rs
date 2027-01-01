@@ -76,6 +76,30 @@ pub trait Fields {
     fn set(&mut self, place: Place, value: &Value);
 }
 
+/// A choice with a few values, as the file writes them.
+macro_rules! choice {
+    ($(#[$about:meta])* $name:ident { $($(#[$first:meta])* $value:ident => $key:literal,)+ }) => {
+        $(#[$about])*
+        #[derive(
+            Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize,
+        )]
+        pub enum $name { $($(#[$first])* $value,)+ }
+
+        impl $name {
+            pub const ALL: &[$name] = &[$($name::$value),+];
+
+            pub fn key(self) -> &'static str {
+                match self { $($name::$value => $key,)+ }
+            }
+
+            pub fn parse(key: &str) -> Option<Self> {
+                Self::ALL.iter().copied().find(|choice| choice.key() == key)
+            }
+        }
+    };
+}
+pub(crate) use choice;
+
 /// Writes `value` when there is one.
 pub(crate) fn put<T>(field: &mut T, value: Option<T>) {
     if let Some(value) = value {
