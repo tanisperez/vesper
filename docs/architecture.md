@@ -32,6 +32,8 @@ Each screen has a window of the kind `WindowKind::LayerShell` of gpui, in the `T
 and waits.
 
 The view does not use the `Root` of gpui-kit, which is for windows with dialogs and draws a frame.
+gpui-component draws its tooltips only in a window with one, so a button with an icon goes inside of
+`views/hinted.rs`, which uses the ones of gpui.
 
 ## The windows
 

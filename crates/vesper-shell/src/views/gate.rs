@@ -19,7 +19,7 @@ use vesper_system::session::{self, Request};
 use vesper_system::{login, password};
 
 use super::wallpaper::wallpaper;
-use super::{Faces, Power, Wifi, bar, wifi};
+use super::{Faces, Power, Wifi, bar, hinted, wifi};
 use crate::state::gate::{self, Gate, Kind, Step};
 use crate::state::{date, locale};
 use crate::theme::metrics;
@@ -495,10 +495,9 @@ impl GateView {
             true => (IconName::EyeOff, t!("gate.hide")),
             false => (IconName::Eye, t!("gate.show")),
         };
-        let eye = IconButton::new("eye", eye)
+        let eye = IconButton::new("button", eye)
             .box_size(metrics::GATE_BUTTON)
             .icon_size(16.0)
-            .tooltip(label.into_owned())
             .on_click(cx.listener(|this, _, window, cx| {
                 if let Some(asks) = &mut this.asks {
                     asks.shown = !asks.shown;
@@ -510,6 +509,7 @@ impl GateView {
                     cx.notify();
                 }
             }));
+        let eye = hinted::button("eye", eye, label);
         let (bg, fg) = match empty {
             true => (palette.hover, palette.fg_muted),
             false => (palette.accent, palette.accent_fg),

@@ -266,6 +266,17 @@ impl Captures {
         self.close(cx);
     }
 
+    /// Only copies what is chosen, whatever the settings say.
+    pub fn copy(&mut self, cx: &mut Context<Self>) {
+        if !self.state.as_ref().is_some_and(|state| state.chosen) {
+            return;
+        }
+        if let Some(job) = self.take() {
+            give(job, End::Copy, None, cx);
+        }
+        self.close(cx);
+    }
+
     /// Asks for the file. Without one the user goes back to what they were doing.
     pub fn save_as(&mut self, cx: &mut Context<Self>) {
         let Some(job) = self.take() else {

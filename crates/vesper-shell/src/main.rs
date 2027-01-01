@@ -25,13 +25,12 @@ use gpui_kit::*;
 use telaio_app::program_icons::ProgramIcons;
 use telaio_app::{logging, window};
 use vesper_cli::{IDENTITY, Mode};
-use vesper_system::{applications, bluetooth, notices, power, sound, wifi};
+use vesper_system::{bluetooth, notices, power, sound, wifi};
 
 use state::gate::Kind;
 use state::locale as language;
 use state::looks::is;
 use state::settings::{self, Settings};
-use state::taskbar::Shortcut;
 use views::{Faces, Levels, Service, Shared, Start, Tasks, Toasts};
 
 /// The icons are drawn at twice their size, for the screens with a scale.
@@ -97,12 +96,16 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let (icons, bar_icons, pinned) = cx
         .background_executor()
         .spawn(async move {
+            let drawer = renderer.clone();
             let icons = Arc::new(ProgramIcons::load(renderer.clone(), ICON_PIXELS));
             let bar_icons = match big == ICON_PIXELS {
                 true => icons.clone(),
                 false => Arc::new(ProgramIcons::load(renderer, big)),
             };
-            let pinned = pinned(&ids, language, &bar_icons, pixels);
+            let pinned = views::find(&ids, language)
+                .into_iter()
+                .map(|one| views::in_bar(views::shortcut(one, &bar_icons, &drawer), pixels))
+                .collect::<Vec<_>>();
             (icons, bar_icons, pinned)
         })
         .await;
@@ -126,11 +129,4 @@ async fn open_bars(settings: Settings, cx: &mut AsyncApp) -> Result<()> {
     let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let _levels = (!is(&desktops, "KDE")).then(|| cx.new(|cx| Levels::new(&shared.sound, cx)));
     bars::keep(&shared, cx).await
-}
-
-fn pinned(ids: &[String], language: &str, icons: &ProgramIcons, pixels: u32) -> Vec<Shortcut> {
-    applications::find(ids, language)
-        .into_iter()
-        .map(|application| views::in_bar(views::shortcut(application, icons), pixels))
-        .collect()
 }

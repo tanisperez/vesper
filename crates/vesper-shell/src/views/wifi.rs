@@ -14,7 +14,7 @@ use vesper_core::bar::Position;
 use vesper_core::wifi::{Ask, Band, Link, Network, Security, Signal, Wifi as State};
 use vesper_system::wifi::{Password, Request};
 
-use super::{Wifi, panel};
+use super::{Wifi, hinted, panel};
 use crate::theme::metrics;
 
 pub struct WifiPanel {
@@ -198,11 +198,11 @@ impl WifiPanel {
                         .p_0(),
                 ),
             )
-            .child(
-                IconButton::new("eye", eye)
+            .child(hinted::button(
+                "eye",
+                IconButton::new("button", eye)
                     .box_size(28.0)
                     .icon_size(16.0)
-                    .tooltip(label.into_owned())
                     .on_click(cx.listener(|this, _, window, cx| {
                         if let Some(question) = &mut this.question {
                             question.shown = !question.shown;
@@ -214,7 +214,8 @@ impl WifiPanel {
                             cx.notify();
                         }
                     })),
-            );
+                label,
+            ));
         let buttons = h_flex()
             .justify_end()
             .gap(px(8.0))

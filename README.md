@@ -38,7 +38,7 @@ In KDE Plasma the notifications are still the ones of Plasma, and the bell does 
 | Super+E | The file explorer, Hórreo |
 | Super+V | What was copied lately: texts, pictures and files. Enter pastes the selected one |
 | Super+L | Lock the session |
-| Ctrl+Alt+S | A picture of a region of the screen, to choose, move and draw over it |
+| Super+Shift+S | A picture of a region of the screen, to choose, move and draw over it. Enter copies and saves it, and Ctrl+C only copies it |
 | Alt+Print | A picture of a window |
 | Print | A picture of the whole screen, without asking |
 

@@ -338,11 +338,13 @@ impl LauncherView {
                     .application(item, cx)
                     .map(|found| &found.application.id);
                 let used = id.is_some_and(|id| uses::score(cx)(id) > 0.0);
+                // They have only one window, and no program of their own.
+                let own = id.is_some_and(|id| id == settings::APP_ID);
                 vec![
                     Some(Act::Open),
-                    Some(Act::Another),
+                    (!own).then_some(Act::Another),
                     Some(Act::Pin),
-                    explorer.then_some(Act::Show),
+                    (explorer && !own).then_some(Act::Show),
                     Some(Act::Copy),
                     used.then_some(Act::Forget),
                 ]

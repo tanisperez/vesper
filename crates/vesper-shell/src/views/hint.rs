@@ -14,8 +14,8 @@ use telaio_ui::components::IconButton;
 use vesper_core::bar::Position;
 use vesper_system::pictures;
 
-use super::Tasks;
 use super::panel::{self, Place};
+use super::{Tasks, hinted};
 use crate::screens;
 use crate::theme::metrics;
 
@@ -301,14 +301,14 @@ fn card(
     let group = SharedString::from(format!("window {id}"));
     let (shown, closed) = (tasks.clone(), tasks.clone());
     let close_label = rust_i18n::t!("bar.close_window").into_owned();
-    let cross = IconButton::new(("close", id as usize), IconName::X)
+    let cross = IconButton::new("button", IconName::X)
         .box_size(metrics::PICTURE_TITLE + 4.0)
         .icon_size(14.0)
-        .tooltip(close_label)
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
             closed.read(cx).close(id);
         });
+    let cross = hinted::button(("close", id as usize), cross, close_label);
     let picture = picture.map(|picture| {
         let size = picture.size(0);
         let (width, height) = (size.width.0 as f32, size.height.0 as f32);

@@ -6,6 +6,18 @@ settings.title:
   es: "Ajustes"
   gl: "Axustes"
   it: "Impostazioni"
+# What it is, in the menus.
+settings.about:
+  en: "Appearance, bar, screens, keys and energy"
+  es: "Apariencia, barra, pantallas, atajos y energía"
+  gl: "Aparencia, barra, pantallas, atallos e enerxía"
+  it: "Aspetto, barra, schermi, scorciatoie ed energia"
+# Other names to search for, with commas.
+settings.words:
+  en: "settings, configuration, preferences, options, control panel, system"
+  es: "configuración, ajustes, preferencias, opciones, panel de control, sistema, settings"
+  gl: "configuración, axustes, preferencias, opcións, panel de control, sistema, settings"
+  it: "configurazione, impostazioni, preferenze, opzioni, pannello di controllo, sistema, settings"
 settings.appearance:
   en: "Appearance"
   es: "Apariencia"

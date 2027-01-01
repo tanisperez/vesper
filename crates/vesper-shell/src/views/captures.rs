@@ -15,6 +15,7 @@ use vesper_core::captures::{
     End, Handle, Ink, Mark, NUMBER, NUMBER_TEXT, Part, STROKE, TEXT, TEXT_LINE, Tool, next_wait,
 };
 
+use super::hinted;
 use crate::captures::{Captures, Frozen};
 use crate::state::capture::{Capture, Mode, Next};
 use crate::state::picture;
@@ -160,6 +161,7 @@ impl CaptureView {
             "escape" => self.captures.update(cx, Captures::close),
             "enter" => self.act(Capture::enter, window, cx),
             "z" if held.control && !typing => self.undo(window, cx),
+            "c" if held.control && !typing => self.captures.update(cx, Captures::copy),
             _ => return,
         }
         cx.stop_propagation();
@@ -187,14 +189,14 @@ impl CaptureView {
         })
     }
 
-    fn cancel(&self, cx: &Context<Self>) -> IconButton {
-        let button = IconButton::new("cancel", IconName::X)
+    fn cancel(&self, cx: &Context<Self>) -> Stateful<Div> {
+        let button = IconButton::new("button", IconName::X)
             .box_size(metrics::CAPTURE_BUTTON)
             .icon_size(metrics::PANEL_ICON)
-            .tooltip(t!("captures.cancel").into_owned());
-        button.on_click(cx.listener(|this, _, _, cx| {
-            this.captures.update(cx, Captures::close);
-        }))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.captures.update(cx, Captures::close);
+            }));
+        hinted::button("cancel", button, t!("captures.cancel"))
     }
 
     /// What to take, before it is chosen.
@@ -254,12 +256,12 @@ impl CaptureView {
                 Tool::Number => (IconName::Hash, t!("captures.number")),
                 Tool::Blur => (IconName::Grid2x2, t!("captures.blur")),
             };
-            IconButton::new(("tool", tool as usize), icon)
+            let button = IconButton::new("button", icon)
                 .box_size(metrics::CAPTURE_BUTTON)
                 .icon_size(metrics::PANEL_ICON)
                 .selected(state.tool == Some(tool))
-                .tooltip(name.into_owned())
-                .on_click(Self::change(move |state| state.take_tool(tool), cx))
+                .on_click(Self::change(move |state| state.take_tool(tool), cx));
+            hinted::button(("tool", tool as usize), button, name)
         });
         let inks = Ink::ALL.map(|ink| {
             let name = match ink {
@@ -284,8 +286,7 @@ impl CaptureView {
                     false => transparent_black(),
                 })
                 .child(circle);
-            div()
-                .id(("ink", ink as usize))
+            hinted::hinted(div().id(("ink", ink as usize)), name.clone())
                 .role(Role::Button)
                 .aria_label(name.into_owned())
                 .aria_selected(chosen)
@@ -297,12 +298,12 @@ impl CaptureView {
                 .child(ring)
                 .on_click(Self::change(move |state| state.ink = ink, cx))
         });
-        let undo = IconButton::new("undo", IconName::Undo2)
+        let undo = IconButton::new("button", IconName::Undo2)
             .box_size(metrics::CAPTURE_BUTTON)
             .icon_size(metrics::PANEL_ICON)
             .disabled(state.marks.0.is_empty())
-            .tooltip(t!("captures.undo").into_owned())
             .on_click(cx.listener(|this, _, window, cx| this.undo(window, cx)));
+        let undo = hinted::button("undo", undo, t!("captures.undo"));
         let (icon, name) = match cx.global::<Settings>().captures.end {
             End::Both => (IconName::Copy, t!("captures.copy_and_save")),
             End::Copy => (IconName::Copy, t!("captures.copy")),

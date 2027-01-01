@@ -173,7 +173,7 @@ impl Command {
             Command::FullScreen => &["Super+F11"],
             Command::Close => &["Super+q", "Alt+F4"],
             Command::Lock => &["Super+l"],
-            Command::CaptureRegion => &["Ctrl+Alt+s"],
+            Command::CaptureRegion => &["Super+Shift+s"],
             Command::CaptureWindow => &["Alt+Print"],
             Command::Capture => &["Print"],
         }
@@ -451,6 +451,7 @@ mod tests {
             ("Ctrl+Shift+Escape", Some((Command::Monitor, 0))),
             ("Super+e", Some((Command::Files, 0))),
             ("Super+v", Some((Command::Clipboard, 0))),
+            ("Super+Shift+s", Some((Command::CaptureRegion, 0))),
             ("Escape", None),
         ] {
             assert_eq!(found(&all, text), expected, "{text}");

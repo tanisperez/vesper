@@ -561,6 +561,8 @@ impl Bar {
         };
         let (windows, pinned) = (item.windows, bar.is_pinned(index));
         let can_start = item.shortcut.application.can_start();
+        // The settings have only one window.
+        let another = windows == 0 || item.shortcut.application.id != settings::APP_ID;
         let keys = |command| shortcut_hint(command, index, cx);
         let mut rows: Vec<Row> = Vec::new();
         if can_start {
@@ -572,7 +574,9 @@ impl Bar {
             let open = menu::item(IconName::Plus, name, move |_, cx| {
                 tasks.read(cx).start_another(index, cx);
             });
-            rows.extend([open.hint(keys).into(), Row::Line]);
+            if another {
+                rows.extend([open.hint(keys).into(), Row::Line]);
+            }
             let (icon, name) = match pinned {
                 true => (IconName::PinOff, t!("menu.unpin")),
                 false => (IconName::Pin, t!("menu.pin")),

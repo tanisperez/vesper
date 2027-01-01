@@ -11,7 +11,7 @@ use telaio_ui::components::IconButton;
 use vesper_core::bar::Position;
 use vesper_core::calendar::{Month, WEEK};
 
-use super::panel;
+use super::{hinted, panel};
 use crate::state::date;
 use crate::theme::metrics;
 
@@ -75,30 +75,27 @@ fn row() -> Div {
 impl Render for Calendar {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let locale = rust_i18n::locale();
-        let arrow = |id: &'static str, icon, label: String| {
-            IconButton::new(id, icon)
+        let arrow = |id: &'static str, icon, label: String, to: fn(Month) -> Month| {
+            let button = IconButton::new("button", icon)
                 .box_size(metrics::ICON_BUTTON_LG)
                 .icon_size(16.0)
-                .tooltip(label)
+                .on_click(cx.listener(move |this, _, _, cx| this.show(to(this.month), cx)));
+            hinted::button(id, button, label)
         };
         let actions = h_flex()
             .gap(px(metrics::CALENDAR_GAP))
-            .child(
-                arrow(
-                    "previous",
-                    IconName::ChevronLeft,
-                    t!("calendar.previous").into_owned(),
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.show(this.month.previous(), cx))),
-            )
-            .child(
-                arrow(
-                    "next",
-                    IconName::ChevronRight,
-                    t!("calendar.next").into_owned(),
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.show(this.month.next(), cx))),
-            );
+            .child(arrow(
+                "previous",
+                IconName::ChevronLeft,
+                t!("calendar.previous").into_owned(),
+                |month| month.previous(),
+            ))
+            .child(arrow(
+                "next",
+                IconName::ChevronRight,
+                t!("calendar.next").into_owned(),
+                |month| month.next(),
+            ));
         let weekdays = (1..=WEEK).map(|day| {
             cell(metrics::CALENDAR_WEEKDAY_HEIGHT)
                 .text_size(px(11.5))

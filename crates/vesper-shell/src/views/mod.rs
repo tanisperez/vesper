@@ -12,6 +12,7 @@ mod field;
 mod finder;
 mod gate;
 mod hint;
+mod hinted;
 mod launcher;
 mod levels;
 mod menu;
@@ -40,7 +41,7 @@ pub use levels::Levels;
 pub use service::Service;
 pub use sound::{mute, step as step_volume};
 pub use start::Start;
-pub use tasks::{FILES, MONITOR, Tasks, big_icon_pixels, icon_pixels, in_bar, shortcut};
+pub use tasks::{FILES, MONITOR, Tasks, big_icon_pixels, find, icon_pixels, in_bar, shortcut};
 pub use toasts::Toasts;
 pub use wallpaper::Wallpaper;
 

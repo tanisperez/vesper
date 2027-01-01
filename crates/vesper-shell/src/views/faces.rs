@@ -44,11 +44,16 @@ impl Faces {
             }
             self.known.insert(name.to_string(), (None, None));
             let (name, icons) = (name.to_string(), self.icons.clone());
+            let renderer = cx.svg_renderer();
             let language = self.language;
             let found = cx.background_executor().spawn(async move {
                 let application = applications::of_window(&name, language);
                 let shown = application.name.clone();
-                (name, tasks::shortcut(application, &icons).icon, shown)
+                (
+                    name,
+                    tasks::shortcut(application, &icons, &renderer).icon,
+                    shown,
+                )
             });
             cx.spawn(async move |this, cx| {
                 let (name, face, shown) = found.await;

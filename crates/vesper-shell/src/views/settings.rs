@@ -21,10 +21,12 @@ use telaio_ui::components::searchable_select::{
     SearchableSelect, SelectHandle, SelectOption, on_pick, pick, select_state, set_options,
 };
 use telaio_ui::components::{
-    LabeledRow, SectionHeading, SegmentedControl, SegmentedItem, ThemeCard, ThemePicker,
+    LabeledRow, ScrollbarOverlay, SectionHeading, SegmentedControl, SegmentedItem, ThemeCard,
+    ThemePicker,
 };
 use telaio_ui::{PaletteExt as _, ThemeChoice};
 use vesper_core::bar::{Position, Shape};
+use vesper_system::applications::Application;
 
 use self::desktops::Desktops;
 use self::shortcuts::Keyboard;
@@ -122,9 +124,26 @@ impl Page {
     }
 }
 
+/// The settings as one more application of the menus, although they are a window of the shell. It is never launched: see
+/// [`super::tasks::start`].
+pub fn application() -> Application {
+    let words = t!("settings.words");
+    Application {
+        name: t!("settings.title").into_owned(),
+        about: Some(t!("settings.about").into_owned()),
+        keywords: words
+            .split(',')
+            .map(|word| word.trim().to_string())
+            .collect(),
+        // Only to be one that can start.
+        command: vec![APP_ID.to_string()],
+        listed: true,
+        ..Application::unknown(APP_ID)
+    }
+}
+
 /// The icon of the settings, `pixels` on each side.
-pub fn icon(pixels: f32, cx: &App) -> Option<Arc<RenderImage>> {
-    let renderer = cx.svg_renderer();
+pub fn icon(pixels: u32, renderer: &SvgRenderer) -> Option<Arc<RenderImage>> {
     let svg = renderer.parse_svg(ICON).ok()?;
     let side = DevicePixels(pixels as i32);
     let drawn = renderer.render_parsed(&svg, SvgSize::ExactSize(size(side, side)));
@@ -235,7 +254,7 @@ impl SettingsView {
         }
         Self {
             page,
-            icon: icon(2.0 * metrics::SETTINGS_ICON, cx),
+            icon: icon(2 * metrics::SETTINGS_ICON as u32, &cx.svg_renderer()),
             language,
             desktops: cx.new(|cx| Desktops::new(window, cx)),
             keyboard: cx.new(|cx| Keyboard::new(window, cx)),
@@ -430,9 +449,7 @@ impl Render for SettingsView {
             );
         let content = v_flex()
             .id("page")
-            .flex_1()
-            .min_w_0()
-            .h_full()
+            .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .px(px(28.0))
@@ -453,6 +470,13 @@ impl Render for SettingsView {
             )
             // Without it a low window would press the parts instead of scrolling.
             .children(parts.into_iter().map(|part| div().flex_none().child(part)));
+        let content = div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(content)
+            .child(ScrollbarOverlay::new(&self.scroll));
         v_flex()
             .size_full()
             .bg(palette.bg)

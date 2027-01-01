@@ -16,7 +16,7 @@ use telaio_ui::{PaletteExt as _, ThemeChoice};
 use vesper_core::choosing::{self, Card};
 use vesper_core::link::{Choice, Chooser, Reason, Request};
 
-use super::Faces;
+use super::{Faces, hinted};
 use crate::desktop;
 use crate::state::settings::Settings;
 use crate::theme::metrics;
@@ -201,14 +201,14 @@ impl ChoicesView {
                 .child(t!("choices.desktop", number = number).into_owned())
         });
         let cross = (selected && look.closes).then(|| {
-            IconButton::new(("close", id as usize), IconName::X)
+            let cross = IconButton::new("button", IconName::X)
                 .box_size(metrics::CHOICE_TITLE)
                 .icon_size(metrics::CHOICE_CROSS)
-                .tooltip(t!("choices.close").into_owned())
                 .on_click(move |_, _, cx| {
                     cx.stop_propagation();
                     desktop::ask(&Request::Close(id), cx);
-                })
+                });
+            hinted::button(("close", id as usize), cross, t!("choices.close"))
         });
         let title = if choice.title.is_empty() {
             &choice.app_id

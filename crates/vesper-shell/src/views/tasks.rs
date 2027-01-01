@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use gpui_kit::*;
 use image::{Frame, RgbaImage, imageops};
-use rust_i18n::t;
 use telaio_app::program_icons::{Program, ProgramIcons};
 use vesper_core::motion::Motion;
 use vesper_core::windows::{Click, Desktop, Session};
@@ -136,7 +135,7 @@ impl Tasks {
         if std::mem::replace(&mut self.language, language) == language {
             return;
         }
-        self.bar.rename(vec![own(settings::APP_ID)]);
+        self.bar.rename(vec![settings::application()]);
         let ids = self.bar.ids();
         let found = cx
             .background_executor()
@@ -160,20 +159,14 @@ impl Tasks {
                 return;
             };
             let drawn = cx.background_executor().spawn(async move {
-                let icons = Arc::new(ProgramIcons::load(renderer, big));
+                let icons = Arc::new(ProgramIcons::load(renderer.clone(), big));
                 let applications = applications.into_iter();
-                let drawn =
-                    applications.map(|application| in_bar(shortcut(application, &icons), pixels));
+                let drawn = applications
+                    .map(|application| in_bar(shortcut(application, &icons, &renderer), pixels));
                 (drawn.collect(), icons.clone())
             });
-            let (mut drawn, icons): (Vec<Shortcut>, _) = drawn.await;
+            let (drawn, icons): (Vec<Shortcut>, _) = drawn.await;
             let _ = tasks.update(cx, |tasks, cx| {
-                for shortcut in &mut drawn {
-                    if shortcut.application.id == settings::APP_ID {
-                        shortcut.icon = settings::icon(big as f32, cx);
-                        *shortcut = in_bar(shortcut.clone(), pixels);
-                    }
-                }
                 tasks.bar.draw(drawn);
                 tasks.bar_icons = icons;
                 tasks.pixels = pixels;
@@ -194,20 +187,17 @@ impl Tasks {
             cx.set_global(now);
         }
         for app_id in self.bar.update(session.windows) {
-            if app_id == settings::APP_ID {
-                let shortcut = Shortcut {
-                    application: own(&app_id),
-                    icon: settings::icon(self.bar_icons.pixels() as f32, cx),
-                    big: None,
-                };
-                self.bar.found(&app_id, in_bar(shortcut, self.pixels));
-                continue;
-            }
             let (icons, language) = (self.bar_icons.clone(), self.language);
-            let pixels = self.pixels;
+            let (pixels, renderer) = (self.pixels, cx.svg_renderer());
             let found = cx.background_executor().spawn(async move {
-                let application = applications::of_window(&app_id, language);
-                (app_id, in_bar(shortcut(application, &icons), pixels))
+                let application = match app_id == settings::APP_ID {
+                    true => settings::application(),
+                    false => applications::of_window(&app_id, language),
+                };
+                (
+                    app_id,
+                    in_bar(shortcut(application, &icons, &renderer), pixels),
+                )
             });
             cx.spawn(async move |tasks, cx| {
                 let (app_id, shortcut) = found.await;
@@ -347,9 +337,10 @@ impl Tasks {
     /// Keeps an application of the menus in the bar.
     pub fn pin(&mut self, application: Application, window: &Window, cx: &mut Context<Self>) {
         let (icons, pixels) = (self.bar_icons.clone(), self.pixels);
+        let renderer = cx.svg_renderer();
         let found = cx
             .background_executor()
-            .spawn(async move { in_bar(shortcut(application, &icons), pixels) });
+            .spawn(async move { in_bar(shortcut(application, &icons, &renderer), pixels) });
         cx.spawn_in(window, async move |tasks, cx| {
             let shortcut = found.await;
             let _ = tasks.update_in(cx, |tasks, window, cx| {
@@ -367,16 +358,30 @@ impl Tasks {
     }
 }
 
-/// The settings, which are a window of the shell and not an application of the menus.
-fn own(app_id: &str) -> Application {
-    Application {
-        name: t!("settings.title").into_owned(),
-        ..Application::unknown(app_id)
+/// The applications with these ids that are installed, and the settings of the shell, in the same order.
+pub fn find(ids: &[String], language: &str) -> Vec<Application> {
+    let mut found = applications::find(ids, language);
+    if let Some(place) = ids.iter().position(|id| id == settings::APP_ID) {
+        let before = |known: &Application| ids[..place].contains(&known.id);
+        let place = found.iter().take_while(|known| before(known)).count();
+        found.insert(place, settings::application());
     }
+    found
 }
 
 /// An application with its icon. It reads files.
-pub fn shortcut(application: Application, icons: &ProgramIcons) -> Shortcut {
+pub fn shortcut(
+    application: Application,
+    icons: &ProgramIcons,
+    renderer: &SvgRenderer,
+) -> Shortcut {
+    if application.id == settings::APP_ID {
+        return Shortcut {
+            application,
+            icon: settings::icon(icons.pixels(), renderer),
+            big: None,
+        };
+    }
     let program = Program {
         name: application.program().to_string(),
         path: application.command.first().map(|path| path.as_str().into()),
@@ -433,6 +438,11 @@ fn reduced(icon: &RenderImage, pixels: u32) -> Option<RenderImage> {
 pub fn start(application: Application, cx: &App) {
     log::info!("start {}", application.id);
     uses::add(&application.id, cx);
+    if application.id == settings::APP_ID {
+        // Later, after the menu that asked for them, which would take the keyboard from their window.
+        cx.spawn(async move |cx| cx.update(settings::open)).detach();
+        return;
+    }
     cx.background_executor()
         .spawn(async move {
             if let Err(error) = application.launch() {

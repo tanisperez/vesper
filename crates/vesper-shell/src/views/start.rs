@@ -15,7 +15,8 @@ use rust_i18n::t;
 use telaio_app::program_icons::ProgramIcons;
 use telaio_ui::PaletteExt as _;
 use telaio_ui::components::{
-    IconButton, KeyCap, PrimaryButton, SecondaryButton, edit_menu_area, input_halo, no_input_menu,
+    IconButton, KeyCap, PrimaryButton, ScrollbarOverlay, SecondaryButton, edit_menu_area,
+    input_halo, no_input_menu,
 };
 use vesper_core::bar::Position;
 use vesper_core::link;
@@ -23,7 +24,7 @@ use vesper_system::applications;
 use vesper_system::recents::{self, Recent};
 use vesper_system::session::{self, Request};
 
-use super::{panel, settings, tasks};
+use super::{hinted, panel, settings, tasks};
 use crate::desktop;
 use crate::state::settings::Settings;
 use crate::state::start::{self, Entry, Line, Section, Step, Title};
@@ -73,7 +74,12 @@ impl Start {
         let language = locale::resolve(cx.global::<Settings>().language).code();
         let read = cx.background_executor().spawn(async move {
             let files = recents::read(FILES);
-            (applications::all(language), files, session::user_name())
+            let mut applications = applications::all(language);
+            let own = settings::application();
+            let name = own.name.to_lowercase();
+            let place = applications.partition_point(|known| known.name.to_lowercase() < name);
+            applications.insert(place, own);
+            (applications, files, session::user_name())
         });
         cx.spawn(async move |this, cx| {
             let (applications, files, user) = read.await;
@@ -125,9 +131,9 @@ impl Start {
         }
         let (icons, renderer) = (self.icons.clone(), cx.svg_renderer());
         let drawn = cx.background_executor().spawn(async move {
-            let icons =
-                icons.unwrap_or_else(|| Arc::new(ProgramIcons::load(renderer, ICON_PIXELS)));
-            let shortcut = |application| tasks::shortcut(application, &icons);
+            let icons = icons
+                .unwrap_or_else(|| Arc::new(ProgramIcons::load(renderer.clone(), ICON_PIXELS)));
+            let shortcut = |application| tasks::shortcut(application, &icons, &renderer);
             let shortcuts: Vec<_> = wanted.into_iter().map(shortcut).collect();
             (icons, shortcuts)
         });
@@ -212,9 +218,8 @@ impl StartPanel {
         let start = self.start.read(cx);
         let searching = !self.search.is_empty();
         self.sections = if searching {
-            let mut actions = vec![(Entry::Settings, t!("settings.title").into_owned())];
             let named = |request| (Entry::Action(request), action_name(request));
-            actions.extend(session_actions(cx).map(named));
+            let actions: Vec<_> = session_actions(cx).map(named).collect();
             start::results(&self.search, &start.applications, &start.files, &actions)
         } else if self.all {
             start::all(&start.applications)
@@ -567,14 +572,19 @@ impl StartPanel {
         let user = self.start.read(cx).user.clone();
         let initial: String = user.chars().take(1).flat_map(char::to_uppercase).collect();
         let button = |request: Request| {
-            IconButton::new(("session", request as usize), action_icon(request))
+            let button = IconButton::new("button", action_icon(request))
                 .box_size(32.0)
                 .icon_size(metrics::PANEL_ICON)
-                .tooltip(action_name(request))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open(Entry::Action(request), cx);
-                }))
+                }));
+            let id = ("session", request as usize);
+            hinted::button(id, button, action_name(request))
         };
+        let settings = IconButton::new("button", IconName::Settings2)
+            .box_size(32.0)
+            .icon_size(metrics::PANEL_ICON)
+            .on_click(cx.listener(|this, _, _, cx| this.open(Entry::Settings, cx)));
         foot.h(px(metrics::START_FOOTER))
             .pl(px(metrics::START_PADDING))
             .pr(px(12.0))
@@ -599,13 +609,7 @@ impl StartPanel {
                     .font_weight(FontWeight::MEDIUM)
                     .child(user),
             )
-            .child(
-                IconButton::new("settings", IconName::Settings2)
-                    .box_size(32.0)
-                    .icon_size(metrics::PANEL_ICON)
-                    .tooltip(t!("settings.title"))
-                    .on_click(cx.listener(|this, _, _, cx| this.open(Entry::Settings, cx))),
-            )
+            .child(hinted::button("settings", settings, t!("settings.title")))
             .children(session_actions(cx).map(button))
     }
 
@@ -657,13 +661,21 @@ impl Render for StartPanel {
                     .gap(px(8.0))
                     .child(self.field(cx))
                     .child(
-                        v_flex()
-                            .id("content")
-                            .max_h(px(metrics::START_MAX_CONTENT))
-                            .overflow_y_scroll()
-                            .track_scroll(&self.scroll)
-                            .gap(px(4.0))
-                            .children(rows),
+                        // The scrollbar goes in the space at the side.
+                        div()
+                            .relative()
+                            .mr(px(-metrics::START_PADDING))
+                            .child(
+                                v_flex()
+                                    .id("content")
+                                    .max_h(px(metrics::START_MAX_CONTENT))
+                                    .overflow_y_scroll()
+                                    .track_scroll(&self.scroll)
+                                    .pr(px(metrics::START_PADDING))
+                                    .gap(px(4.0))
+                                    .children(rows),
+                            )
+                            .child(ScrollbarOverlay::new(&self.scroll)),
                     ),
             )
             .child(self.footer(cx));
