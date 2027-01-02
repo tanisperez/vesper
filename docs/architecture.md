@@ -341,6 +341,9 @@ user, under names of their own, with the font files of telaio, and chooses them.
 light or dark mode, the font and the nearest accent of GNOME: libadwaita does not support more. The icons are the ones
 that the user chose, and only their variant changes, as from `breeze-dark` to `breeze`.
 
+GTK and telaio read which buttons a window has from `button-layout` of `org.gnome.desktop.wm.preferences`. The value by
+default of GNOME only has close, so the shell adds minimize and maximize. Any other value stays as it is.
+
 The Qt programs only read `kdeglobals` with the platform theme of KDE. The compositor asks for it with
 `QT_QPA_PLATFORMTHEME=kde`, unless the user has another one, and `plasma-integration` has to be installed.
 

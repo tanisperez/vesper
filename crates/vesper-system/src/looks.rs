@@ -28,6 +28,12 @@ const ACCENT: &str = "accent-color";
 const ICONS: &str = "icon-theme";
 const FONT: &str = "font-name";
 const CODE_FONT: &str = "monospace-font-name";
+/// The buttons of the windows, which GTK and telaio read from here.
+const WINDOWS: &str = "org.gnome.desktop.wm.preferences";
+const BUTTONS: &str = "button-layout";
+/// The one of GNOME, where nobody chose. It has no way to minimize nor to maximize.
+const DEFAULT_LAYOUT: &str = "appmenu:close";
+const OWN_LAYOUT: &str = "appmenu:minimize,maximize,close";
 const KEYS: [&str; 6] = [THEME, MODE, ACCENT, ICONS, FONT, CODE_FONT];
 /// The scheme and the icons of KDE when none were chosen.
 const DEFAULT_SCHEME: &str = "BreezeLight";
@@ -48,7 +54,7 @@ pub struct Fonts {
 struct Folders {
     data: PathBuf,
     config: PathBuf,
-    /// What was chosen before: `kdeglobals` and `gsettings` in the session of Vesper, and `plasma` in KDE.
+    /// What was chosen before: `kdeglobals`, `gsettings` and `buttons` in the session of Vesper, and `plasma` in KDE.
     before: PathBuf,
 }
 
@@ -131,6 +137,7 @@ fn put(look: &Look, fonts: Fonts, folders: &Folders) -> io::Result<bool> {
     }
     let changed = put_in_kdeglobals(look, fonts, folders)?;
     put_in_gsettings(look, fonts, folders)?;
+    put_buttons(folders)?;
     Ok(changed)
 }
 
@@ -188,6 +195,34 @@ fn put_in_gsettings(look: &Look, fonts: Fonts, folders: &Folders) -> io::Result<
     Ok(())
 }
 
+/// Only over the layout by default: any other one was chosen by the user, or by another desktop. Once in each
+/// session, so going back to the default meanwhile is a choice too.
+fn put_buttons(folders: &Folders) -> io::Result<()> {
+    let file = folders.before.join("buttons");
+    if file.exists() || read_layout().as_deref() != Some(DEFAULT_LAYOUT) {
+        return Ok(());
+    }
+    write(&file, DEFAULT_LAYOUT)?;
+    ask("gsettings", &["set", WINDOWS, BUTTONS, OWN_LAYOUT]);
+    Ok(())
+}
+
+fn restore_buttons(folders: &Folders) -> io::Result<()> {
+    let file = folders.before.join("buttons");
+    if !file.exists() {
+        return Ok(());
+    }
+    if read_layout().as_deref() == Some(OWN_LAYOUT) {
+        ask("gsettings", &["reset", WINDOWS, BUTTONS]);
+    }
+    fs::remove_file(&file)
+}
+
+fn read_layout() -> Option<String> {
+    let layout = ask("gsettings", &["get", WINDOWS, BUTTONS])?;
+    Some(layout.trim_matches('\'').to_string())
+}
+
 /// Goes back to what was before, except where the user chose another thing meanwhile. Whether KDE has to know.
 fn restore(folders: &Folders) -> io::Result<bool> {
     let mut changed = false;
@@ -210,6 +245,7 @@ fn restore(folders: &Folders) -> io::Result<bool> {
         }
         fs::remove_file(&file)?;
     }
+    restore_buttons(folders)?;
     Ok(changed)
 }
 
